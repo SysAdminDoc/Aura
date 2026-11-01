@@ -60,7 +60,7 @@ private data class RedditRssMotionPage(
     val deferred: Boolean = false,
 )
 
-private class RedditFeedRateLimited : java.io.IOException("Reddit RSS rate limit")
+private class RedditFeedRateLimited : java.io.IOException()
 
 internal class VideoFeedActions(
     private val context: Context,
@@ -277,7 +277,7 @@ internal class VideoFeedActions(
                     showAdultContent = showAdultContent,
                 )
                 if (page.deferred && redditWaits >= MAX_REDDIT_BUDGET_WAITS) {
-                    throw java.io.IOException("Reddit's request budget stayed spent")
+                    throw RedditFeedRateLimited()
                 }
                 rememberPixabayVideoMetadata(page.result)
                 page.copy(
@@ -290,7 +290,7 @@ internal class VideoFeedActions(
             } catch (e: Throwable) {
                 e.rethrowIfCancelled()
                 failedSources += "Reddit"
-                if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoWP", "Reddit RSS: ${e.message}")
+                if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoWP", "Reddit RSS: $e")
                 null
             }
         }
