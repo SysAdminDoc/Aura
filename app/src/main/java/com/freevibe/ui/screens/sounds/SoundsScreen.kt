@@ -260,7 +260,10 @@ fun SoundsScreen(
 
     if (showRecordPermissionPrompt) {
         AlertDialog(
-            onDismissRequest = { showRecordPermissionPrompt = false },
+            onDismissRequest = {
+                showRecordPermissionPrompt = false
+                pendingPersonalRecording = false
+            },
             title = { Text(stringResource(R.string.permission_microphone_title)) },
             text = { Text(stringResource(R.string.permission_microphone_body)) },
             confirmButton = {
@@ -274,7 +277,12 @@ fun SoundsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRecordPermissionPrompt = false }) {
+                TextButton(
+                    onClick = {
+                        showRecordPermissionPrompt = false
+                        pendingPersonalRecording = false
+                    },
+                ) {
                     Text(stringResource(R.string.permission_not_now))
                 }
             },
@@ -317,8 +325,18 @@ fun SoundsScreen(
     if (state.isRecordingUpload) {
         RecordingDialog(
             startedAtMs = state.recordingStartedAtMs,
+            body = stringResource(R.string.community_recording_body),
             onStop = viewModel::stopCommunityRecording,
             onDiscard = viewModel::discardCommunityRecording,
+        )
+    }
+
+    if (state.isRecordingPersonal) {
+        RecordingDialog(
+            startedAtMs = state.recordingStartedAtMs,
+            body = stringResource(R.string.personal_recording_body),
+            onStop = viewModel::stopPersonalRecording,
+            onDiscard = viewModel::cancelPersonalRecording,
         )
     }
 
@@ -476,13 +494,11 @@ fun SoundsScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(if (state.isRecordingPersonal) R.string.sounds_fab_stop_recording else R.string.sounds_fab_record_ringtone)) },
-                                leadingIcon = { Icon(if (state.isRecordingPersonal) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null) },
+                                text = { Text(stringResource(R.string.sounds_fab_record_ringtone)) },
+                                leadingIcon = { Icon(Icons.Default.Mic, contentDescription = null) },
                                 onClick = {
                                     showQuickActionsMenu = false
-                                    if (state.isRecordingPersonal) {
-                                        viewModel.stopPersonalRecording()
-                                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                         viewModel.startPersonalRecording()
                                     } else {
                                         pendingPersonalRecording = true
@@ -1645,12 +1661,12 @@ private fun QuickApplyRow(label: String, icon: androidx.compose.ui.graphics.vect
 @Composable
 private fun RecordingDialog(
     startedAtMs: Long,
+    body: String,
     onStop: () -> Unit,
     onDiscard: () -> Unit,
 ) {
     var elapsedMs by remember(startedAtMs) { mutableStateOf(0L) }
     val recordingTitle = stringResource(R.string.community_recording_title)
-    val recordingBody = stringResource(R.string.community_recording_body)
     val stopLabel = stringResource(R.string.community_recording_stop)
     val discardLabel = stringResource(R.string.community_recording_discard)
     LaunchedEffect(startedAtMs) {
@@ -1676,7 +1692,7 @@ private fun RecordingDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    recordingBody,
+                    body,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

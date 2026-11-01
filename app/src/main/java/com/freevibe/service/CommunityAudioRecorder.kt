@@ -31,13 +31,16 @@ class CommunityAudioRecorder @Inject constructor(
      * auto-stops the recorder, so callers can finalize instead of showing a timer that
      * keeps counting with the mic already off.
      */
-    fun start(onMaxDurationReached: () -> Unit = {}): Result<Unit> = runCatching {
+    fun start(
+        fileName: String = "community_${System.currentTimeMillis()}",
+        onMaxDurationReached: () -> Unit = {},
+    ): Result<Unit> = runCatching {
         check(recorder == null) { "Recording is already in progress" }
 
         pruneStaleRecordings()
         maxDurationReached = false
         val directory = ShareOutbox.directory(context, "community_recordings")
-        val file = File(directory, "community_${System.currentTimeMillis()}.m4a")
+        val file = File(directory, "$fileName.m4a")
         val activeRecorder = createRecorder()
         try {
             activeRecorder.setAudioSource(MediaRecorder.AudioSource.MIC)

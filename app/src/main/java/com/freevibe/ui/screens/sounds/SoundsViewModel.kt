@@ -47,8 +47,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import com.freevibe.data.repository.HiddenItemLabel
+
+// The editor titles the sound with this, and an export or a Set as keeps it. The editor's cache only takes ASCII.
+internal fun personalRecordingFileName(startedAtMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    "Recording_" + DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.ROOT)
+        .format(Instant.ofEpochMilli(startedAtMs).atZone(zone))
 
 @HiltViewModel
 class SoundsViewModel @Inject constructor(
@@ -352,9 +361,18 @@ class SoundsViewModel @Inject constructor(
 
     fun startPersonalRecording() {
         if (_state.value.isRecordingPersonal) return
-        communityAudioRecorder.start(onMaxDurationReached = ::stopPersonalRecording)
+        communityAudioRecorder.start(
+            fileName = personalRecordingFileName(System.currentTimeMillis()),
+            onMaxDurationReached = ::stopPersonalRecording,
+        )
             .onSuccess {
-                _state.update { it.copy(isRecordingPersonal = true, personalRecordingUri = null) }
+                _state.update {
+                    it.copy(
+                        isRecordingPersonal = true,
+                        recordingStartedAtMs = System.currentTimeMillis(),
+                        personalRecordingUri = null,
+                    )
+                }
             }
             .onFailure { e ->
                 // Mic held by a call/another app: without feedback the record FAB
@@ -374,12 +392,15 @@ class SoundsViewModel @Inject constructor(
         if (!_state.value.isRecordingPersonal) return
         communityAudioRecorder.stop()
             .onSuccess { uri ->
-                _state.update { it.copy(isRecordingPersonal = false, personalRecordingUri = uri) }
+                _state.update {
+                    it.copy(isRecordingPersonal = false, recordingStartedAtMs = 0L, personalRecordingUri = uri)
+                }
             }
             .onFailure { e ->
                 _state.update {
                     it.copy(
                         isRecordingPersonal = false,
+                        recordingStartedAtMs = 0L,
                         error = e.message?.let {
                             context.getString(R.string.sound_feedback_recording_save_failed, it)
                         } ?: context.getString(R.string.sound_feedback_recording_could_not_save),
@@ -390,7 +411,7 @@ class SoundsViewModel @Inject constructor(
 
     fun cancelPersonalRecording() {
         communityAudioRecorder.cancel()
-        _state.update { it.copy(isRecordingPersonal = false, personalRecordingUri = null) }
+        _state.update { it.copy(isRecordingPersonal = false, recordingStartedAtMs = 0L, personalRecordingUri = null) }
     }
 
     fun consumePersonalRecording() {

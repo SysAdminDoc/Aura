@@ -39,6 +39,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1253,6 +1254,72 @@ class SoundsViewModelTest {
         coVerify(exactly = 1) { favoritesRepo.getLatestByIdAndType("shared_raw", "SOUND") }
     }
 
+    @Test
+    fun `a personal recording shows as recording from the moment it starts until it stops`() = runTest(dispatcher) {
+        val youtubeRepo = mockk<YouTubeRepository>()
+        stubCommonDependencies(youtubeRepo)
+        val recorder = mockk<com.freevibe.service.CommunityAudioRecorder>(relaxed = true)
+        val fileName = slot<String>()
+        val recording = mockk<android.net.Uri>()
+        every { recorder.start(capture(fileName), any()) } returns Result.success(Unit)
+        every { recorder.stop() } returns Result.success(recording)
+        val viewModel = createViewModel(youtubeRepo = youtubeRepo, communityAudioRecorderOverride = recorder)
+        advanceUntilIdle()
+
+        viewModel.startPersonalRecording()
+
+        assertTrue(viewModel.state.value.isRecordingPersonal)
+        assertTrue(viewModel.state.value.recordingStartedAtMs > 0L)
+        assertTrue(fileName.captured, fileName.captured.startsWith("Recording_"))
+
+        viewModel.stopPersonalRecording()
+
+        assertFalse(viewModel.state.value.isRecordingPersonal)
+        assertEquals(0L, viewModel.state.value.recordingStartedAtMs)
+        assertEquals(recording, viewModel.state.value.personalRecordingUri)
+    }
+
+    @Test
+    fun `discarding a personal recording turns the mic off and leaves nothing to open`() = runTest(dispatcher) {
+        val youtubeRepo = mockk<YouTubeRepository>()
+        stubCommonDependencies(youtubeRepo)
+        val recorder = mockk<com.freevibe.service.CommunityAudioRecorder>(relaxed = true)
+        every { recorder.start(any(), any()) } returns Result.success(Unit)
+        val viewModel = createViewModel(youtubeRepo = youtubeRepo, communityAudioRecorderOverride = recorder)
+        advanceUntilIdle()
+        viewModel.startPersonalRecording()
+
+        viewModel.cancelPersonalRecording()
+
+        verify(exactly = 1) { recorder.cancel() }
+        assertFalse(viewModel.state.value.isRecordingPersonal)
+        assertEquals(0L, viewModel.state.value.recordingStartedAtMs)
+        assertEquals(null, viewModel.state.value.personalRecordingUri)
+    }
+
+    @Test
+    fun `a personal recording that can't start doesn't claim to be recording`() = runTest(dispatcher) {
+        val youtubeRepo = mockk<YouTubeRepository>()
+        stubCommonDependencies(youtubeRepo)
+        val recorder = mockk<com.freevibe.service.CommunityAudioRecorder>(relaxed = true)
+        every { recorder.start(any(), any()) } returns Result.failure(IllegalStateException("Mic busy"))
+        val viewModel = createViewModel(youtubeRepo = youtubeRepo, communityAudioRecorderOverride = recorder)
+        advanceUntilIdle()
+
+        viewModel.startPersonalRecording()
+
+        assertFalse(viewModel.state.value.isRecordingPersonal)
+        assertEquals(0L, viewModel.state.value.recordingStartedAtMs)
+    }
+
+    @Test
+    fun `a personal recording is named for when it started`() {
+        assertEquals(
+            "Recording_2026-11-01_14-05-09",
+            personalRecordingFileName(1_793_541_909_000L, java.time.ZoneOffset.UTC),
+        )
+    }
+
     private fun createViewModel(
         youtubeRepo: YouTubeRepository,
         bundledRingtones: List<Sound> = emptyList(),
@@ -1269,6 +1336,7 @@ class SoundsViewModelTest {
         communityProviderEnabled: Boolean = true,
         tiktokRingtones: List<Sound> = emptyList(),
         tiktokRepoOverride: TikTokSoundRepository? = null,
+        communityAudioRecorderOverride: com.freevibe.service.CommunityAudioRecorder? = null,
     ): SoundsViewModel {
         val prefs = mockk<PreferencesManager>()
         every { prefs.autoPreviewSounds } returns flowOf(true)
@@ -1334,7 +1402,8 @@ class SoundsViewModelTest {
             uploadRepo = uploadRepoOverride ?: mockk<UploadRepository>(relaxed = true),
             soundUrlResolver = soundUrlResolver,
             seasonalContentManager = SeasonalContentManager(),
-            communityAudioRecorder = mockk<com.freevibe.service.CommunityAudioRecorder>(relaxed = true),
+            communityAudioRecorder = communityAudioRecorderOverride
+                ?: mockk<com.freevibe.service.CommunityAudioRecorder>(relaxed = true),
             sourceMetrics = com.freevibe.service.SourceMetrics(),
             soundFeedCache = mockk<SoundFeedCache>(relaxed = true),
         )
