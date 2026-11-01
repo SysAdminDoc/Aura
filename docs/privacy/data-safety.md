@@ -49,6 +49,9 @@ Android 12+ cloud, and device-transfer rules and in one local storage row.
   the generated wallpaper disclosure and supplies a key.
 - Crash diagnostics are local-only unless the user copies or shares a sanitized
   bundle.
+- Google's ML Kit library sends its own diagnostic logs when smart crop or
+  parallax runs in the full build. The image stays on the device. The FOSS build
+  doesn't include it.
 - Aura has no ads, does not sell personal data, and does not use cross-app
   tracking.
 
@@ -118,7 +121,7 @@ map one-to-one to a manifest permission or reviewed network endpoint.
 | `firebase-storage-sdk` | Community sound/image uploads, storage upload handles, and report attachments. | Explicit upload/report actions, owner delete flows, and account deletion request tools. | Disclose user-generated media handled by Firebase Storage. |
 | `firebase-functions-sdk` | Callable payloads, operation IDs, quota/dedupe metadata, and community write metadata. | Community source switch plus report, vote, follow, block, upload, and profile actions. | Disclose callable-backed community writes and quota metadata. |
 | `firebase-app-check-sdk` | App integrity tokens, app/device attestation signals, and debug App Check tokens outside release artifacts. | Community features can be disabled; debug tokens remain developer-only. | Disclose service-provider abuse-prevention processing for Firebase-backed community features. |
-| `play-services-mlkit-subject-segmentation-sdk` | User-selected images processed locally, segmentation masks, and Play services module-install request metadata. | User-selected smart crop/parallax actions with normal-crop fallback. | Disclose Play services ML Kit/module-install dependency; Aura does not upload image bytes for subject segmentation. |
+| `play-services-mlkit-subject-segmentation-sdk` | User-selected images processed locally, segmentation masks, Play services module-install request metadata, and ML Kit's own diagnostic logs (device and app details, a per-installation identifier, latency, image format and resolution, error codes). | User-selected smart crop/parallax actions with normal-crop fallback. | Disclose Play services ML Kit/module-install dependency and its diagnostic logs; Aura does not upload image bytes for subject segmentation. |
 
 ## Release Checklist
 

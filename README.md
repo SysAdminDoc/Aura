@@ -56,7 +56,7 @@ Aura has 5 bottom nav tabs: Wallpapers, Videos, Sounds, Library, Settings. Brows
 
 YouTube works without an account. If your network gets asked for proof-of-origin tokens, point Settings > Sounds > YouTube PO token provider at a self-hosted [bgutil provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider). Aura sends it nothing until you set that URL. **Update yt-dlp** in Settings downloads a newer extractor while the app runs, and it asks first because that skips an app store's review.
 
-The [privacy policy](https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/privacy-policy.md) is also in Settings > About > Privacy policy.
+The [privacy policy](https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/privacy-policy.md) is also in Settings > About > Privacy policy. Smart crop and parallax in the full build use Google's ML Kit, and that library sends Google its own diagnostic logs when they run. Your picture stays on the phone, and the FOSS build leaves ML Kit out.
 
 ## Features
 

@@ -19,7 +19,7 @@ contract is [`alt-store-metadata.json`](alt-store-metadata.json).
 | --- | --- | --- |
 | NonFreeDep | Yes | The full build depends on Firebase libraries, the Google Services Gradle plugin, and Google Play services ML Kit subject segmentation. |
 | NonFreeNet | Yes | Active remote paths include Reddit, Wallhaven, Bing, Pexels, Pixabay, Wikimedia Commons, NASA APOD, Lemmy, Open-Meteo, Stability, Firebase community services, and YouTube in GitHub-channel builds. Freesound, SoundCloud, Audius, Openverse, and ccMixter entries document legacy attribution only and are not active feeds. |
-| Tracking | No | Aura does not use automatic analytics or crash reporting. Diagnostics export is local-only and user-initiated. |
+| Tracking | No | Aura does not use automatic analytics or crash reporting. Diagnostics export is local-only and user-initiated. In the full build, Google's ML Kit library sends its own diagnostic logs when smart crop or parallax runs; the FOSS build doesn't include it. |
 | Ads | No | Aura has no ads, ad SDKs, subscriptions, or in-app purchases. |
 | TetheredNet | No | The full build is not entirely dependent on one irreplaceable service; provider switches and local/bundled flows leave core personalization usable when individual services are disabled. |
 
