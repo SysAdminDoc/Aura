@@ -67,7 +67,7 @@ must have a matching `networkSurfaces` row in `docs/privacy/data-safety.json`.
 | `bing-daily` | Locale/market parameters and provider response metadata shared with Bing when enabled. | Bing source switch and wallpaper source selection. |
 | `pexels-api` | Search queries and provider response metadata shared with Pexels when enabled. | Pexels source switch and optional key controls. |
 | `pixabay-api` | Search queries and provider response metadata shared with Pixabay when enabled. | Pixabay source switch and optional key controls. |
-| `reddit-rss` | Configured subreddit names and Atom response metadata shared with Reddit when enabled; search filtering stays on-device. | Reddit source switch and local cache cleanup. |
+| `reddit-rss` | Wallpaper search queries, configured subreddit names and Atom response metadata shared with Reddit when enabled. Video search filtering stays on-device. | Reddit source switch and local cache cleanup. |
 | `nasa-apod` | Date parameters, APOD metadata, and provider key parameter shared with NASA when enabled. | Wallpaper source/provider controls and local cache cleanup. |
 | `wikimedia-potd` | Date parameters and provider response metadata shared with Wikimedia when enabled. | Wallpaper source/provider controls and local cache cleanup. |
 | `lemmy-wallpapers` | Community names, post metadata, and source URLs shared with Lemmy when enabled. | Wallpaper source/provider controls and local cache cleanup. |

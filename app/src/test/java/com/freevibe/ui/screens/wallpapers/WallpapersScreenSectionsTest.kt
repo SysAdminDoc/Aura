@@ -21,10 +21,16 @@ class WallpapersScreenSectionsTest {
     @Test
     fun `rail tabs count keys and gate Newest apart from search`() {
         fun only(on: Set<ContentSource>, keyed: Set<ContentSource> = emptySet()) = ProviderSetup(
-            enabled = listOf(ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY).associateWith { it in on },
+            enabled = listOf(ContentSource.REDDIT, ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY).associateWith { it in on },
             keyed = keyed,
         )
         fun reach(setup: ProviderSetup) = wallpaperRailReach(setup, ProviderBuild.FULL, ProviderChannel.GITHUB)
+
+        assertEquals(
+            "A fresh install has only Reddit on, and it can search",
+            WallpaperRailReach(newest = false, search = true),
+            reach(only(setOf(ContentSource.REDDIT))),
+        )
 
         assertEquals(
             "Pexels with a key can search, but Newest never queries it",

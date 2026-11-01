@@ -280,8 +280,10 @@ class WallpaperRepository @Inject constructor(
         }
     }
 
-    /** Search across all sources simultaneously */
-    /** Every wallpaper provider the registry lets search (see `searchSourcesFor`); each one checks its own switch and key. */
+    /**
+     * The keyed catalogs the registry lets search (see `searchSourcesFor`); each one checks its own
+     * switch and key. Reddit searches apart, because of its request budget (`RedditRepository.searchWallpapers`).
+     */
     suspend fun searchAll(query: String, page: Int = 1): SearchResult<Wallpaper> = supervisorScope {
         val sources = listOf(
             async { loadSourceSafely { getWallhaven(query = query, page = page) } },

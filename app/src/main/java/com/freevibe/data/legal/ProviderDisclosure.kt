@@ -109,7 +109,7 @@ val providerDisclosures = listOf(
         licenseSummary = "User-owned content under Reddit platform terms",
         attribution = "Preserve subreddit, author, and permalink on detail and saved records.",
         cachePolicy = "Cache public Atom metadata for two hours, honor cooldowns, and keep stale results available during provider errors.",
-        userActions = "Browse, favorite, download, apply, and share links with clear Reddit attribution.",
+        userActions = "Browse, search, favorite, download, apply, and share links with clear Reddit attribution.",
         storeDisclosure = "Third-party community media from Reddit public Atom feeds.",
     ),
     ProviderDisclosure(
@@ -353,7 +353,7 @@ val providerRuntimeControls = listOf(
     ),
     ProviderRuntimeControl(
         source = ContentSource.REDDIT,
-        surfaces = "Wallpaper Discover, Reddit wallpaper browsing, video browsing, and rotation.",
+        surfaces = "Wallpaper Discover and search, Reddit wallpaper browsing, video browsing, and rotation.",
         status = ProviderRuntimeControlStatus.COVERED,
         currentControl = "Settings exposes a Reddit source switch shared by wallpaper, video, and rotation fetches.",
         disabledBehavior = "New Reddit requests stop while cached and saved items keep attribution and unavailable-source states.",

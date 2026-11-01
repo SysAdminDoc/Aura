@@ -8,6 +8,7 @@ import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.repository.RedditRepository
+import com.freevibe.data.repository.RedditSearchPage
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.WallpaperRepository
 import com.freevibe.data.repository.WallpaperUploadRepository
@@ -88,8 +89,8 @@ internal class WallpaperBrowseViewModel(
         }
         scope.launch {
             // Newest is backed by getNewest(), which only queries Wallhaven and Pixabay; Categories
-            // run a wallpaper search, which a keyed Pexels can also answer. Bing (single daily
-            // image) can enrich Discover but serves neither, and keys count, so Bing alone or
+            // run a wallpaper search, which Reddit or a keyed Pexels can also answer. Bing (single
+            // daily image) can enrich Discover but serves neither, and keys count, so Bing alone or
             // Pixabay without a key doesn't show tabs that return nothing.
             providerSetup
                 .map { setup -> wallpaperRailReach(setup) }
@@ -175,7 +176,7 @@ internal class WallpaperBrowseViewModel(
         loadJob = scope.launch {
             val s = state.value
             if (!isRefresh && !loadMore) {
-                state.update { it.copy(isLoading = true, error = null, errorSource = null) }
+                state.update { it.copy(isLoading = true, waitingForReddit = false, error = null, errorSource = null) }
             } else if (loadMore) {
                 state.update { it.copy(isLoadingMore = true) }
             }
@@ -243,6 +244,7 @@ internal class WallpaperBrowseViewModel(
                     }
                     return@launch
                 }
+                var searchWaiting = false
                 val result = when (currentTab) {
                     WallpaperTab.DISCOVER -> loadRedditFirstDiscover(
                         page = currentPage,
@@ -254,7 +256,7 @@ internal class WallpaperBrowseViewModel(
                     WallpaperTab.REDDIT -> redditRepo.getMultiSubreddit(page = currentPage)
                     WallpaperTab.WALLHAVEN -> wallpaperRepo.getWallhaven(page = currentPage, topRange = state.value.topRange)
                     WallpaperTab.COMMUNITY -> wallpaperUploadRepo.getCommunityWallpapers()
-                    WallpaperTab.SEARCH -> wallpaperRepo.searchAll(state.value.query, page = currentPage)
+                    WallpaperTab.SEARCH -> loadSearch(state.value.query, currentPage).also { searchWaiting = it.waiting }.result
                     WallpaperTab.COLOR -> wallpaperRepo.searchByColor(state.value.selectedColor ?: "", currentPage)
                 }
                 if (
@@ -294,6 +296,7 @@ internal class WallpaperBrowseViewModel(
                         isLoadingMore = false,
                         isRefreshing = false,
                         hasMore = result.hasMore,
+                        waitingForReddit = searchWaiting && rankedWallpapers.isEmpty(),
                         error = null,
                         errorSource = null,
                     )
@@ -316,6 +319,7 @@ internal class WallpaperBrowseViewModel(
                         isLoading = false,
                         isLoadingMore = false,
                         isRefreshing = false,
+                        waitingForReddit = false,
                         error = categorizeError(e),
                         errorSource = currentTab.name,
                     )
@@ -361,7 +365,7 @@ internal class WallpaperBrowseViewModel(
             currentPage = page,
             hasMore = false,
         )
-        redditRetry.recordDiscoverSecondaryPage(page, secondaryResult.hasMore)
+        redditRetry.recordSecondaryPage(page, secondaryResult.hasMore)
         if (
             redditResult?.hasMore == true &&
             (redditResult.items.isEmpty() || redditRepo.hasDeferredRequest())
@@ -372,6 +376,34 @@ internal class WallpaperBrowseViewModel(
             reddit = redditResult,
             secondary = secondaryResult,
             page = page,
+        )
+    }
+
+    // Reddit is the only source a fresh install has on, so a search has to ask it as well as the
+    // sources searchAll() covers. A page Reddit's request budget held back fills in by retry.
+    private suspend fun loadSearch(query: String, page: Int): RedditSearchPage = supervisorScope {
+        val secondary = async { wallpaperRepo.searchAll(query, page = page) }
+        val reddit = if (isRedditProviderEnabled()) {
+            async {
+                try {
+                    redditRepo.searchWallpapers(query, page)
+                } catch (error: Throwable) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    null
+                }
+            }
+        } else {
+            null
+        }
+        val redditPage = reddit?.await()
+        val secondaryResult = secondary.await()
+        redditRetry.recordSecondaryPage(page, secondaryResult.hasMore)
+        if (redditPage?.waiting == true) {
+            redditRetry.schedule(redditRepo.retryDelayMs(), WallpaperTab.SEARCH, page, query)
+        }
+        RedditSearchPage(
+            result = mergeRedditFirstHomeResults(redditPage?.result, secondaryResult, page),
+            waiting = redditPage?.waiting == true,
         )
     }
 

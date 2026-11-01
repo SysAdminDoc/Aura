@@ -270,6 +270,7 @@ val providerCapabilities: List<ProviderCapability> = listOf(
         ),
         permittedActions = setOf(
             ProviderAction.BROWSE,
+            ProviderAction.SEARCH,
             ProviderAction.PREVIEW,
             ProviderAction.FAVORITE,
             ProviderAction.DOWNLOAD,

@@ -86,7 +86,7 @@
       "schemes": ["https"],
       "surface": "Reddit public Atom wallpaper/cinemagraph feed and returned media URLs",
       "authLocation": "none",
-      "dataSent": "combined subreddit path, sort, page limit, and anonymous after cursor; search filtering remains on-device",
+      "dataSent": "combined subreddit path, sort, page limit, anonymous after cursor, and the typed words of a wallpaper search; video search filtering remains on-device",
       "mediaCached": "returned image URLs can be cached as wallpaper feed and offline media",
       "rateLimitCachePolicy": "one combined cursor-paged request at a time, two-hour Room media cache, exact cursor-keyed page metadata, a persisted 60-second minimum cooldown with Retry-After support, and stale-cache fallback",
       "fallbackBehavior": "provider can be disabled by user; cached and saved Reddit media remain available",

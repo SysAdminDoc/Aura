@@ -599,9 +599,8 @@ fun WallpapersScreen(
                 }
 
                 Spacer(Modifier.height(8.dp))
-                // Newest/Categories/Collections only apply to the non-Reddit catalog, so in the
-                // default Reddit-only mode the rail collapses to Popular. Newest needs Wallhaven or a
-                // keyed Pixabay; Categories and Collections need any wallpaper search (wallpaperRailReach).
+                // Newest needs Wallhaven or a keyed Pixabay, so the default Reddit-only mode leaves it
+                // out. Categories and Collections need any wallpaper search (wallpaperRailReach).
                 val popularLabel = stringResource(R.string.browse_rail_popular)
                 val newestLabel = stringResource(R.string.browse_rail_newest)
                 val categoriesLabel = stringResource(R.string.browse_rail_categories)
@@ -769,6 +768,21 @@ fun WallpapersScreen(
                                 icon = Icons.Default.AutoAwesome,
                                 title = stringResource(R.string.wallpapers_loading_title),
                                 description = stringResource(R.string.wallpapers_loading_description),
+                            )
+                            ShimmerWallpaperGrid(Modifier.fillMaxWidth().weight(1f))
+                        }
+                    }
+                    state.waitingForReddit && state.selectedTab == WallpaperTab.SEARCH && state.wallpapers.isEmpty() -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            WallpaperStateCard(
+                                icon = Icons.Default.AutoAwesome,
+                                title = stringResource(R.string.wallpapers_loading_title),
+                                description = stringResource(R.string.wallpapers_reddit_waiting),
                             )
                             ShimmerWallpaperGrid(Modifier.fillMaxWidth().weight(1f))
                         }

@@ -22,7 +22,7 @@ class ProviderSearchReachTest {
     @Test
     fun `search sources follow the registry plus each feed's local filter`() {
         assertEquals(
-            listOf(ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY).toSet(),
+            listOf(ContentSource.REDDIT, ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY).toSet(),
             searchSourcesFor(ProviderMediaType.WALLPAPER, full, github).toSet(),
         )
         assertEquals(ContentSource.REDDIT, searchSourcesFor(ProviderMediaType.VIDEO, full, github).first())

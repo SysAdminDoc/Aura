@@ -30,8 +30,8 @@ fun ProviderSetup.blockFor(
 
 /**
  * Sources a typed search reaches for [mediaType], in feed order: the providers whose registry
- * entry permits [ProviderAction.SEARCH], after the local filters each feed applies to a query.
- * The video feed filters its Reddit page by title, and sound search matches Aura Originals by name.
+ * entry permits [ProviderAction.SEARCH], after the local filter sound search applies to a query
+ * by matching Aura Originals by name.
  */
 fun searchSourcesFor(
     mediaType: ProviderMediaType,
@@ -39,9 +39,8 @@ fun searchSourcesFor(
     channel: ProviderChannel = currentProviderChannel,
 ): List<ContentSource> {
     val filtered = when (mediaType) {
-        ProviderMediaType.WALLPAPER -> emptyList()
-        ProviderMediaType.VIDEO -> listOf(ContentSource.REDDIT)
         ProviderMediaType.SOUND -> listOf(ContentSource.BUNDLED)
+        else -> emptyList()
     }
     val searchable = orderedProviderCapabilities(mediaType, build, channel)
         .filter { ProviderAction.SEARCH in it.permittedActions }

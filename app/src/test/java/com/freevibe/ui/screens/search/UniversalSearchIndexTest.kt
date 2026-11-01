@@ -29,7 +29,18 @@ class UniversalSearchIndexTest {
             buildProviderActions("neon", online, setup, ProviderBuild.FULL, ProviderChannel.GITHUB).associateBy { it.section }
 
         val online = cards(online = true)
-        assertEquals(UniversalProviderDisabledReason.NEEDS_KEY, online.getValue(UniversalProviderSection.WALLPAPERS).disabledReason)
+        assertEquals("Reddit answers without a key", listOf(ContentSource.REDDIT), online.getValue(UniversalProviderSection.WALLPAPERS).sources)
+        assertEquals(null, online.getValue(UniversalProviderSection.WALLPAPERS).disabledReason)
+        assertEquals(
+            UniversalProviderDisabledReason.NEEDS_KEY,
+            buildProviderActions(
+                "neon",
+                true,
+                setup.copy(enabled = setup.enabled + (ContentSource.REDDIT to false)),
+                ProviderBuild.FULL,
+                ProviderChannel.GITHUB,
+            ).first { it.section == UniversalProviderSection.WALLPAPERS }.disabledReason,
+        )
         assertEquals(listOf(ContentSource.REDDIT), online.getValue(UniversalProviderSection.VIDEOS).sources)
         assertEquals(listOf(ContentSource.BUNDLED), online.getValue(UniversalProviderSection.SOUNDS).sources)
 

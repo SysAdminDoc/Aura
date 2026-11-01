@@ -48,7 +48,7 @@
       "credentialNeed": "NONE",
       "buildFlavors": ["FULL", "FOSS"],
       "releaseChannels": ["GITHUB", "PLAY"],
-      "permittedActions": ["BROWSE", "PREVIEW", "FAVORITE", "DOWNLOAD", "APPLY", "SHARE", "OPEN_SOURCE"],
+      "permittedActions": ["BROWSE", "SEARCH", "PREVIEW", "FAVORITE", "DOWNLOAD", "APPLY", "SHARE", "OPEN_SOURCE"],
       "permission": "NONE",
       "health": "NETWORKED",
       "requiresAttribution": true,

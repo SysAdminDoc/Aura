@@ -25,12 +25,14 @@ data class WallpapersUiState(
     val wallpaperUploadComplete: Boolean = false,
     val wallpaperUploadProgress: Float = 0f,
     val degradedSources: Set<String> = emptySet(),
-    // True when a wallpaper search reaches a usable source (Wallhaven, or Pexels or Pixabay with a
-    // key). Categories run on search; in the default Reddit-only mode this is false and the
-    // Categories/Collections rail tabs are hidden.
+    // True when a wallpaper search reaches a usable source (Reddit, Wallhaven, or Pexels or Pixabay
+    // with a key). Categories run on search, so with none of them the Categories/Collections rail
+    // tabs are hidden.
     val extendedBrowseSourcesEnabled: Boolean = false,
     // True when Wallhaven or a keyed Pixabay is usable, the only sources getNewest() queries.
     val newestAvailable: Boolean = false,
+    // True while a search has nothing to show yet because Reddit's request budget is spent.
+    val waitingForReddit: Boolean = false,
 )
 
 enum class WallpaperTab {

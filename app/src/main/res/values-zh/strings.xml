@@ -1903,6 +1903,7 @@
     <string name="wallpapers_banner_degraded_title">部分内容源暂时不可用</string>
     <string name="wallpapers_loading_title">正在为你精选壁纸信息流</string>
     <string name="wallpapers_loading_description">Aura 正在从你的活跃数据源中挑选更高质量的壁纸，让首次加载就值得浏览。</string>
+    <string name="wallpapers_reddit_waiting">Reddit 每分钟只接受一次请求，结果很快就会显示。</string>
     <string name="wallpapers_error_source_title">暂时无法刷新 %1$s</string>
     <string name="wallpapers_error_title">壁纸加载遇到问题</string>
     <string name="wallpapers_error_description_fallback">请稍后重试或切换数据源。</string>

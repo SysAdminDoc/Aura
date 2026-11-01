@@ -9,7 +9,6 @@ import com.freevibe.data.model.RedditFeedPreset
 import com.freevibe.data.model.accepts
 import com.freevibe.data.model.activePreset
 import com.freevibe.data.model.feedSignature
-import com.freevibe.data.model.isMarkedAdult
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.remote.RequestPurpose
@@ -37,6 +36,14 @@ private const val REDDIT_END_CURSOR = "__END__"
 private data class RedditWallpaperPage(
     val items: List<Wallpaper>,
     val hasMore: Boolean,
+    /** Held back by Reddit's request budget, so this page says nothing about what the feed holds. */
+    val deferred: Boolean = false,
+)
+
+/** A page of Reddit search results; [waiting] means Reddit's budget held it back and a retry will fill it. */
+data class RedditSearchPage(
+    val result: SearchResult<Wallpaper>,
+    val waiting: Boolean,
 )
 
 /** Which posts a feed keeps, and the key its cache rows and cursors live under. */
@@ -57,62 +64,6 @@ class RedditRepository @Inject constructor(
     private val nextAfterByFeed = ConcurrentHashMap<String, String>()
     private val deferredFeeds = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var forceRefreshRoot = false
-
-    suspend fun getSubredditWallpapers(
-        subreddit: String = "wallpapers",
-        sort: String = "hot",
-        timeRange: String = "week",
-        after: String? = null,
-    ): SearchResult<Wallpaper> {
-        if (!isProviderEnabled()) return providerDisabledResult()
-        val safeSubreddit = sanitizeSubreddit(subreddit)
-        if (safeSubreddit.isBlank()) return emptyWallpaperResult()
-        val showAdult = prefs.showNsfwContent.first()
-        val items = loadRssWallpapers(
-            subreddits = listOf(safeSubreddit),
-            sort = sort,
-            timeRange = timeRange,
-            afterOverride = after,
-            filter = RedditEntryFilter(
-                feedKey = "${safeSubreddit.lowercase(Locale.ROOT)}|$sort|$timeRange|${if (showAdult) "adult" else "safe"}",
-                accepts = { showAdult || !isMarkedAdult(it.title) },
-            ),
-        )
-        return SearchResult(
-            items = items.items,
-            totalCount = -1,
-            currentPage = 1,
-            hasMore = items.hasMore,
-        )
-    }
-
-    suspend fun searchSubreddit(
-        subreddit: String = "wallpapers",
-        query: String,
-        after: String? = null,
-    ): SearchResult<Wallpaper> {
-        val result = getSubredditWallpapers(
-            subreddit = subreddit,
-            sort = "top",
-            timeRange = "year",
-            after = after,
-        )
-        if (query.isBlank()) return result
-        val terms = query.lowercase(Locale.ROOT)
-            .split(Regex("\\s+"))
-            .filter { it.isNotBlank() }
-        val filtered = result.items.filter { wallpaper ->
-            val searchable = buildString {
-                append(wallpaper.category)
-                append(' ')
-                append(wallpaper.tags.joinToString(" "))
-                append(' ')
-                append(wallpaper.uploaderName)
-            }.lowercase(Locale.ROOT)
-            terms.all(searchable::contains)
-        }
-        return result.copy(items = filtered, totalCount = -1)
-    }
 
     /**
      * Reddit-first mobile inventory backed by the public Atom listing, read through [preset] or the
@@ -146,6 +97,44 @@ class RedditRepository @Inject constructor(
             totalCount = -1,
             currentPage = safePage,
             hasMore = rssPage.hasMore,
+        )
+    }
+
+    /**
+     * Searches the subreddits behind the wallpaper feed, the one source a fresh install has on. The
+     * typed words go to Reddit, and the feed's own limits on shape and adult posts still apply.
+     */
+    suspend fun searchWallpapers(query: String, page: Int = 1): RedditSearchPage {
+        if (!isProviderEnabled()) return RedditSearchPage(providerDisabledResult(), waiting = false)
+        val feed = prefs.redditFeedPresets.first().activePreset(RedditFeedMediaType.WALLPAPER)
+        val showAdult = prefs.showNsfwContent.first()
+        val safeSubreddits = feed.subreddits.map(::sanitizeSubreddit)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(12)
+        val terms = query.trim()
+        if (terms.isBlank() || safeSubreddits.isEmpty()) {
+            return RedditSearchPage(emptyWallpaperResult(), waiting = false)
+        }
+        val safePage = page.coerceAtLeast(1)
+        val rssPage = loadRssWallpapers(
+            subreddits = safeSubreddits,
+            sort = feed.sort,
+            timeRange = feed.timeWindow,
+            page = safePage,
+            searchQuery = terms,
+            filter = RedditEntryFilter("search:${terms.lowercase(Locale.ROOT)}:${feed.feedSignature(showAdult)}") { entry ->
+                feed.accepts(entry.title, entry.width, entry.height, showAdultContent = showAdult)
+            },
+        )
+        return RedditSearchPage(
+            result = SearchResult(
+                items = rssPage.items,
+                totalCount = -1,
+                currentPage = safePage,
+                hasMore = rssPage.hasMore,
+            ),
+            waiting = rssPage.deferred && rssPage.items.isEmpty() && rssPage.hasMore,
         )
     }
 
@@ -200,7 +189,7 @@ class RedditRepository @Inject constructor(
         sort: String,
         timeRange: String,
         page: Int = 1,
-        afterOverride: String? = null,
+        searchQuery: String? = null,
         filter: RedditEntryFilter,
     ): RedditWallpaperPage {
         val normalizedSort = sort.lowercase(Locale.ROOT).takeIf { it in RSS_SORTS } ?: "top"
@@ -208,29 +197,26 @@ class RedditRepository @Inject constructor(
         val joinedSubreddits = subreddits.joinToString("+")
         val safePage = page.coerceAtLeast(1)
         val feedKey = filter.feedKey
-        val normalizedOverride = afterOverride?.normalizeRedditAfter()
-        val requestAfter = when {
-            normalizedOverride != null -> normalizedOverride
-            safePage <= 1 -> null
-            else -> {
-                val next = nextAfterByFeed[feedKey]
-                    ?: prefs.getRedditRssNextCursor(feedKey.hashCode(), requestAfter = null)
-                        .takeIf { it.isNotBlank() }
-                when (next) {
-                    REDDIT_END_CURSOR -> {
-                        deferredFeeds.remove(feedKey)
-                        return RedditWallpaperPage(items = emptyList(), hasMore = false)
-                    }
-                    null -> return RedditWallpaperPage(items = emptyList(), hasMore = true)
-                    else -> next.normalizeRedditAfter()
-                        ?: return RedditWallpaperPage(items = emptyList(), hasMore = false)
+        val requestAfter = if (safePage <= 1) {
+            null
+        } else {
+            val next = nextAfterByFeed[feedKey]
+                ?: prefs.getRedditRssNextCursor(feedKey.hashCode(), requestAfter = null)
+                    .takeIf { it.isNotBlank() }
+            when (next) {
+                REDDIT_END_CURSOR -> {
+                    deferredFeeds.remove(feedKey)
+                    return RedditWallpaperPage(items = emptyList(), hasMore = false)
                 }
+                null -> return RedditWallpaperPage(items = emptyList(), hasMore = true)
+                else -> next.normalizeRedditAfter()
+                    ?: return RedditWallpaperPage(items = emptyList(), hasMore = false)
             }
         }
         val cacheKey = redditPageCacheKey(feedKey, requestAfter)
         val staleBeforeFreshnessCheck = cacheManager.getStaleCached(cacheKey).orEmpty()
         val cachedMetadata = prefs.getRedditRssNextCursor(feedKey.hashCode(), requestAfter)
-        val bypassFreshCache = normalizedOverride == null && safePage == 1 && forceRefreshRoot
+        val bypassFreshCache = safePage == 1 && forceRefreshRoot
         if (!bypassFreshCache && cachedMetadata.isNotBlank()) {
             cacheManager.getCached(cacheKey, ContentSource.REDDIT)?.let { cached ->
                 deferredFeeds.remove(feedKey)
@@ -260,6 +246,7 @@ class RedditRepository @Inject constructor(
                 return@withLock RedditWallpaperPage(
                     items = stale,
                     hasMore = metadata.ifBlank { null } != REDDIT_END_CURSOR,
+                    deferred = true,
                 )
             }
             deferredFeeds.remove(feedKey)
@@ -269,14 +256,19 @@ class RedditRepository @Inject constructor(
 
             try {
                 val rssPage = sourceMetrics.measure(SOURCE_REDDIT) {
+                    val count = (safePage - 1) * REDDIT_RSS_PAGE_SIZE
                     fetchRss(
-                        url = redditRssUrl(
-                            subreddits = joinedSubreddits,
-                            sort = normalizedSort,
-                            timeRange = normalizedTimeRange,
-                            after = requestAfter,
-                            count = (safePage - 1) * REDDIT_RSS_PAGE_SIZE,
-                        ),
+                        url = if (searchQuery != null) {
+                            redditSearchRssUrl(joinedSubreddits, searchQuery, after = requestAfter, count = count)
+                        } else {
+                            redditRssUrl(
+                                subreddits = joinedSubreddits,
+                                sort = normalizedSort,
+                                timeRange = normalizedTimeRange,
+                                after = requestAfter,
+                                count = count,
+                            )
+                        },
                         fallbackSubreddit = subreddits.first(),
                     )
                 }
@@ -317,7 +309,7 @@ class RedditRepository @Inject constructor(
                         hasMore = metadata.ifBlank { null } != REDDIT_END_CURSOR,
                     )
                 } else if (error is RedditRateLimitException) {
-                    RedditWallpaperPage(items = emptyList(), hasMore = true)
+                    RedditWallpaperPage(items = emptyList(), hasMore = true, deferred = true)
                 } else {
                     throw error
                 }
@@ -418,6 +410,27 @@ internal fun redditRssUrl(
         }
     }.joinToString("&")
     return "https://www.reddit.com/r/$subreddits/$sort/.rss?$query"
+}
+
+internal fun redditSearchRssUrl(
+    subreddits: String,
+    query: String,
+    after: String? = null,
+    count: Int = 0,
+    limit: Int = REDDIT_RSS_PAGE_SIZE,
+): String {
+    val params = buildList {
+        add("q=${java.net.URLEncoder.encode(query, "UTF-8")}")
+        add("restrict_sr=on")
+        add("sort=relevance")
+        add("t=all")
+        add("limit=${limit.coerceIn(1, REDDIT_RSS_PAGE_SIZE)}")
+        after?.normalizeRedditAfter()?.let { cursor ->
+            add("count=${count.coerceAtLeast(0)}")
+            add("after=$cursor")
+        }
+    }.joinToString("&")
+    return "https://www.reddit.com/r/$subreddits/search/.rss?$params"
 }
 
 private fun String.normalizeRedditAfter(): String? = trim()

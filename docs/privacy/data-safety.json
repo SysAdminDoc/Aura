@@ -237,10 +237,10 @@
     },
     {
       "endpointId": "reddit-rss",
-      "dataTypes": ["Subreddit names", "Provider response metadata"],
+      "dataTypes": ["Search queries", "Subreddit names", "Provider response metadata"],
       "collectionStatus": "featureDependentCollection",
       "sharingStatus": "sharedWithSelectedProviders",
-      "userControl": "Reddit source switch and local cache cleanup; search filtering stays on-device.",
+      "userControl": "Reddit source switch and local cache cleanup. Wallpaper searches send the typed words to Reddit; video searches filter on this device.",
       "retention": "Atom metadata is cached for two hours with stale fallback; media can be cached in feed and offline paths.",
       "deletionPath": "Clear caches, remove downloads, disable the provider, or clear app data."
     },

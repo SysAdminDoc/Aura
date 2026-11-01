@@ -24,19 +24,20 @@ internal class WallpaperRedditRetryCoordinator(
     private val categorizeError: (Exception) -> String,
 ) {
     private var retryJob: Job? = null
-    private var discoverSecondaryPage = 0
-    private var discoverSecondaryHasMore = false
+    private var secondaryPage = 0
+    private var secondaryHasMore = false
 
     fun cancel() {
         retryJob?.cancel()
     }
 
-    fun recordDiscoverSecondaryPage(page: Int, hasMore: Boolean) {
-        discoverSecondaryPage = page
-        discoverSecondaryHasMore = hasMore
+    fun recordSecondaryPage(page: Int, hasMore: Boolean) {
+        secondaryPage = page
+        secondaryHasMore = hasMore
     }
 
-    fun schedule(delayMs: Long, expectedTab: WallpaperTab, expectedPage: Int) {
+    /** [expectedQuery] is the words of a search, so typing new ones ends the retry for the old ones. */
+    fun schedule(delayMs: Long, expectedTab: WallpaperTab, expectedPage: Int, expectedQuery: String? = null) {
         retryJob?.cancel()
         retryJob = scope.launch {
             var nextDelayMs = delayMs
@@ -44,27 +45,35 @@ internal class WallpaperRedditRetryCoordinator(
                 delay(nextDelayMs.coerceAtLeast(250L) + 100L)
                 val current = state.value
                 if (
-                    current.selectedTab != expectedTab ||
-                    current.currentPage != expectedPage ||
+                    !current.isShowing(expectedTab, expectedPage, expectedQuery) ||
                     !current.hasMore ||
                     current.isLoading ||
                     current.isLoadingMore
                 ) {
                     break
                 }
-                if (!retryPage(expectedTab, expectedPage)) break
+                if (!retryPage(expectedTab, expectedPage, expectedQuery)) break
                 nextDelayMs = redditRepo.retryDelayMs()
             }
         }
     }
 
-    private suspend fun retryPage(expectedTab: WallpaperTab, expectedPage: Int): Boolean {
+    private fun WallpapersUiState.isShowing(tab: WallpaperTab, page: Int, query: String?): Boolean =
+        selectedTab == tab && currentPage == page && (query == null || this.query == query)
+
+    private suspend fun retryPage(expectedTab: WallpaperTab, expectedPage: Int, expectedQuery: String?): Boolean {
         return try {
-            val redditResult = redditRepo.getMultiSubreddit(page = expectedPage)
-            val retryAgain = redditResult.hasMore &&
-                (redditResult.items.isEmpty() || redditRepo.hasDeferredRequest())
+            // A search goes by its own page, since hasDeferredRequest() also counts every other feed.
+            val searchPage = if (expectedTab == WallpaperTab.SEARCH) {
+                redditRepo.searchWallpapers(expectedQuery.orEmpty(), expectedPage)
+            } else {
+                null
+            }
+            val redditResult = searchPage?.result ?: redditRepo.getMultiSubreddit(page = expectedPage)
+            val retryAgain = searchPage?.waiting
+                ?: (redditResult.hasMore && (redditResult.items.isEmpty() || redditRepo.hasDeferredRequest()))
             val snapshot = state.value
-            if (snapshot.selectedTab != expectedTab || snapshot.currentPage != expectedPage) return false
+            if (!snapshot.isShowing(expectedTab, expectedPage, expectedQuery)) return false
 
             val rankedWallpapers = if (redditResult.items.isEmpty()) {
                 snapshot.wallpapers
@@ -87,17 +96,18 @@ internal class WallpaperRedditRetryCoordinator(
                 )
             }
             state.update { current ->
-                if (current.selectedTab != expectedTab || current.currentPage != expectedPage) {
+                if (!current.isShowing(expectedTab, expectedPage, expectedQuery)) {
                     current
                 } else {
                     current.copy(
                         wallpapers = rankedWallpapers,
-                        hasMore = if (expectedTab == WallpaperTab.DISCOVER) {
+                        hasMore = if (expectedTab == WallpaperTab.DISCOVER || expectedTab == WallpaperTab.SEARCH) {
                             redditResult.hasMore ||
-                                (discoverSecondaryPage == expectedPage && discoverSecondaryHasMore)
+                                (secondaryPage == expectedPage && secondaryHasMore)
                         } else {
                             redditResult.hasMore
                         },
+                        waitingForReddit = retryAgain && expectedTab == WallpaperTab.SEARCH,
                         error = null,
                         errorSource = null,
                     )
@@ -108,12 +118,14 @@ internal class WallpaperRedditRetryCoordinator(
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             val current = state.value
-            if (
-                current.selectedTab == expectedTab &&
-                current.currentPage == expectedPage &&
-                current.wallpapers.isEmpty()
-            ) {
-                state.update { it.copy(error = categorizeError(error), errorSource = expectedTab.name) }
+            if (current.isShowing(expectedTab, expectedPage, expectedQuery)) {
+                state.update {
+                    it.copy(
+                        waitingForReddit = false,
+                        error = if (it.wallpapers.isEmpty()) categorizeError(error) else it.error,
+                        errorSource = if (it.wallpapers.isEmpty()) expectedTab.name else it.errorSource,
+                    )
+                }
             }
             false
         }

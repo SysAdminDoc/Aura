@@ -22,6 +22,7 @@ import com.freevibe.data.repository.CommunityBlockRepository
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.RedditRepository
+import com.freevibe.data.repository.RedditSearchPage
 import com.freevibe.data.repository.SearchHistoryRepository
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.WallpaperRepository
@@ -459,6 +460,7 @@ class WallpapersViewModelTest {
             wallpaperRepo = wallpaperRepo,
             redditRepo = redditRepo,
             wallhavenProviderEnabled = false,
+            redditProviderEnabled = false,
             keyed = setOf(ContentSource.PEXELS),
         )
 
@@ -491,6 +493,142 @@ class WallpapersViewModelTest {
             (1..8).map { "tag$it" },
             tagged(ContentSource.WALLHAVEN, *Array(10) { "tag${it + 1}" }).relatedLookTags(),
         )
+    }
+
+    @Test
+    fun `a search finds Reddit wallpapers with only Reddit switched on`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.searchWallpapers("temple", 1) } returns RedditSearchPage(
+            result = SearchResult(
+                items = listOf(wallpaper("rd_temple", color = "#112233", source = ContentSource.REDDIT)),
+                totalCount = -1,
+                currentPage = 1,
+                hasMore = true,
+            ),
+            waiting = false,
+        )
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            wallhavenProviderEnabled = false,
+            pexelsProviderEnabled = false,
+            pixabayProviderEnabled = false,
+            keyed = emptySet(),
+        )
+        advanceUntilIdle()
+
+        viewModel.search("temple")
+        advanceUntilIdle()
+
+        assertEquals(listOf("rd_temple"), viewModel.state.value.wallpapers.map { it.id })
+        assertFalse(viewModel.state.value.waitingForReddit)
+    }
+
+    @Test
+    fun `a search Reddit holds back says it's waiting, then fills in`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.retryDelayMs() } returns 60_000L
+        coEvery { redditRepo.searchWallpapers("temple", 1) } returns RedditSearchPage(
+            result = emptyWallpaperResult().copy(hasMore = true),
+            waiting = true,
+        ) andThen RedditSearchPage(
+            result = SearchResult(
+                items = listOf(wallpaper("rd_temple", color = "#112233", source = ContentSource.REDDIT)),
+                totalCount = -1,
+                currentPage = 1,
+                hasMore = false,
+            ),
+            waiting = false,
+        )
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        advanceUntilIdle()
+
+        viewModel.search("temple")
+        runCurrent()
+        assertTrue(viewModel.state.value.waitingForReddit)
+        assertTrue(viewModel.state.value.wallpapers.isEmpty())
+
+        advanceTimeBy(61_000L)
+        runCurrent()
+
+        assertFalse(viewModel.state.value.waitingForReddit)
+        assertEquals(listOf("rd_temple"), viewModel.state.value.wallpapers.map { it.id })
+    }
+
+    @Test
+    fun `a new search stops the old one's retry`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.retryDelayMs() } returns 60_000L
+        coEvery { redditRepo.searchWallpapers("temple", 1) } returns RedditSearchPage(
+            result = emptyWallpaperResult().copy(hasMore = true),
+            waiting = true,
+        )
+        coEvery { redditRepo.searchWallpapers("mountain", 1) } returns RedditSearchPage(
+            result = SearchResult(
+                items = listOf(wallpaper("rd_mountain", color = "#112233", source = ContentSource.REDDIT)),
+                totalCount = -1,
+                currentPage = 1,
+                hasMore = false,
+            ),
+            waiting = false,
+        )
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        advanceUntilIdle()
+
+        viewModel.search("temple")
+        runCurrent()
+        viewModel.search("mountain")
+        advanceTimeBy(61_000L)
+        runCurrent()
+
+        assertEquals(listOf("rd_mountain"), viewModel.state.value.wallpapers.map { it.id })
+        coVerify(exactly = 1) { redditRepo.searchWallpapers("temple", 1) }
+    }
+
+    @Test
+    fun `another feed's held back request doesn't keep a search retrying`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        every { redditRepo.hasDeferredRequest() } returns true
+        coEvery { redditRepo.retryDelayMs() } returns 60_000L
+        coEvery { redditRepo.searchWallpapers("temple", 1) } returns RedditSearchPage(
+            result = emptyWallpaperResult(),
+            waiting = false,
+        )
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        runCurrent()
+
+        viewModel.search("temple")
+        advanceTimeBy(600_000L)
+        runCurrent()
+
+        assertFalse(viewModel.state.value.waitingForReddit)
+        coVerify(exactly = 1) { redditRepo.searchWallpapers("temple", 1) }
+    }
+
+    @Test
+    fun `repeating a search starts it from the top`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        advanceUntilIdle()
+        clearMocks(redditRepo, answers = false)
+
+        viewModel.search("temple")
+        advanceUntilIdle()
+        verify(exactly = 1) { redditRepo.resetPagination(false) }
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        verify(exactly = 1) { redditRepo.resetPagination(true) }
     }
 
     @Test
@@ -1161,6 +1299,7 @@ class WallpapersViewModelTest {
         coEvery {
             redditRepo.getMultiSubreddit(page = any(), preset = null)
         } returns emptyWallpaperResult()
+        coEvery { redditRepo.searchWallpapers(any(), any()) } returns RedditSearchPage(emptyWallpaperResult(), waiting = false)
     }
 
     private fun emptyWallpaperResult() = SearchResult(

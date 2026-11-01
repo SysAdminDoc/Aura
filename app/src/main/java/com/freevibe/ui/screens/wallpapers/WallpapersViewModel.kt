@@ -291,6 +291,8 @@ class WallpapersViewModel @Inject constructor(
             )
         }
         viewModelScope.launch { searchHistoryRepo.addWallpaperSearch(query) }
+        // Repeating a search after paging through it would otherwise pick up at the furthest cursor.
+        redditRepo.resetPagination()
         browse.loadWallpapers()
     }
 
@@ -345,7 +347,7 @@ class WallpapersViewModel @Inject constructor(
             return
         }
         _state.update { it.copy(isRefreshing = true, currentPage = 1, error = null, errorSource = null) }
-        if (tab == WallpaperTab.DISCOVER || tab == WallpaperTab.REDDIT) {
+        if (tab == WallpaperTab.DISCOVER || tab == WallpaperTab.REDDIT || tab == WallpaperTab.SEARCH) {
             redditRepo.resetPagination(forceRefresh = true)
         }
         browse.loadWallpapers(isRefresh = true)

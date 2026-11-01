@@ -193,6 +193,70 @@ class RedditRepositoryTest {
         assertTrue(repository.retryDelayMs() > 60_000)
     }
 
+    @Test
+    fun `a search goes to Reddit's search feed with the words encoded`() {
+        assertEquals(
+            "https://www.reddit.com/r/iWallpaper+wallpapers/search/.rss?q=inca+temple%26sun&restrict_sr=on&sort=relevance&t=all&limit=100",
+            redditSearchRssUrl("iWallpaper+wallpapers", "inca temple&sun"),
+        )
+        assertEquals(
+            "https://www.reddit.com/r/wallpapers/search/.rss?q=temple&restrict_sr=on&sort=relevance&t=all&limit=100&count=100&after=t3_tail",
+            redditSearchRssUrl("wallpapers", "temple", after = "t3_tail", count = 100),
+        )
+    }
+
+    @Test
+    fun `a search returns what Reddit found`() = runTest {
+        val harness = Harness(atomPage(directImages = 2))
+
+        val page = harness.repository().searchWallpapers("temple")
+
+        assertFalse(page.waiting)
+        assertEquals(2, page.result.items.size)
+        assertTrue(harness.requests.single().contains("/search/.rss?q=temple"))
+    }
+
+    @Test
+    fun `a search with the budget spent waits and sends nothing`() = runTest {
+        val harness = Harness(atomPage(directImages = 2))
+        val repository = harness.repository()
+
+        assertTrue(repository.tryClaimRssRequest())
+        val page = repository.searchWallpapers("temple")
+
+        assertTrue(page.waiting)
+        assertTrue(page.result.items.isEmpty())
+        assertTrue(harness.requests.isEmpty())
+    }
+
+    @Test
+    fun `a cached search page doesn't wait because another feed is held back`() = runTest {
+        val harness = Harness(atomPage(directImages = 2))
+        val repository = harness.repository()
+
+        assertEquals(2, repository.searchWallpapers("temple").result.items.size)
+        // The first search spent the minute's budget, so the wallpaper feed is the one held back now.
+        assertTrue(repository.getMultiSubreddit(page = 1).items.isEmpty())
+        assertTrue(repository.hasDeferredRequest())
+
+        val again = repository.searchWallpapers("temple")
+
+        assertFalse(again.waiting)
+        assertEquals(2, again.result.items.size)
+        assertEquals(1, harness.requests.size)
+    }
+
+    @Test
+    fun `a blank search asks Reddit for nothing`() = runTest {
+        val harness = Harness(atomPage(directImages = 2))
+
+        val page = harness.repository().searchWallpapers("   ")
+
+        assertFalse(page.waiting)
+        assertTrue(page.result.items.isEmpty())
+        assertTrue(harness.requests.isEmpty())
+    }
+
     private class Harness(
         private val xml: String,
         active: RedditFeedPreset = wallpaperPreset("iWallpaper"),

@@ -126,7 +126,8 @@ sanitized before sharing and does not upload itself automatically.
 Aura can fetch content or metadata from configured providers such as Wallhaven,
 Pexels, Pixabay, Reddit, YouTube tooling, Open-Meteo, Firebase, and optional
 Stability image generation. Provider usage depends on enabled features,
-provider switches, and user actions.
+provider switches, and user actions. When you search for wallpapers, the words
+you type go to each wallpaper source you have on, Reddit included.
 
 The full build's smart crop and parallax use Google's ML Kit through Google Play
 services. The image stays on the phone, but the library sends its own diagnostic

@@ -2072,6 +2072,7 @@
     <string name="wallpapers_banner_degraded_title">Some content sources are temporarily unavailable</string>
     <string name="wallpapers_loading_title">Curating your wallpaper feed</string>
     <string name="wallpapers_loading_description">Aura is gathering higher-quality picks from your active sources so the first load feels worth browsing.</string>
+    <string name="wallpapers_reddit_waiting">Reddit only takes one request a minute, so your results will show up shortly.</string>
     <string name="wallpapers_error_source_title">Couldn\'t refresh %1$s right now</string>
     <string name="wallpapers_error_title">Wallpaper loading hit a snag</string>
     <string name="wallpapers_error_description_fallback">Try again in a moment or switch sources.</string>
