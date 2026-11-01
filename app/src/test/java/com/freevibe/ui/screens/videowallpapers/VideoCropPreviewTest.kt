@@ -131,8 +131,8 @@ class VideoCropPreviewTest {
         // The call itself, not a comment that mentions it.
         val prepares = screen.indexOf("\n            prepare()")
         assertTrue("the tracker hears the player from its first prepare", listens in 0 until prepares)
-        assertTrue(screen.contains("enabled = !isCropping && dimensionsReady && previewReady"))
-        assertTrue(screen.contains("enabled = !smartCropInFlight && dimensionsReady && previewReady"))
+        assertTrue(screen.contains("enabled = !isCropping && !smartCropInFlight && dimensionsReady && previewReady"))
+        assertTrue(screen.contains("enabled = !smartCropInFlight && !isCropping && dimensionsReady && previewReady"))
         assertTrue(screen.contains("VideoCropPreviewOverlay("))
     }
 

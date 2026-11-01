@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.freevibe.ui.screens.videowallpapers.stageCropInput
 import java.io.File
 import java.io.IOException
 import kotlin.math.abs
@@ -99,6 +100,33 @@ class Media3VideoExportInstrumentedTest {
         assertEquals(64 to 64, readUprightVideoSize(output))
         assertTrue(durationMs(output) in 1_500L..2_500L)
         assertEquals(listOf("audio", "video"), trackFamilies(output).sorted())
+    }
+
+    @Test
+    fun cropOfAnHlsPlaylistReadsItsSegments() = runBlocking {
+        val playlist = copyAsset("hls/playlist.m3u8")
+        copyAsset("hls/seg0.mpegts")
+        copyAsset("hls/seg1.mpegts")
+        val output = File(workDirectory, "playlist_cropped.mp4")
+
+        val input = checkNotNull(stageCropInput(context, Uri.fromFile(playlist).toString()))
+        try {
+            exportCroppedVideo(
+                context = context,
+                input = input,
+                region = VideoCropRegion(x = 0, y = 0, width = 32, height = 32),
+                videoWidth = 64,
+                videoHeight = 64,
+                loopStartMs = 0L,
+                loopEndMs = 0L,
+                output = output,
+            )
+        } finally {
+            input.delete()
+        }
+
+        assertEquals(32 to 32, readUprightVideoSize(output))
+        assertEquals(listOf("video"), trackFamilies(output))
     }
 
     @Test

@@ -38,6 +38,7 @@ import com.freevibe.data.remote.RequestPurpose
 import com.freevibe.data.remote.purpose
 import com.freevibe.service.VideoCropRegion
 import com.freevibe.service.exportCroppedVideo
+import com.freevibe.service.transmuxHlsToMp4
 import com.freevibe.ui.theme.AuraShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -344,16 +345,21 @@ fun VideoCropScreen(
                     // segmentation, pans the video so the detected subject lands at the
                     // viewport centre. Doesn't change zoom; user keeps manual scale control.
                     TextButton(
-                        enabled = !smartCropInFlight && dimensionsReady && previewReady,
+                        enabled = !smartCropInFlight && !isCropping && dimensionsReady && previewReady,
                         onClick = {
                             scope.launch {
                                 smartCropInFlight = true
                                 try {
                                     val frame = withContext(Dispatchers.IO) {
+                                        // The retriever can't read a playlist, so an HLS clip is fetched first.
+                                        val stagedHls = if (isHlsMotionUrl(videoUrl)) stageCropInput(context, videoUrl) else null
                                         val retriever = android.media.MediaMetadataRetriever()
                                         try {
-                                            if (videoUrl.startsWith("http")) retriever.setDataSource(videoUrl, emptyMap())
-                                            else retriever.setDataSource(videoUrl)
+                                            when {
+                                                stagedHls != null -> retriever.setDataSource(stagedHls.path)
+                                                videoUrl.startsWith("http") -> retriever.setDataSource(videoUrl, emptyMap())
+                                                else -> retriever.setDataSource(videoUrl)
+                                            }
                                             // getFrameAtTime takes microseconds. loopRange.startMs is ms.
                                             retriever.getFrameAtTime(
                                                 loopRange.startMs * 1000L,
@@ -361,6 +367,7 @@ fun VideoCropScreen(
                                             )
                                         } finally {
                                             runCatching { retriever.release() }
+                                            stagedHls?.delete()
                                         }
                                     }
                                     if (frame == null) {
@@ -395,6 +402,7 @@ fun VideoCropScreen(
                                 } catch (e: Exception) {
                                     if (e is kotlinx.coroutines.CancellationException) throw e
                                     if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoCrop", "Smart crop failed: ${e.message}")
+                                    Toast.makeText(context, frameReadFailedMessage, Toast.LENGTH_SHORT).show()
                                 } finally {
                                     smartCropInFlight = false
                                 }
@@ -530,7 +538,7 @@ fun VideoCropScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp),
-                enabled = !isCropping && dimensionsReady && previewReady,
+                enabled = !isCropping && !smartCropInFlight && dimensionsReady && previewReady,
                 shape = AuraShapes.Medium,
             ) {
                 if (isCropping) {
@@ -672,6 +680,57 @@ private fun extractTimelineFrames(
     }
 }
 
+/**
+ * The file a crop reads from. A Reddit HLS URL is a playlist, not a video, so its segments get
+ * fetched into an MP4: copying the playlist's own bytes would leave the export nothing to read.
+ */
+internal suspend fun stageCropInput(
+    context: Context,
+    videoUrl: String,
+    transmuxHls: suspend (File) -> Unit = { transmuxHlsToMp4(context, videoUrl, it, MAX_VIDEO_INPUT_BYTES) },
+): File? = withContext(Dispatchers.IO) {
+    val cacheFile = File(context.cacheDir, "crop_input.mp4")
+    if (isHlsMotionUrl(videoUrl)) {
+        transmuxHls(cacheFile)
+        cacheFile
+    } else if (videoUrl.startsWith("http")) {
+        sharedHttpClient.newCall(okhttp3.Request.Builder().purpose(RequestPurpose.EDIT).url(videoUrl).build()).execute().use { resp ->
+            if (!resp.isSuccessful) return@withContext null
+            val body = resp.body ?: return@withContext null
+            // Reject oversized video downloads up front — a 4K hour-long video can be
+            // hundreds of MB and we're just cropping a wallpaper. 256 MB is well past
+            // the realistic ceiling for a few-second live wallpaper loop.
+            val advertised = body.contentLength()
+            if (advertised in 1..Long.MAX_VALUE && advertised > MAX_VIDEO_INPUT_BYTES) {
+                return@withContext null
+            }
+            body.byteStream().use { input ->
+                cacheFile.outputStream().use { output ->
+                    var copied = 0L
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        copied += n
+                        if (copied > MAX_VIDEO_INPUT_BYTES) {
+                            try { cacheFile.delete() } catch (_: Exception) {}
+                            return@withContext null
+                        }
+                        output.write(buf, 0, n)
+                    }
+                }
+            }
+        }
+        cacheFile
+    } else {
+        // Local URI / file path: validate existence before the export, otherwise
+        // we get a cryptic decoder error instead of a user-friendly skip.
+        val f = File(videoUrl)
+        if (!f.exists() || !f.canRead()) return@withContext null
+        f
+    }
+}
+
 private suspend fun cropVideoConstrained(
     context: Context,
     videoUrl: String,
@@ -686,43 +745,7 @@ private suspend fun cropVideoConstrained(
     loopEndMs: Long = 0L,
 ): File? = withContext(Dispatchers.IO) {
     try {
-        val inputFile = if (videoUrl.startsWith("http")) {
-            val cacheFile = File(context.cacheDir, "crop_input.mp4")
-            sharedHttpClient.newCall(okhttp3.Request.Builder().purpose(RequestPurpose.EDIT).url(videoUrl).build()).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext null
-                val body = resp.body ?: return@withContext null
-                // Reject oversized video downloads up front — a 4K hour-long video can be
-                // hundreds of MB and we're just cropping a wallpaper. 256 MB is well past
-                // the realistic ceiling for a few-second live wallpaper loop.
-                val advertised = body.contentLength()
-                if (advertised in 1..Long.MAX_VALUE && advertised > MAX_VIDEO_INPUT_BYTES) {
-                    return@withContext null
-                }
-                body.byteStream().use { input ->
-                    cacheFile.outputStream().use { output ->
-                        var copied = 0L
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n <= 0) break
-                            copied += n
-                            if (copied > MAX_VIDEO_INPUT_BYTES) {
-                                try { cacheFile.delete() } catch (_: Exception) {}
-                                return@withContext null
-                            }
-                            output.write(buf, 0, n)
-                        }
-                    }
-                }
-            }
-            cacheFile
-        } else {
-            // Local URI / file path: validate existence before the export, otherwise
-            // we get a cryptic decoder error instead of a user-friendly skip.
-            val f = File(videoUrl)
-            if (!f.exists() || !f.canRead()) return@withContext null
-            f
-        }
+        val inputFile = stageCropInput(context, videoUrl) ?: return@withContext null
 
         val outputFile = File(context.filesDir, "live_wallpaper.mp4")
 
