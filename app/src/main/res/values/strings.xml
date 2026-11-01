@@ -2175,7 +2175,7 @@
     <string name="wallpapers_tab_search">Search</string>
     <string name="wallpapers_discover_for_you">For You</string>
     <string name="wallpapers_discover_amoled">AMOLED</string>
-    <string name="wallpapers_discover_high_res">4K+</string>
+    <string name="wallpapers_discover_high_res">High res</string>
     <string name="wallpapers_discover_portrait">Portrait</string>
     <string name="wallpapers_discover_icon_safe">Icon Safe</string>
     <string name="wallpapers_clear_color_filter">Clear color filter</string>
