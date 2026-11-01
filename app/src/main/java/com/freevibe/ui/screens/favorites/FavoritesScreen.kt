@@ -615,7 +615,7 @@ fun FavoritesScreen(
                                 val soundDisplayName = favoriteDisplayName(fav)
                                 val openLabel = stringResource(R.string.favorites_open_item, soundDisplayName)
                                 val removeLabel = stringResource(R.string.favorites_remove_item, soundDisplayName)
-                                val removedMsg = stringResource(R.string.favorites_removed_item, fav.name)
+                                val removedMsg = stringResource(R.string.favorites_removed_item, soundDisplayName)
                                 val undoLabel = stringResource(R.string.favorites_undo)
                                 val dismissState = rememberSwipeToDismissBoxState(
                                     confirmValueChange = { value ->
@@ -956,8 +956,12 @@ private fun EmptyState(
     }
 }
 
+/** A favorite's title. Reddit and Bing leave the name blank and keep the title in the category. */
+private fun favoriteTitle(favorite: FavoriteEntity): String =
+    favorite.name.ifBlank { favorite.category.orEmpty() }
+
 internal fun favoriteDisplayName(favorite: FavoriteEntity): String =
-    favorite.name.ifBlank { favorite.id }
+    favoriteTitle(favorite).ifBlank { favorite.id }
 
 internal fun favoriteWallpaperSummary(
     resources: Resources,
@@ -978,7 +982,7 @@ internal fun favoriteWallpaperSummary(
         }
         favorite.source.takeIf { it.isNotBlank() }?.let { add(sourceDisplayLabel(resources, it)) }
     }.joinToString(", ")
-    return listOf(favoriteDisplayName(favorite), status, details)
+    return listOf(favorite.name, status, details)
         .filter { it.isNotBlank() }
         .joinToString(". ")
 }
@@ -999,7 +1003,7 @@ internal fun favoriteSoundSummary(
     } else {
         ""
     }
-    return listOf(favoriteDisplayName(favorite), status, duration, sourceDisplayLabel(resources, favorite.source))
+    return listOf(favoriteTitle(favorite), status, duration, sourceDisplayLabel(resources, favorite.source))
         .filter { it.isNotBlank() }
         .joinToString(". ")
 }
@@ -1025,7 +1029,7 @@ internal fun favoriteVideoSummary(
         ""
     }
     return listOf(
-        favoriteDisplayName(favorite),
+        favoriteTitle(favorite),
         status,
         duration,
         dimensions,

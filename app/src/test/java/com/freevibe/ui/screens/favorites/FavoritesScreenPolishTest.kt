@@ -101,7 +101,7 @@ class FavoritesScreenPolishTest {
 
         // A Reddit clip often has no length or size on record. What isn't known isn't read out.
         val bare = favorite.copy(id = "rd_1abc2de", source = "REDDIT", name = "", width = 0, height = 0, duration = 0.0)
-        assertEquals("rd_1abc2de. Saved video. Reddit", favoriteVideoSummary(resources, bare, sourceUnavailable = false))
+        assertEquals("Saved video. Reddit", favoriteVideoSummary(resources, bare, sourceUnavailable = false))
         assertEquals("Reddit", favoriteVideoCaption(resources, bare))
     }
 
@@ -118,11 +118,37 @@ class FavoritesScreenPolishTest {
         )
 
         assertEquals(
-            "local-1. Local file permission revoked. Local",
+            "Local file permission revoked. Local",
             favoriteWallpaperSummary(resources, favorite, isSelected = false, sourceUnavailable = false),
         )
         assertEquals("Local file corrupt", favoriteLocalMediaHealthLabel(resources, LocalMediaStatus.CORRUPT))
         assertEquals("Local file missing", favoriteLocalMediaHealthLabel(resources, LocalMediaStatus.MISSING))
+    }
+
+    @Test
+    fun `a favorite with no name goes by its title and never reads its id`() {
+        val favorite = FavoriteEntity(
+            id = "rd_1xkfzq7",
+            source = "REDDIT",
+            type = "WALLPAPER",
+            thumbnailUrl = "https://example.com/thumb.jpg",
+            fullUrl = "https://example.com/full.jpg",
+            name = "",
+            width = 2160,
+            height = 3840,
+            category = "Inca Temple",
+        )
+
+        assertEquals("Inca Temple", favoriteDisplayName(favorite))
+        assertEquals(
+            "Saved wallpaper. Inca Temple, 2160 by 3840, Reddit",
+            favoriteWallpaperSummary(resources, favorite, isSelected = false, sourceUnavailable = false),
+        )
+        val video = favorite.copy(type = "VIDEO")
+        assertEquals(
+            "Inca Temple. Saved video. 2160 by 3840. Reddit",
+            favoriteVideoSummary(resources, video, sourceUnavailable = false),
+        )
     }
 
     @Test
