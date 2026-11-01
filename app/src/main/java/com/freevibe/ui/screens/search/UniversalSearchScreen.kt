@@ -679,7 +679,7 @@ internal fun buildUniversalSearchResults(
             id = "wallpaper_${favorite.stableSearchId()}",
             section = UniversalSearchSection.WALLPAPERS,
             title = favorite.displayTitle(),
-            subtitle = listOf(favorite.category.orEmpty(), favorite.source).filter { it.isNotBlank() }.joinToString(" - "),
+            subtitle = listOf(favorite.category.orEmpty(), favorite.source).filter { it.isNotBlank() }.joinToString(" · "),
             badge = UniversalSearchBadge.OFFLINE,
             target = UniversalSearchTarget.WallpaperFavorite(favorite),
         )
@@ -690,7 +690,7 @@ internal fun buildUniversalSearchResults(
             id = "sound_${favorite.stableSearchId()}",
             section = UniversalSearchSection.SOUNDS,
             title = favorite.displayTitle(),
-            subtitle = listOf(favorite.fileType.orEmpty(), favorite.source).filter { it.isNotBlank() }.joinToString(" - "),
+            subtitle = listOf(favorite.fileType.orEmpty(), favorite.source).filter { it.isNotBlank() }.joinToString(" · "),
             badge = UniversalSearchBadge.OFFLINE,
             target = UniversalSearchTarget.SoundFavorite(favorite),
         )
@@ -722,7 +722,7 @@ internal fun buildUniversalSearchResults(
                 id = "video_${download.id}",
                 section = UniversalSearchSection.VIDEOS,
                 title = download.displayTitle(),
-                subtitle = listOf(download.source, download.localPath.fileNameFromPath()).filter { it.isNotBlank() }.joinToString(" - "),
+                subtitle = listOf(download.source, download.localPath.fileNameFromPath()).filter { it.isNotBlank() }.joinToString(" · "),
                 badge = UniversalSearchBadge.LOCAL,
                 target = UniversalSearchTarget.Download(download),
             )
@@ -752,7 +752,7 @@ internal fun buildUniversalSearchResults(
                 title = download.displayTitle(),
                 subtitle = listOf(download.type.lowercase(Locale.ROOT), download.source, download.localPath.fileNameFromPath())
                     .filter { it.isNotBlank() }
-                    .joinToString(" - "),
+                    .joinToString(" · "),
                 badge = UniversalSearchBadge.LOCAL,
                 target = UniversalSearchTarget.Download(download),
             )

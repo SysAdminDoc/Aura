@@ -4,7 +4,7 @@
     <string name="video_wallpaper_label">Aura 视频壁纸</string>
     <string name="weather_wallpaper_desc">具有实时天气效果的壁纸（雨、雪、雾）</string>
     <string name="parallax_wallpaper_desc">响应设备倾斜的景深视差壁纸</string>
-    <string name="widget_description">快速壁纸更换器 - 随机、设置主屏幕或设置锁屏</string>
+    <string name="widget_description">快速壁纸更换器。随机、设置主屏幕或设置锁屏</string>
     <string name="widget_loading_title">Aura</string>
     <string name="shortcut_shuffle_short">随机</string>
     <string name="shortcut_shuffle_long">随机更换壁纸</string>
@@ -201,7 +201,7 @@
     <string name="settings_external_automation_last_accepted">上次接受：%1$s</string>
     <string name="settings_external_automation_last_rejected">上次拒绝：%1$s（%2$s）</string>
     <!-- External automation subtitle formatters -->
-    <string name="settings_external_automation_subtitle">%1$s - %2$s</string>
+    <string name="settings_external_automation_subtitle">%1$s · %2$s</string>
     <string name="settings_external_automation_sub_accepted">上次接受 %1$s</string>
     <string name="settings_external_automation_sub_rejected">上次拒绝：%1$s</string>
     <string name="settings_external_automation_sub_none">未记录外部触发器</string>
@@ -521,7 +521,7 @@
     <string name="reports_fact_uploader_uid">上传者 UID</string>
     <string name="reports_fact_source">来源</string>
     <string name="reports_fact_reporter">举报人</string>
-    <string name="reports_content_source_summary">%1$s - %2$s</string>
+    <string name="reports_content_source_summary">%1$s · %2$s</string>
     <string name="reports_fact_label_value">%1$s：%2$s</string>
     <string name="reports_action_hide">隐藏</string>
     <string name="reports_action_dismiss">忽略</string>
@@ -677,8 +677,8 @@
     <string name="profile_metric_votes">投票</string>
     <string name="profile_metric_saved">已保存</string>
     <string name="profile_google_sign_in_unavailable">Google 登录需要 Firebase OAuth 客户端才能启用。</string>
-    <string name="profile_creator_stats">%1$d 次上传 - %2$d 次投票</string>
-    <string name="profile_upload_stats">%1$s - %2$d 次投票</string>
+    <string name="profile_creator_stats">%1$d 次上传 · %2$d 次投票</string>
+    <string name="profile_upload_stats">%1$s · %2$d 次投票</string>
 
     <!-- Licenses -->
     <string name="licenses_title">开源许可证</string>
@@ -707,9 +707,9 @@
     <string name="video_crop_cropping">正在裁剪…</string>
     <string name="video_crop_save_apply">保存循环并应用</string>
     <string name="video_crop_guidance">选择循环片段，然后捏合以裁剪和定位画面。</string>
-    <string name="video_crop_in_progress_wait">正在裁剪 - 请稍候</string>
+    <string name="video_crop_in_progress_wait">正在裁剪，请稍候</string>
     <string name="video_crop_frame_read_failed">无法读取画面</string>
-    <string name="video_crop_subject_not_found">找不到主体 - 拖动以定位</string>
+    <string name="video_crop_subject_not_found">找不到主体，拖动以定位</string>
     <string name="video_crop_smart_applied">已应用智能裁剪</string>
     <string name="video_crop_failed">裁剪失败</string>
     <string name="video_crop_discard_body">裁剪和修剪设置将丢失。继续编辑还是放弃？</string>
@@ -823,7 +823,7 @@
     <string name="settings_dialogs_blocked_empty">您的账户没有隐藏任何社区创作者。</string>
     <string name="settings_dialogs_blocked_unblock">解除屏蔽</string>
     <string name="settings_dialogs_blocked_reason">原因：%1$s</string>
-    <string name="settings_dialogs_blocked_reason_time">原因：%1$s - 屏蔽时间：%2$s</string>
+    <string name="settings_dialogs_blocked_reason_time">原因：%1$s · 屏蔽时间：%2$s</string>
     <string name="settings_dialogs_identity_none">未创建 Firebase 身份</string>
     <string name="settings_dialogs_interval_title">壁纸更换间隔</string>
     <string name="settings_dialogs_interval_1h">1 小时</string>
@@ -954,7 +954,7 @@
     <string name="sounds_collection_bright_rise_body">音乐唤醒循环</string>
     <string name="sounds_card_ready">就绪</string>
     <string name="sounds_card_details_cd">详情</string>
-    <string name="sounds_duration_by_uploader">%1$s - %2$s</string>
+    <string name="sounds_duration_by_uploader">%1$s · %2$s</string>
     <string name="sounds_card_loading_youtube">正在加载 YouTube 音频…</string>
     <string name="sounds_card_preparing_audio">正在准备音频…</string>
     <string name="sounds_card_upvote">点赞</string>
@@ -1669,11 +1669,11 @@
     <string name="settings_diag_receipt_read_failed">读取失败</string>
     <string name="settings_diag_receipt_found">已找到回执</string>
     <string name="settings_diag_receipt_missing">无回执</string>
-    <string name="settings_diag_background_record_summary">%1$d 条记录 - 最大尝试次数 %2$d</string>
+    <string name="settings_diag_background_record_summary">%1$d 条记录 · 最大尝试次数 %2$d</string>
     <string name="settings_diag_stop_reasons">停止原因：%1$s</string>
     <string name="settings_diag_last_result">上次结果：%1$s</string>
     <string name="settings_diag_none">无</string>
-    <string name="settings_diag_last_success_failure">上次成功 %1$s - 上次失败 %2$s</string>
+    <string name="settings_diag_last_success_failure">上次成功 %1$s · 上次失败 %2$s</string>
     <string name="settings_diag_last_error">上次错误：%1$s</string>
     <string name="settings_diag_deferral">延迟：%1$s</string>
     <string name="settings_diag_action">操作：%1$s</string>
@@ -1693,8 +1693,8 @@
     <string name="settings_diag_source_needs_attention">需要注意</string>
     <string name="settings_diag_source_disabled">已禁用</string>
     <string name="settings_diag_source_healthy">健康</string>
-    <string name="settings_diag_source_request_summary">%1$d 个请求 - 成功率 %2$d%% - 连续失败 %3$d 次 - 已禁用 %4$d - %5$s</string>
-    <string name="settings_diag_source_last_activity">上次成功 %1$s - 上次失败 %2$s - 上次禁用 %3$s</string>
+    <string name="settings_diag_source_request_summary">%1$d 个请求 · 成功率 %2$d%% · 连续失败 %3$d 次 · 已禁用 %4$d · %5$s</string>
+    <string name="settings_diag_source_last_activity">上次成功 %1$s · 上次失败 %2$s · 上次禁用 %3$s</string>
     <string name="settings_diag_source_fallback_status">回退：%1$s</string>
     <string name="settings_diag_source_fallback_saved_offline">已保存和本地项目在离线状态下仍然可用</string>
     <string name="settings_diag_source_fallback_cache_or_local">缓存或本地结果可保持浏览可用</string>
@@ -1709,7 +1709,7 @@
     <string name="settings_diag_source_retry_button">重试数据源</string>
     <string name="settings_diag_source_persistent_failure_body">此数据源已反复失败，没有成功响应。请尝试其他数据源，或在重试前检查提供商状态。</string>
     <string name="settings_diag_no_detail">无详情</string>
-    <string name="settings_diag_last_error_with_detail">上次错误：%1$s - %2$s</string>
+    <string name="settings_diag_last_error_with_detail">上次错误：%1$s · %2$s</string>
     <string name="settings_diag_background_dialog_body">定时壁纸、天气和捆绑内容任务的本机 WorkManager 状态和数据节省程序状态。</string>
     <string name="settings_diag_background_no_rows">没有可用的后台任务记录。</string>
     <string name="settings_diag_source_dialog_title">数据源诊断</string>
@@ -1724,8 +1724,8 @@
     <string name="settings_perm_scope_remote">远程</string>
     <string name="settings_perm_granted">已授权</string>
     <string name="settings_perm_not_granted">未授权</string>
-    <string name="settings_perm_a11y_row">%1$s (%2$s) - %3$s</string>
-    <string name="settings_perm_a11y_row_granted">%1$s (%2$s) - %3$s - %4$s</string>
+    <string name="settings_perm_a11y_row">%1$s (%2$s)，%3$s</string>
+    <string name="settings_perm_a11y_row_granted">%1$s (%2$s)，%3$s，%4$s</string>
     <string name="settings_perm_wallpaper">设置壁纸</string>
     <string name="settings_perm_wallpaper_desc">将图片应用为主屏幕或锁屏壁纸。不会有任何数据离开设备。</string>
     <string name="settings_perm_internet">互联网</string>

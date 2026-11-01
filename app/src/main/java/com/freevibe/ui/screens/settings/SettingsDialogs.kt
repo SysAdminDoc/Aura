@@ -842,7 +842,7 @@ internal fun blockedCreatorSubtitle(blocked: CommunityBlockedUser): String {
 @Composable
 internal fun communityIdentitySubtitle(summary: CommunityIdentitySummary): String =
     if (summary.hasFirebaseIdentity) {
-        "${summary.authLabel} - ${communityIdentitySuffixLabel(summary)}"
+        "${summary.authLabel} · ${communityIdentitySuffixLabel(summary)}"
     } else {
         stringResource(R.string.settings_dialogs_identity_none)
     }
