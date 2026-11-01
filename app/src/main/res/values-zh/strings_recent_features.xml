@@ -194,7 +194,6 @@
     <string name="rotation_health_boot_never_seen">尚未记录重启</string>
     <string name="rotation_health_battery_exempt">不受限制</string>
     <string name="rotation_health_battery_restricted">受限，可能会阻止轮换</string>
-    <string name="rotation_health_interval_minutes">%1$d 分钟</string>
 
     <plurals name="favorites_exported">
         <item quantity="one">已导出 %1$d 个收藏</item>

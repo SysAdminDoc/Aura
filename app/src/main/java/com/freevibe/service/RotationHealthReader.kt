@@ -3,6 +3,7 @@ package com.freevibe.service
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
+import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -64,8 +65,18 @@ interface RotationHealthReader {
      * This is the part of the screen that turns a diagnosis into a test: reading
      * that a schedule looks healthy is not the same as watching one fire.
      */
-    fun runNow()
+    suspend fun runNow()
 }
+
+/**
+ * What a Run now carries. It has to say it was asked for, because a run nobody asked for skips
+ * itself while rotation is off and Run now would quietly do nothing.
+ */
+internal fun rotationRunNowInput(): Data = Data.Builder()
+    .putString(AutoWallpaperWorker.RECEIPT_WORK_NAME_KEY, AutoWallpaperWorker.WORK_NAME)
+    .putBoolean(AutoWallpaperWorker.TRIGGERED_ROTATION_KEY, true)
+    .putBoolean(AutoWallpaperWorker.RESTART_COUNTDOWN_KEY, true)
+    .build()
 
 @Singleton
 class AndroidRotationHealthReader @Inject constructor(
@@ -76,10 +87,19 @@ class AndroidRotationHealthReader @Inject constructor(
 ) : RotationHealthReader {
 
     override suspend fun read(): RotationHealthSnapshot {
-        val enabled = runCatching { preferences.autoWallpaperEnabled.first() }
+        // Auto wallpaper and the scheduler run on the one periodic work, and the scheduler owns it
+        // whenever it's on. Auto wallpaper keeps its interval in hours.
+        val schedulerOn = runCatching { preferences.schedulerEnabled.first() }.getOrDefault(false)
+        val enabled = schedulerOn || runCatching { preferences.autoWallpaperEnabled.first() }
             .getOrDefault(false)
-        val intervalMinutes = runCatching { preferences.autoWallpaperInterval.first() }.getOrNull()
-        val source = runCatching { preferences.autoWallpaperSource.first() }.getOrNull()
+        val intervalMinutes = runCatching {
+            if (schedulerOn) preferences.schedulerIntervalMinutes.first()
+            else preferences.autoWallpaperInterval.first() * 60
+        }.getOrNull()
+        val source = runCatching {
+            if (schedulerOn) preferences.schedulerSource.first()
+            else preferences.autoWallpaperSource.first()
+        }.getOrNull()
         val receipt = receiptStore.read(AutoWallpaperWorker.WORK_NAME)
         val guidance = backgroundBatteryGuidanceForManufacturer(Build.MANUFACTURER)
         val exempt = readBatteryOptimizationExemption()
@@ -122,23 +142,38 @@ class AndroidRotationHealthReader @Inject constructor(
         )
     }
 
-    override fun runNow() {
+    override suspend fun runNow() {
+        rebuildLostSchedule()
         runCatching {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 RUN_NOW_WORK_NAME,
                 ExistingWorkPolicy.REPLACE,
                 OneTimeWorkRequestBuilder<AutoWallpaperWorker>()
-                    .setInputData(
-                        androidx.work.Data.Builder()
-                            .putString(
-                                AutoWallpaperWorker.RECEIPT_WORK_NAME_KEY,
-                                AutoWallpaperWorker.WORK_NAME,
-                            )
-                            .putBoolean(AutoWallpaperWorker.RESTART_COUNTDOWN_KEY, true)
-                            .build(),
-                    )
+                    .setInputData(rotationRunNowInput())
                     .build(),
             )
+        }
+    }
+
+    /**
+     * The screen sends someone here when the schedule is gone, so it comes back even if this run
+     * doesn't work out. It counts from now, since the run itself is this cycle's change.
+     */
+    private suspend fun rebuildLostSchedule() {
+        try {
+            val work = readWorkInfo()
+            if (work.readError != null || isLiveRotationWork(work.state)) return
+            val intervalMinutes = rotationRestartIntervalMinutes(
+                restartOnManual = true,
+                schedulerEnabled = preferences.schedulerEnabled.first(),
+                schedulerIntervalMinutes = preferences.schedulerIntervalMinutes.first(),
+                autoWallpaperEnabled = preferences.autoWallpaperEnabled.first(),
+                autoWallpaperIntervalHours = preferences.autoWallpaperInterval.first(),
+            ) ?: return
+            AutoWallpaperWorker.schedule(context, intervalMinutes, restartCountdown = true)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("RotationHealth", "Lost schedule couldn't be rebuilt", e)
         }
     }
 

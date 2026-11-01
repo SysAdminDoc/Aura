@@ -2501,7 +2501,7 @@
     <string name="video_battery_summary_capped">%1$s，电量恢复前限制为 %2$d FPS</string>
     <string name="video_battery_summary_overlay">%1$s，目标 %2$d FPS，调试浮层已开启</string>
     <string name="video_battery_summary_target">%1$s，目标 %2$d FPS</string>
-    <string name="rotation_health_hint_disabled">轮换已关闭。开启自动更换壁纸后才会安排任务。</string>
+    <string name="rotation_health_hint_disabled">开启自动更换壁纸后才会安排任务。</string>
     <string name="rotation_health_hint_not_scheduled">轮换已开启，但没有安排任务，通常是重启或强行停止后计划丢失。请使用下方的“立即运行”重新建立。</string>
     <string name="rotation_health_hint_failed">上次轮换失败。%1$s</string>
     <string name="rotation_health_hint_failed_with">上次轮换失败，错误为 %1$s。%2$s</string>

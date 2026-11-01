@@ -2428,7 +2428,6 @@
     <string name="rotation_health_boot_never_seen">No restart recorded yet</string>
     <string name="rotation_health_battery_exempt">Unrestricted</string>
     <string name="rotation_health_battery_restricted">Restricted, which can stop rotation</string>
-    <string name="rotation_health_interval_minutes">%1$d minutes</string>
     <string name="fit_canvas_fill">Fill</string>
     <string name="fit_canvas_fit">Fit</string>
     <string name="fit_canvas_amoled">AMOLED black</string>
@@ -2721,7 +2720,7 @@
     <string name="video_battery_summary_capped">%1$s, capped at %2$d FPS until the battery recovers</string>
     <string name="video_battery_summary_overlay">%1$s, %2$d FPS target with the debug overlay on</string>
     <string name="video_battery_summary_target">%1$s, %2$d FPS target</string>
-    <string name="rotation_health_hint_disabled">Rotation is off. Turn on automatic wallpaper change to schedule it.</string>
+    <string name="rotation_health_hint_disabled">Turn on automatic wallpaper change to schedule it.</string>
     <string name="rotation_health_hint_not_scheduled">Rotation is on but nothing is scheduled, which usually means the schedule was dropped after a reboot or a force stop. Use Run now below to rebuild it.</string>
     <string name="rotation_health_hint_failed">The last rotation failed. %1$s</string>
     <string name="rotation_health_hint_failed_with">The last rotation failed with %1$s. %2$s</string>

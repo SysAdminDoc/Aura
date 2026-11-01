@@ -185,7 +185,7 @@ internal fun RotationHealthContent(
         snapshot.intervalMinutes?.let {
             RotationHealthRow(
                 label = stringResource(R.string.rotation_health_row_interval),
-                value = stringResource(R.string.rotation_health_interval_minutes, it),
+                value = formatInterval(it),
             )
         }
         snapshot.sourceLabel?.let {

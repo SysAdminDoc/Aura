@@ -76,6 +76,9 @@ data class RotationHealthSnapshot(
  */
 private val LIVE_WORK_STATES = setOf("ENQUEUED", "RUNNING", "BLOCKED")
 
+internal fun isLiveRotationWork(workState: String): Boolean =
+    LIVE_WORK_STATES.any { workState.contains(it) }
+
 /**
  * A stop reason the OS chose, rather than one Aura or the user chose.
  *
@@ -115,8 +118,7 @@ internal fun classifyRotationHealth(
 ): RotationHealthVerdict {
     if (!rotationEnabled) return RotationHealthVerdict.DISABLED
 
-    val scheduled = LIVE_WORK_STATES.any { workState.contains(it) }
-    if (!scheduled) return RotationHealthVerdict.NOT_SCHEDULED
+    if (!isLiveRotationWork(workState)) return RotationHealthVerdict.NOT_SCHEDULED
 
     if (lastResult.equals("failure", ignoreCase = true)) return RotationHealthVerdict.FAILING
 
