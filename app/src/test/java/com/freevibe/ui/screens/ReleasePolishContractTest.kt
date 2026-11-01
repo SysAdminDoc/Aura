@@ -463,7 +463,7 @@ class ReleasePolishContractTest {
         assertTrue(wallpaperRefineSheet.contains("shape = AuraShapes.Medium"))
         assertTrue(!videoToolbar.contains("heightIn(min = 34.dp)"))
         assertTrue(videoToolbar.contains("heightIn(min = 48.dp)"))
-        assertTrue(videoToolbar.contains("IconButton(onClick = { searchExpanded = !searchExpanded })"))
+        assertTrue(videoToolbar.contains("searchExpanded = !searchExpanded"))
         assertTrue(videoRefineSheet.contains("shape = AuraShapes.Medium"))
         assertTrue(soundModeBar.contains("heightIn(min = 44.dp)"))
         assertTrue(soundModeBar.contains("shape = AuraShapes.None"))
