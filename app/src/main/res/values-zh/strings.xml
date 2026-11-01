@@ -2316,8 +2316,10 @@
     <string name="video_wp_focus_low_battery">低耗电</string>
     <string name="video_wp_empty_search_title">没有与“%1$s”匹配的结果</string>
     <string name="video_wp_empty_search_body">试试更少的关键词、更宽泛的氛围，或切换“%1$s”筛选。</string>
+    <string name="video_wp_empty_search_body_all">试试更少的关键词或更宽泛的氛围。</string>
     <string name="video_wp_empty_title">未找到视频壁纸</string>
     <string name="video_wp_empty_body">试试其他重点筛选，或切换“%1$s”视图。</string>
+    <string name="video_wp_empty_body_all">试试其他重点筛选。</string>
     <string name="video_wp_degraded_message">以下来源目前可用性有限：%1$s</string>
     <string-array name="wallpaper_preview_mock_apps">
         <item>应用</item>

@@ -279,6 +279,28 @@ internal fun keepPexelsVideosAsEnhancement(
     return if (hasBaseInventory) items else items.filterNot { it.source.equals("Pexels", ignoreCase = true) }
 }
 
+/**
+ * Keeps what fits [orientation], clips of unknown shape included. Portrait is the default and most
+ * clips online are wide, so a search whose results all miss the filter keeps them: they show their
+ * shape on the card and Apply offers a crop. Browsing with no search stays strict.
+ */
+internal fun videosForOrientation(
+    items: List<VideoWallpaperItem>,
+    orientation: OrientationFilter,
+    searching: Boolean,
+): List<VideoWallpaperItem> {
+    val fitting = when (orientation) {
+        OrientationFilter.ALL -> items
+        OrientationFilter.PORTRAIT -> items.filter { !it.hasDimensions || it.isPortrait }
+        OrientationFilter.LANDSCAPE -> items.filter { !it.hasDimensions || it.isLandscape }
+    }
+    return if (searching) fitting.ifEmpty { items } else fitting
+}
+
+/** Whether a video's title has every word of the search, in any order. */
+internal fun videoTitleMatchesSearch(title: String, search: String?): Boolean =
+    search.isNullOrBlank() || search.trim().split(Regex("\\s+")).all { title.contains(it, ignoreCase = true) }
+
 internal fun mapYouTubeVideoSearchItem(
     item: YouTubeVideoSearchItem,
     metadata: YouTubeVideoMetadata?,

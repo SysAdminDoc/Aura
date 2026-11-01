@@ -2535,8 +2535,10 @@
     <string name="video_wp_focus_low_battery">Low battery</string>
     <string name="video_wp_empty_search_title">No matches for “%1$s”</string>
     <string name="video_wp_empty_search_body">Try fewer words, a broader mood, or switch the %1$s filter.</string>
+    <string name="video_wp_empty_search_body_all">Try fewer words or a broader mood.</string>
     <string name="video_wp_empty_title">No video wallpapers found</string>
     <string name="video_wp_empty_body">Try another focus filter or switch the %1$s view.</string>
+    <string name="video_wp_empty_body_all">Try another focus filter.</string>
     <string name="video_wp_degraded_message">Limited source health right now: %1$s</string>
     <string-array name="wallpaper_preview_mock_apps">
         <item>App</item>

@@ -2116,17 +2116,27 @@ private fun videoEmptyState(
     query: String,
     orientation: OrientationFilter,
 ): Triple<androidx.compose.ui.graphics.vector.ImageVector, String, String> {
+    // Under All there's no filter to suggest switching.
     val orientationName = resources.getString(orientation.labelRes())
+    val filtered = orientation != OrientationFilter.ALL
     return when {
         query.isNotBlank() -> Triple(
             Icons.Default.SearchOff,
             resources.getString(R.string.video_wp_empty_search_title, query),
-            resources.getString(R.string.video_wp_empty_search_body, orientationName),
+            if (filtered) {
+                resources.getString(R.string.video_wp_empty_search_body, orientationName)
+            } else {
+                resources.getString(R.string.video_wp_empty_search_body_all)
+            },
         )
         else -> Triple(
             Icons.Default.VideoLibrary,
             resources.getString(R.string.video_wp_empty_title),
-            resources.getString(R.string.video_wp_empty_body, orientationName),
+            if (filtered) {
+                resources.getString(R.string.video_wp_empty_body, orientationName)
+            } else {
+                resources.getString(R.string.video_wp_empty_body_all)
+            },
         )
     }
 }

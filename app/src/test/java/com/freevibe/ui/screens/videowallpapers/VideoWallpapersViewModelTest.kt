@@ -667,6 +667,51 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
+    fun `a search keeps what it found when none of it fits the filter`() {
+        fun clip(id: String, width: Int, height: Int) = VideoWallpaperItem(
+            id = id,
+            title = id,
+            thumbnailUrl = "https://example.com/$id.jpg",
+            source = "YouTube",
+            videoWidth = width,
+            videoHeight = height,
+        )
+        val wide = clip("wide", 1920, 1080)
+        val tall = clip("tall", 1080, 1920)
+        val unknown = clip("unknown", 0, 0)
+
+        assertEquals(
+            listOf(wide),
+            videosForOrientation(listOf(wide), OrientationFilter.PORTRAIT, searching = true),
+        )
+        assertEquals(
+            listOf(tall),
+            videosForOrientation(listOf(wide, tall), OrientationFilter.PORTRAIT, searching = true),
+        )
+        assertEquals(
+            "unknown shapes pass, so the wide clip stays out",
+            listOf(unknown),
+            videosForOrientation(listOf(wide, unknown), OrientationFilter.PORTRAIT, searching = true),
+        )
+        assertEquals(
+            "browsing stays strict",
+            emptyList<VideoWallpaperItem>(),
+            videosForOrientation(listOf(wide), OrientationFilter.PORTRAIT, searching = false),
+        )
+        assertEquals(listOf(wide), videosForOrientation(listOf(wide), OrientationFilter.ALL, searching = false))
+        assertEquals(listOf(wide), videosForOrientation(listOf(wide, tall), OrientationFilter.LANDSCAPE, searching = false))
+    }
+
+    @Test
+    fun `a title matches a search by every word, in any order`() {
+        assertTrue(videoTitleMatchesSearch("Ocean waves at dusk", "waves ocean"))
+        assertTrue(videoTitleMatchesSearch("OCEAN WAVES", "  ocean   waves "))
+        assertFalse(videoTitleMatchesSearch("Ocean at dusk", "ocean waves"))
+        assertTrue(videoTitleMatchesSearch("Anything", null))
+        assertTrue(videoTitleMatchesSearch("Anything", "   "))
+    }
+
+    @Test
     fun `keepPexelsVideosAsEnhancement drops pexels-only batches`() {
         val items = keepPexelsVideosAsEnhancement(
             listOf(

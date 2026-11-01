@@ -282,9 +282,7 @@ internal class VideoFeedActions(
                 rememberPixabayVideoMetadata(page.result)
                 page.copy(
                     result = page.result.copy(
-                        items = page.result.items.filter { item ->
-                            searchQ.isNullOrBlank() || item.title.contains(searchQ, ignoreCase = true)
-                        },
+                        items = page.result.items.filter { item -> videoTitleMatchesSearch(item.title, searchQ) },
                     ),
                 )
             } catch (e: Throwable) {
@@ -394,13 +392,8 @@ internal class VideoFeedActions(
         newItems.addAll(ytJob.await())
     }
 
-    // Filter by orientation (items with known dimensions are filtered; unknown pass through)
     val enhancementSafeItems = keepPexelsVideosAsEnhancement(newItems)
-    val orientedItems = when (s.orientation) {
-        OrientationFilter.ALL -> enhancementSafeItems
-        OrientationFilter.PORTRAIT -> enhancementSafeItems.filter { !it.hasDimensions || it.isPortrait }
-        OrientationFilter.LANDSCAPE -> enhancementSafeItems.filter { !it.hasDimensions || it.isLandscape }
-    }
+    val orientedItems = videosForOrientation(enhancementSafeItems, s.orientation, searching = !searchQ.isNullOrBlank())
 
     // Deduplicate against existing items, then rank by fit / loop / battery heuristics.
     val existingIds = if (loadMore) s.items.map { it.id }.toSet() else emptySet()
