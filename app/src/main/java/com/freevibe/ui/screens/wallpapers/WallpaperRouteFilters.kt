@@ -9,6 +9,7 @@ internal data class WallpaperRouteFilters(
     val similarId: String?,
     val similarSource: String?,
     val similarFullUrl: String?,
+    val request: String? = null,
 ) {
     val resolvedSimilarSource: ContentSource?
         get() = similarSource?.let { name -> runCatching { ContentSource.valueOf(name) }.getOrNull() }
@@ -20,12 +21,14 @@ internal data class WallpaperRouteFilters(
             similarId: String?,
             similarSource: String?,
             similarFullUrl: String?,
+            request: String? = null,
         ) = WallpaperRouteFilters(
             query = query?.ifBlank { null },
             color = color?.ifBlank { null },
             similarId = similarId?.ifBlank { null },
             similarSource = similarSource?.ifBlank { null },
             similarFullUrl = similarFullUrl?.ifBlank { null },
+            request = request?.ifBlank { null },
         )
     }
 }

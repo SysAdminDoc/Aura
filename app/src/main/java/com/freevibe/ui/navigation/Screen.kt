@@ -27,7 +27,7 @@ sealed class Screen(
         titleRes = R.string.nav_wallpapers,
         icon = Icons.Outlined.Wallpaper,
         selectedIcon = Icons.Filled.Wallpaper,
-        destinationPattern = "wallpapers?query={query}&color={color}&similarId={similarId}&similarSource={similarSource}&similarFullUrl={similarFullUrl}",
+        destinationPattern = "wallpapers?query={query}&color={color}&similarId={similarId}&similarSource={similarSource}&similarFullUrl={similarFullUrl}&request={request}",
     ) {
         fun createRoute(
             query: String? = null,
@@ -42,6 +42,8 @@ sealed class Screen(
                 similarId?.takeIf { it.isNotBlank() }?.let { add("similarId=${Uri.encode(it)}") }
                 similarSource?.takeIf { it.isNotBlank() }?.let { add("similarSource=${Uri.encode(it)}") }
                 similarFullUrl?.takeIf { it.isNotBlank() }?.let { add("similarFullUrl=${Uri.encode(it)}") }
+                // Tells a second tap from the screen coming back: both arrive with the same filters.
+                if (isNotEmpty()) add("request=${System.nanoTime()}")
             }
             return if (params.isEmpty()) route else "$route?${params.joinToString("&")}"
         }

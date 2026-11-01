@@ -216,9 +216,10 @@ class WallpapersViewModel @Inject constructor(
         similarId: String? = null,
         similarSource: String? = null,
         similarFullUrl: String? = null,
+        request: String? = null,
     ) {
-        val filters = WallpaperRouteFilters.of(query, color, similarId, similarSource, similarFullUrl)
-        // Skip dedup only for non-initial calls with identical filters
+        val filters = WallpaperRouteFilters.of(query, color, similarId, similarSource, similarFullUrl, request)
+        // The screen coming back from a detail page repeats its route, which must not search again.
         if (filters == lastRouteFilters) return
         lastRouteFilters = filters
 

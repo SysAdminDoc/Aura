@@ -380,6 +380,11 @@ fun FreeVibeRoot(
                         nullable = true
                         defaultValue = null
                     },
+                    navArgument("request") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
                 ),
             ) { backStackEntry ->
                 WallpapersScreen(
@@ -388,6 +393,7 @@ fun FreeVibeRoot(
                     initialSimilarId = backStackEntry.arguments?.getString("similarId")?.ifBlank { null },
                     initialSimilarSource = backStackEntry.arguments?.getString("similarSource")?.ifBlank { null },
                     initialSimilarFullUrl = backStackEntry.arguments?.getString("similarFullUrl")?.ifBlank { null },
+                    routeRequest = backStackEntry.arguments?.getString("request")?.ifBlank { null },
                     isExpandedLayout = navigationLayout.isExpanded,
                     onWallpaperClick = { wallpaper ->
                         navController.navigate(Screen.WallpaperDetail.createRoute(wallpaper)) { launchSingleTop = true }

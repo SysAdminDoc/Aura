@@ -260,6 +260,8 @@ fun WallpaperDetailScreen(
     val canDownload = actionCapabilities.canUse(WallpaperAction.DOWNLOAD)
     val canShare = actionCapabilities.canUse(WallpaperAction.SHARE)
     val canEdit = actionCapabilities.canUse(WallpaperAction.EDIT)
+    val wallhavenEnabled by viewModel.wallhavenProviderEnabled.collectAsStateWithLifecycle()
+    val canFindSimilar = wp.canFindSimilar(wallhavenEnabled)
 
     val isFavorite by viewModel.isFavorite(wp).collectAsStateWithLifecycle(initialValue = false)
     val collections by viewModel.collections.collectAsStateWithLifecycle()
@@ -531,7 +533,7 @@ fun WallpaperDetailScreen(
                             }
                         }
 
-                        if (wp.colors.isNotEmpty()) {
+                        if (wallhavenEnabled && wp.colors.isNotEmpty()) {
                             Spacer(Modifier.height(16.dp))
                             DetailSectionTitle(stringResource(R.string.detail_palette_title))
                             Spacer(Modifier.height(8.dp))
@@ -609,7 +611,8 @@ fun WallpaperDetailScreen(
                             )
                         }
 
-                        if (wp.tags.isNotEmpty()) {
+                        val relatedLooks = wp.relatedLookTags()
+                        if (relatedLooks.isNotEmpty()) {
                             Spacer(Modifier.height(16.dp))
                             DetailSectionTitle(stringResource(R.string.detail_related_looks_title))
                             Spacer(Modifier.height(8.dp))
@@ -617,7 +620,7 @@ fun WallpaperDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                wp.tags.take(8).forEach { tag ->
+                                relatedLooks.forEach { tag ->
                                     SuggestionChip(
                                         onClick = { onSearchTag(tag) },
                                         label = { Text(tag, style = MaterialTheme.typography.labelMedium) },
@@ -650,7 +653,7 @@ fun WallpaperDetailScreen(
                                     onClick = { viewModel.downloadWallpaper(wp) },
                                 )
                             }
-                            if (!sourceUnavailable) {
+                            if (!sourceUnavailable && canFindSimilar) {
                                 DetailActionPill(
                                     icon = Icons.Default.ImageSearch,
                                     label = stringResource(R.string.detail_similar),
@@ -791,10 +794,10 @@ fun WallpaperDetailScreen(
                             }
                         }
                     },
-                    onFindSimilar = {
+                    onFindSimilar = if (canFindSimilar) ({
                         showMoreMenu = false
                         onFindSimilar(wp)
-                    },
+                    }) else null,
                     onReport = if (canReportWallpaper) ({
                         showMoreMenu = false
                         showReportDialog = true

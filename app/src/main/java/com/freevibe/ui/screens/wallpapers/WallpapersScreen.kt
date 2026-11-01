@@ -136,6 +136,7 @@ fun WallpapersScreen(
     initialSimilarId: String? = null,
     initialSimilarSource: String? = null,
     initialSimilarFullUrl: String? = null,
+    routeRequest: String? = null,
     isExpandedLayout: Boolean = LocalAuraNavigationLayout.current.isExpanded,
     onWallpaperClick: (Wallpaper) -> Unit = {},
     onGenerateClick: () -> Unit = {},
@@ -313,13 +314,14 @@ fun WallpapersScreen(
         if (isExpandedLayout) gridColumns.coerceAtLeast(3) else gridColumns
     }
 
-    LaunchedEffect(initialQuery, initialColor, initialSimilarId, initialSimilarSource, initialSimilarFullUrl) {
+    LaunchedEffect(initialQuery, initialColor, initialSimilarId, initialSimilarSource, initialSimilarFullUrl, routeRequest) {
         viewModel.handleRouteFilters(
             query = initialQuery,
             color = initialColor,
             similarId = initialSimilarId,
             similarSource = initialSimilarSource,
             similarFullUrl = initialSimilarFullUrl,
+            request = routeRequest,
         )
     }
     LaunchedEffect(state.applySuccess) {
@@ -939,6 +941,7 @@ fun WallpapersScreen(
                 selectedTab = state.selectedTab,
                 discoverFilter = state.discoverFilter,
                 selectedColor = state.selectedColor,
+                showColorTone = wallpaperColorToneAvailable(wallhavenProviderEnabled, state.selectedColor),
                 topRange = state.topRange,
                 onSelectDiscoverFilter = { filter ->
                     viewModel.setDiscoverFilter(filter)
@@ -1054,6 +1057,7 @@ private fun WallpaperFiltersSheet(
     selectedTab: WallpaperTab,
     discoverFilter: WallpaperDiscoverFilter,
     selectedColor: String?,
+    showColorTone: Boolean,
     topRange: String,
     onSelectDiscoverFilter: (WallpaperDiscoverFilter) -> Unit,
     onSelectColor: (String) -> Unit,
@@ -1095,16 +1099,18 @@ private fun WallpaperFiltersSheet(
             }
         }
 
-        Text(
-            stringResource(R.string.wallpapers_filter_color_tone),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ColorPickerRow(
-            selectedColor = selectedColor,
-            onColorSelected = onSelectColor,
-            onClear = onClearColor,
-        )
+        if (showColorTone) {
+            Text(
+                stringResource(R.string.wallpapers_filter_color_tone),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ColorPickerRow(
+                selectedColor = selectedColor,
+                onColorSelected = onSelectColor,
+                onClear = onClearColor,
+            )
+        }
 
         if (selectedTab == WallpaperTab.WALLHAVEN) {
             Text(

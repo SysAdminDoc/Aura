@@ -35,6 +35,7 @@ import com.freevibe.service.SelectedContentHolder
 import com.freevibe.service.testSelectedContentHolder
 import com.freevibe.service.WallpaperApplier
 import com.freevibe.service.WallpaperHistoryManager
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -43,14 +44,17 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.runs
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -469,6 +473,27 @@ class WallpapersViewModelTest {
     }
 
     @Test
+    fun `color tone only shows while Wallhaven can run it or a color is on`() {
+        assertTrue(wallpaperColorToneAvailable(wallhavenEnabled = true, selectedColor = null))
+        assertFalse(wallpaperColorToneAvailable(wallhavenEnabled = false, selectedColor = null))
+        assertTrue("so the color can be cleared", wallpaperColorToneAvailable(wallhavenEnabled = false, selectedColor = "#112233"))
+    }
+
+    @Test
+    fun `related looks leave out provider labels and Reddit's subreddit`() {
+        fun tagged(source: ContentSource, vararg tags: String) =
+            wallpaper("id", color = "#112233", source = source).copy(tags = tags.toList())
+
+        assertEquals(emptyList<String>(), tagged(ContentSource.REDDIT, "reddit", "wallpapers").relatedLookTags())
+        assertEquals(emptyList<String>(), tagged(ContentSource.BING, "bing", "daily", "curated").relatedLookTags())
+        assertEquals(listOf("space"), tagged(ContentSource.NASA, "nasa", "apod", "space").relatedLookTags())
+        assertEquals(
+            (1..8).map { "tag$it" },
+            tagged(ContentSource.WALLHAVEN, *Array(10) { "tag${it + 1}" }).relatedLookTags(),
+        )
+    }
+
+    @Test
     fun `wallhaven disabled redirects tab and blocks wallhaven only actions`() = runTest(dispatcher) {
         val wallpaperRepo = mockk<WallpaperRepository>()
         val redditRepo = mockk<RedditRepository>()
@@ -500,6 +525,42 @@ class WallpapersViewModelTest {
         advanceUntilIdle()
         assertEquals("Wallhaven source is disabled in Settings", viewModel.state.value.error)
         coVerify(exactly = 0) { wallpaperRepo.getRandomWallhaven() }
+    }
+
+    @Test
+    fun `similar is only offered when wallhaven has something to search with`() {
+        val reddit = wallpaper(id = "rd_1", color = "#101820", source = ContentSource.REDDIT)
+        val wallhaven = wallpaper(id = "wh_1", color = "#101820")
+
+        assertEquals(true, reddit.canFindSimilar(wallhavenEnabled = true))
+        assertEquals(false, reddit.canFindSimilar(wallhavenEnabled = false))
+        assertEquals(false, reddit.copy(colors = emptyList()).canFindSimilar(wallhavenEnabled = true))
+        assertEquals(true, wallhaven.copy(colors = emptyList()).canFindSimilar(wallhavenEnabled = true))
+        assertEquals(false, wallhaven.canFindSimilar(wallhavenEnabled = false))
+    }
+
+    @Test
+    fun `a second tap on the same filter searches again but the screen coming back does not`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        advanceUntilIdle()
+
+        viewModel.handleRouteFilters(query = null, color = "112233", request = "first")
+        advanceUntilIdle()
+        viewModel.selectTab(WallpaperTab.DISCOVER)
+        advanceUntilIdle()
+
+        viewModel.handleRouteFilters(query = null, color = "112233", request = "first")
+        advanceUntilIdle()
+        assertEquals(WallpaperTab.DISCOVER, viewModel.state.value.selectedTab)
+        coVerify(exactly = 1) { wallpaperRepo.searchByColor("112233", 1) }
+
+        viewModel.handleRouteFilters(query = null, color = "112233", request = "second")
+        advanceUntilIdle()
+        assertEquals(WallpaperTab.COLOR, viewModel.state.value.selectedTab)
+        coVerify(exactly = 2) { wallpaperRepo.searchByColor("112233", 1) }
     }
 
     @Test

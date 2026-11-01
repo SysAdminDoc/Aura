@@ -17,6 +17,36 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * Similar goes through Wallhaven: by id for its own wallpapers and by leading color for the rest,
+ * so with the source off, or a wallpaper that has neither, there's nothing to search with.
+ */
+internal fun Wallpaper.canFindSimilar(wallhavenEnabled: Boolean): Boolean =
+    wallhavenEnabled && (source == ContentSource.WALLHAVEN || colors.isNotEmpty())
+
+/**
+ * Color search only runs through Wallhaven. A color that's already on stays offered so it can be
+ * cleared after the source is turned off.
+ */
+internal fun wallpaperColorToneAvailable(wallhavenEnabled: Boolean, selectedColor: String?): Boolean =
+    wallhavenEnabled || selectedColor != null
+
+/** Words a provider stamps on every wallpaper it serves: they say where it came from, not what's in it. */
+private val PROVIDER_TAGS = setOf(
+    "reddit", "bing", "daily", "curated", "nasa", "apod", "wikipedia", "potd", "featured", "commons", "lemmy", "community",
+)
+
+/**
+ * The tags worth searching by. A Reddit wallpaper only carries its subreddit, and that search
+ * matches any post mentioning the subreddit's name, so it has none.
+ */
+internal fun Wallpaper.relatedLookTags(): List<String> =
+    if (source == ContentSource.REDDIT) {
+        emptyList()
+    } else {
+        tags.filterNot { it.lowercase() in PROVIDER_TAGS }.take(8)
+    }
+
 internal class WallpaperSearchActions(
     private val context: Context,
     private val wallpaperRepo: WallpaperRepository,
