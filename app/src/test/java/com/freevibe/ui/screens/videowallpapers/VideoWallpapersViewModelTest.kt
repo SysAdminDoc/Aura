@@ -587,6 +587,7 @@ class VideoWallpapersViewModelTest {
         viewModel.search("rain")
 
         assertTrue(viewModel.streamFailedIds.value.isEmpty())
+        cancelFeedLoad(viewModel)
     }
 
     @Test
