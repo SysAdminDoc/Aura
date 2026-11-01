@@ -464,6 +464,26 @@ class ContactRingtoneBackupManager @Inject constructor(
         }
     }
 
+    /** Drops [contact]'s row once it's back on the default ringtone, so a restore won't bring the sound back. */
+    suspend fun forget(contact: ContactInfo) {
+        try {
+            val gone = ContactRingtoneExportEntry(
+                contactLookupKey = contact.lookupKey,
+                contactDisplayName = contact.name.takeUnless { it == UNNAMED_CONTACT }.orEmpty(),
+            )
+            prefs.updateContactRingtoneLedgerJson { raw ->
+                val current = parseContactRingtoneLedger(moshi, raw)
+                encodeContactRingtoneLedger(
+                    moshi,
+                    ContactRingtoneLedger(assignments = current.assignments.filterNot { it.sameContactAs(gone) }),
+                )
+            }
+        } catch (e: Exception) {
+            e.rethrowIfCancelled()
+            Log.w(TAG, "Couldn't drop the contact ringtone from the backup: ${e.javaClass.simpleName}")
+        }
+    }
+
     /** The rows a backup carries. Read from Aura's own ledger, so no contacts permission is involved. */
     suspend fun exportEntries(): List<ContactRingtoneExportEntry> =
         parseContactRingtoneLedger(moshi, prefs.contactRingtoneLedgerJson.first()).assignments

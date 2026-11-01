@@ -218,8 +218,8 @@ class ContactRingtoneService @Inject constructor(
                 val contactUri = ContactsContract.Contacts.CONTENT_URI.buildUpon()
                     .appendPath(contactId.toString())
                     .build()
-                resolver.update(contactUri, values, null, null)
-                Unit
+                val updated = resolver.update(contactUri, values, null, null)
+                if (updated == 0) throw IllegalStateException("Failed to update contact ringtone")
             }.onFailure { it.rethrowIfCancelled() }
         }
 

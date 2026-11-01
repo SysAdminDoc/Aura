@@ -76,6 +76,17 @@ class ContactRingtoneBackupManagerTest {
     }
 
     @Test
+    fun `a contact back on the default ringtone leaves the backup and the others stay`() = runTest {
+        val grace = ContactInfo(id = 8L, lookupKey = "key-grace", name = "Grace Hopper")
+        manager.record(ada, bell, SAVED_URI)
+        manager.record(grace, bell, SAVED_URI)
+
+        manager.forget(ada)
+
+        assertEquals(listOf("Grace Hopper"), manager.exportEntries().map { it.contactDisplayName })
+    }
+
+    @Test
     fun `what is stored never holds the contact row id or the ringtone address`() = runTest {
         manager.record(ada, bell, SAVED_URI)
 

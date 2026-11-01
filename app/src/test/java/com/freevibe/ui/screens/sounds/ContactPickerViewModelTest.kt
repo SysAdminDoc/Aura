@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -176,4 +177,123 @@ class ContactPickerViewModelTest {
         coVerify(exactly = 1) { contactRingtoneBackup.record(contact, sound, any()) }
         assertNotNull(viewModel.state.value.success)
     }
+
+    @Test
+    fun `a ringtone that went through shows on the contact`() = runTest(dispatcher) {
+        val sound = Sound(
+            id = "local_tone",
+            source = ContentSource.LOCAL,
+            name = "Tone",
+            previewUrl = "https://example.com/tone.mp3",
+            downloadUrl = "https://example.com/tone.mp3",
+        )
+        val contact = com.freevibe.service.ContactInfo(id = 42L, lookupKey = "ada", name = "Ada")
+        val contactService = mockk<ContactRingtoneService>()
+        val soundApplier = mockk<SoundApplier>()
+        val favoritesRepo = mockk<FavoritesRepository>()
+        val bundledContent = mockk<BundledContentProvider>()
+        val soundUrlResolver = mockk<SoundUrlResolver>()
+        val saved = mockk<Uri>()
+        every { saved.toString() } returns "content://media/external/audio/media/9"
+        coEvery { favoritesRepo.getLatestByIdAndType("local_tone", "SOUND") } returns null
+        every { bundledContent.getRingtones() } returns emptyList()
+        every { bundledContent.getNotifications() } returns emptyList()
+        every { bundledContent.getAlarms() } returns emptyList()
+        coEvery { contactService.getContact(any()) } returns contact
+        every { contactService.getDndGuidance(contact) } returns com.freevibe.service.ContactDndGuidance.NONE
+        coEvery { soundUrlResolver.resolve(sound) } returns sound.downloadUrl
+        coEvery { soundApplier.downloadOnly(sound.downloadUrl, sound.name, ContentType.RINGTONE) } returns
+            Result.success(saved)
+        coEvery { contactService.setContactRingtone(42L, any(), any()) } returns Result.success(Unit)
+        val viewModel = ContactPickerViewModel(
+            context = mockk<Context>(relaxed = true),
+            contactService = contactService,
+            soundApplier = soundApplier,
+            favoritesRepo = favoritesRepo,
+            bundledContent = bundledContent,
+            soundUrlResolver = soundUrlResolver,
+            contactRingtoneBackup = mockk<ContactRingtoneBackupManager>(relaxed = true),
+        )
+
+        assertEquals(true, viewModel.ensureSelectedSound(sound.id, sound))
+        viewModel.loadSelectedContact(mockk<Uri>())
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.selectedContact?.currentRingtoneUri)
+
+        viewModel.assignToContact(42L, confirmed = true)
+        advanceUntilIdle()
+
+        assertEquals(
+            "content://media/external/audio/media/9",
+            viewModel.state.value.selectedContact?.currentRingtoneUri,
+        )
+    }
+
+    @Test
+    fun `going back to the default ringtone clears the contact and its backup row`() = runTest(dispatcher) {
+        val contact = com.freevibe.service.ContactInfo(
+            id = 42L,
+            lookupKey = "ada",
+            name = "Ada",
+            currentRingtoneUri = "content://media/external/audio/media/9",
+        )
+        val contactService = mockk<ContactRingtoneService>()
+        coEvery { contactService.getContact(any()) } returns contact
+        coEvery { contactService.clearContactRingtone(42L) } returns Result.success(Unit)
+        val backup = mockk<ContactRingtoneBackupManager>(relaxed = true)
+        val viewModel = contactViewModel(contactService, backup)
+
+        viewModel.loadSelectedContact(mockk<Uri>())
+        advanceUntilIdle()
+        viewModel.useDefaultRingtone(42L)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { contactService.clearContactRingtone(42L) }
+        coVerify(exactly = 1) { backup.forget(contact) }
+        val state = viewModel.state.value
+        assertNull(state.selectedContact?.currentRingtoneUri)
+        assertEquals(false, state.isApplying)
+        assertNotNull(state.success)
+        assertNull(state.error)
+    }
+
+    @Test
+    fun `a default ringtone that didn't go through keeps the contact as it was`() = runTest(dispatcher) {
+        val contact = com.freevibe.service.ContactInfo(
+            id = 42L,
+            lookupKey = "ada",
+            name = "Ada",
+            currentRingtoneUri = "content://media/external/audio/media/9",
+        )
+        val contactService = mockk<ContactRingtoneService>()
+        coEvery { contactService.getContact(any()) } returns contact
+        coEvery { contactService.clearContactRingtone(42L) } returns Result.failure(IllegalStateException("no row"))
+        val backup = mockk<ContactRingtoneBackupManager>(relaxed = true)
+        val viewModel = contactViewModel(contactService, backup)
+
+        viewModel.loadSelectedContact(mockk<Uri>())
+        advanceUntilIdle()
+        viewModel.useDefaultRingtone(42L)
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { backup.forget(any()) }
+        val state = viewModel.state.value
+        assertEquals("content://media/external/audio/media/9", state.selectedContact?.currentRingtoneUri)
+        assertEquals(false, state.isApplying)
+        assertEquals("no row", state.error)
+        assertNull(state.success)
+    }
+
+    private fun contactViewModel(
+        contactService: ContactRingtoneService,
+        backup: ContactRingtoneBackupManager,
+    ) = ContactPickerViewModel(
+        context = mockk<Context>(relaxed = true),
+        contactService = contactService,
+        soundApplier = mockk<SoundApplier>(),
+        favoritesRepo = mockk<FavoritesRepository>(),
+        bundledContent = mockk<BundledContentProvider>(),
+        soundUrlResolver = mockk<SoundUrlResolver>(),
+        contactRingtoneBackup = backup,
+    )
 }

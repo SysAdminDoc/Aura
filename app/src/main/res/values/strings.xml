@@ -2638,6 +2638,8 @@
     <string name="contact_picker_no_sound">No sound selected. Go back to Sounds and pick one.</string>
     <string name="contact_picker_no_file">This sound doesn\'t have a ringtone file that can be downloaded.</string>
     <string name="contact_picker_ringtone_set">Ringtone set for contact</string>
+    <string name="contact_picker_use_default">Use default ringtone</string>
+    <string name="contact_picker_ringtone_cleared">Back to the default ringtone</string>
     <string name="contact_picker_download_failed">Download failed: %1$s</string>
     <string name="crop_load_http">Couldn\'t load the image (HTTP %1$d)</string>
     <string name="crop_load_empty">The server sent no image</string>

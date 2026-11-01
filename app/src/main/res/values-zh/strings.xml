@@ -2419,6 +2419,8 @@
     <string name="contact_picker_no_sound">未选择声音。请返回“声音”并选择一个。</string>
     <string name="contact_picker_no_file">这个声音没有可下载的铃声文件。</string>
     <string name="contact_picker_ringtone_set">已为联系人设置铃声</string>
+    <string name="contact_picker_use_default">使用默认铃声</string>
+    <string name="contact_picker_ringtone_cleared">已恢复默认铃声</string>
     <string name="contact_picker_download_failed">下载失败：%1$s</string>
     <string name="crop_load_http">无法加载图片（HTTP %1$d）</string>
     <string name="crop_load_empty">服务器没有返回图片</string>

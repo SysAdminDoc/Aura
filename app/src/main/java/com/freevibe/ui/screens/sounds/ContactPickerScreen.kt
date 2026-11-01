@@ -87,7 +87,11 @@ private data class PendingContactAction(
 private data class PendingWriteAction(
     val contactId: Long,
     val vipOnly: Boolean,
+    val useDefault: Boolean = false,
 )
+
+private fun ContactInfo?.withRingtone(contactId: Long, ringtoneUri: String?): ContactInfo? =
+    this?.takeIf { it.id == contactId }?.copy(currentRingtoneUri = ringtoneUri) ?: this
 
 @HiltViewModel
 class ContactPickerViewModel @Inject constructor(
@@ -211,6 +215,7 @@ class ContactPickerViewModel @Inject constructor(
                             if (contact != null && contact.id == contactId) {
                                 contactRingtoneBackup.record(contact, sound, uri.toString())
                             }
+                            _state.update { it.copy(selectedContact = it.selectedContact.withRingtone(contactId, uri.toString())) }
                             if (!vipOnly) {
                                 _state.update {
                                     it.copy(
@@ -255,6 +260,27 @@ class ContactPickerViewModel @Inject constructor(
                 }
                 .onFailure { e ->
                     _state.update { it.copy(isApplying = false, applyingContactId = null, error = context.getString(R.string.contact_picker_download_failed, e.displayMessage(context) ?: e.javaClass.simpleName)) }
+                }
+        }
+    }
+
+    fun useDefaultRingtone(contactId: Long) {
+        _state.update { it.copy(isApplying = true, applyingContactId = contactId, error = null, success = null) }
+        viewModelScope.launch {
+            contactService.clearContactRingtone(contactId)
+                .onSuccess {
+                    _state.value.selectedContact?.takeIf { it.id == contactId }?.let { contactRingtoneBackup.forget(it) }
+                    _state.update {
+                        it.copy(
+                            selectedContact = it.selectedContact.withRingtone(contactId, null),
+                            isApplying = false,
+                            applyingContactId = null,
+                            success = context.getString(R.string.contact_picker_ringtone_cleared),
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _state.update { it.copy(isApplying = false, applyingContactId = null, error = e.displayMessage(context)) }
                 }
         }
     }
@@ -343,10 +369,10 @@ fun ContactPickerScreen(
         val pending = pendingWriteAction
         pendingWriteAction = null
         if (granted && pending != null) {
-            if (pending.vipOnly) {
-                viewModel.assignVipOnlyRinging(pending.contactId, confirmed = true)
-            } else {
-                viewModel.assignToContact(pending.contactId, confirmed = true)
+            when {
+                pending.useDefault -> viewModel.useDefaultRingtone(pending.contactId)
+                pending.vipOnly -> viewModel.assignVipOnlyRinging(pending.contactId, confirmed = true)
+                else -> viewModel.assignToContact(pending.contactId, confirmed = true)
             }
         } else if (!granted) {
             val activity = context as? Activity
@@ -396,6 +422,20 @@ fun ContactPickerScreen(
             }
         } else {
             pendingWriteAction = PendingWriteAction(contactId, vipOnly)
+            writePermissionLauncher.launch(Manifest.permission.WRITE_CONTACTS)
+        }
+    }
+
+    fun requestWriteOrUseDefault(contactId: Long) {
+        val hasWrite = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.WRITE_CONTACTS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasWrite) {
+            viewModel.setWritePermissionGranted(true)
+            viewModel.useDefaultRingtone(contactId)
+        } else {
+            pendingWriteAction = PendingWriteAction(contactId, vipOnly = false, useDefault = true)
             writePermissionLauncher.launch(Manifest.permission.WRITE_CONTACTS)
         }
     }
@@ -650,6 +690,7 @@ fun ContactPickerScreen(
                         },
                         onApply = { assignWithPolicy(contact.id) },
                         onVipOnlyRinging = { assignWithPolicy(contact.id, vipOnly = true) },
+                        onUseDefaultRingtone = { requestWriteOrUseDefault(contact.id) },
                     )
                 }
             }
@@ -669,6 +710,7 @@ private fun ContactAssignmentCard(
     onOpenSettings: () -> Unit,
     onApply: () -> Unit,
     onVipOnlyRinging: () -> Unit,
+    onUseDefaultRingtone: () -> Unit,
 ) {
     Surface(
         shape = AuraShapes.Medium,
@@ -755,6 +797,18 @@ private fun ContactAssignmentCard(
                     Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.contact_picker_vip_preset))
+                }
+                if (contact.currentRingtoneUri != null) {
+                    OutlinedButton(
+                        onClick = onUseDefaultRingtone,
+                        enabled = !isApplying,
+                        shape = AuraShapes.Medium,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.contact_picker_use_default))
+                    }
                 }
                 if (permissionPermanentlyDenied && !writePermissionGranted) {
                     Button(
