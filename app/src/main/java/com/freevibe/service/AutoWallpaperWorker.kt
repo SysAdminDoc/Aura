@@ -86,7 +86,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
                         } else {
                             receiptStore.recordWorkerResult(
                                 uniqueWorkName = receiptWorkName,
-                                resultClassName = result.javaClass.simpleName,
+                                result = result,
                                 retryReason = "wallpaper source returned no usable item or apply failed; check selected source, saved collection, and wallpaper permission",
                             )
                         }

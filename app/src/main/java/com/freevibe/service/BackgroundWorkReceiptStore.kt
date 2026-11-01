@@ -1,6 +1,7 @@
 package com.freevibe.service
 
 import android.content.Context
+import androidx.work.ListenableWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -91,26 +92,25 @@ class BackgroundWorkReceiptStore @Inject constructor(
             .apply()
     }
 
+    /**
+     * Records what a worker returned. R8 renames the result classes in a release build, so they're
+     * told apart by comparing them, never by name.
+     */
     fun recordWorkerResult(
         uniqueWorkName: String,
-        resultClassName: String,
+        result: ListenableWorker.Result,
         retryReason: String,
     ) {
-        when (resultClassName.lowercase(Locale.ROOT)) {
-            "success" -> recordSuccess(uniqueWorkName)
-            "retry" -> recordRetry(
+        when (result.javaClass) {
+            ListenableWorker.Result.success().javaClass -> recordSuccess(uniqueWorkName)
+            ListenableWorker.Result.retry().javaClass -> recordRetry(
                 uniqueWorkName = uniqueWorkName,
-                deferralReason = retryReason,
-            )
-            "failure" -> recordFailure(
-                uniqueWorkName = uniqueWorkName,
-                errorClass = "WorkerFailure",
                 deferralReason = retryReason,
             )
             else -> recordFailure(
                 uniqueWorkName = uniqueWorkName,
-                errorClass = resultClassName.ifBlank { "UnknownResult" },
-                deferralReason = "worker returned an unknown result",
+                errorClass = "WorkerFailure",
+                deferralReason = retryReason,
             )
         }
     }

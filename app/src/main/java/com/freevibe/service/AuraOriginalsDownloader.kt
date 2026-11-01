@@ -55,7 +55,7 @@ class AuraOriginalsDownloader @AssistedInject constructor(
         val result = runDownloadWork()
         receiptStore.recordWorkerResult(
             uniqueWorkName = WORK_NAME,
-            resultClassName = result.javaClass.simpleName,
+            result = result,
             retryReason = "Aura Originals download will retry because HTTPS download, size, hash, or file-write validation did not complete",
         )
         result
