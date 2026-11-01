@@ -143,6 +143,8 @@ internal class SoundYouTubeActions(
                 minDuration = 5,
                 maxDuration = 45,
                 rankTab = SoundTab.RINGTONES,
+                // One word can bring back nothing but long compilations, which the length limit empties.
+                fallbackQueries = PreferencesManager.defaultTopHitQueries() - query,
             )
         }
     }
@@ -202,6 +204,7 @@ internal class SoundYouTubeActions(
         minDuration: Int = 0,
         maxDuration: Int = 600,
         rankTab: SoundTab = SoundTab.YOUTUBE,
+        fallbackQueries: List<String> = emptyList(),
     ) {
         try {
             if (!isYouTubeProviderEnabled()) {
@@ -216,16 +219,26 @@ internal class SoundYouTubeActions(
                 }
                 return
             }
-            val result = youtubeRepo.searchSounds(
-                query = query,
-                maxDuration = maxDuration,
-                minDuration = minDuration,
-                blockedWords = blockedWords(),
-            )
+            val blocked = blockedWords()
+            var shownQuery = query
+            var found = emptyList<Sound>()
+            for (attempt in listOf(query) + fallbackQueries) {
+                found = youtubeRepo.searchSounds(
+                    query = attempt,
+                    maxDuration = maxDuration,
+                    minDuration = minDuration,
+                    blockedWords = blocked,
+                ).items
+                if (found.isNotEmpty()) {
+                    shownQuery = attempt
+                    break
+                }
+            }
             var rankedSounds: List<Sound> = emptyList()
             state.update {
-                rankedSounds = rankSounds(result.items, rankTab, it.qualityFilter)
+                rankedSounds = rankSounds(found, rankTab, it.qualityFilter)
                 it.copy(
+                    query = shownQuery,
                     sounds = rankedSounds,
                     isLoading = false,
                     isRefreshing = false,

@@ -717,6 +717,89 @@ class SoundsViewModelTest {
     }
 
     @Test
+    fun `youtube tab moves on to a search that finds sounds when the default finds none`() = runTest(dispatcher) {
+        assumeYouTubeAvailable()
+        val youtubeRepo = mockk<YouTubeRepository>()
+
+        stubCommonDependencies(
+            youtubeRepo = youtubeRepo,
+        )
+        coEvery { youtubeRepo.searchSounds("phone ringtone sound effect", any(), any(), any()) } returns SearchResult(
+            items = listOf(testSound("yt_default", ContentSource.YOUTUBE, "Default Loop")),
+            totalCount = 1,
+            currentPage = 1,
+            hasMore = false,
+        )
+
+        val viewModel = createViewModel(
+            youtubeRepo = youtubeRepo,
+        )
+
+        advanceUntilIdle()
+        clearMocks(youtubeRepo, answers = false, recordedCalls = true)
+
+        viewModel.selectTab(SoundTab.YOUTUBE)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals("The field says what was searched", "phone ringtone sound effect", state.query)
+        assertEquals(listOf("yt_default"), state.sounds.map { it.id })
+        coVerify(exactly = 1) { youtubeRepo.searchSounds("Ringtones", 45, 5, listOf("mix", "podcast")) }
+        coVerify(exactly = 1) { youtubeRepo.searchSounds("phone ringtone sound effect", 45, 5, listOf("mix", "podcast")) }
+        coVerify(exactly = 0) { youtubeRepo.searchSounds("classic phone ringtones", any(), any(), any()) }
+    }
+
+    @Test
+    fun `youtube tab keeps its own query in the field when no search finds anything`() = runTest(dispatcher) {
+        assumeYouTubeAvailable()
+        val youtubeRepo = mockk<YouTubeRepository>()
+
+        stubCommonDependencies(
+            youtubeRepo = youtubeRepo,
+        )
+
+        val viewModel = createViewModel(
+            youtubeRepo = youtubeRepo,
+        )
+
+        advanceUntilIdle()
+        clearMocks(youtubeRepo, answers = false, recordedCalls = true)
+
+        viewModel.selectTab(SoundTab.YOUTUBE)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals("Ringtones", state.query)
+        assertTrue(state.sounds.isEmpty())
+        assertFalse(state.isLoading)
+        coVerify(exactly = 1) { youtubeRepo.searchSounds("classic phone ringtones", 45, 5, listOf("mix", "podcast")) }
+    }
+
+    @Test
+    fun `a typed youtube search that finds nothing is not swapped for another one`() = runTest(dispatcher) {
+        assumeYouTubeAvailable()
+        val youtubeRepo = mockk<YouTubeRepository>()
+
+        stubCommonDependencies(
+            youtubeRepo = youtubeRepo,
+        )
+
+        val viewModel = createViewModel(
+            youtubeRepo = youtubeRepo,
+        )
+
+        advanceUntilIdle()
+        clearMocks(youtubeRepo, answers = false, recordedCalls = true)
+
+        viewModel.searchYouTube("focus")
+        advanceUntilIdle()
+
+        assertEquals("focus", viewModel.state.value.query)
+        assertTrue(viewModel.state.value.sounds.isEmpty())
+        coVerify(exactly = 0) { youtubeRepo.searchSounds("phone ringtone sound effect", any(), any(), any()) }
+    }
+
+    @Test
     fun `notification tab uses youtube queries with short duration cap`() = runTest(dispatcher) {
         assumeYouTubeAvailable()
         val youtubeRepo = mockk<YouTubeRepository>()
