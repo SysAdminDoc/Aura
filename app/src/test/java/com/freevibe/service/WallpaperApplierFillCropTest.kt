@@ -54,7 +54,7 @@ class WallpaperApplierFillCropTest {
     }
 
     @Test
-    fun `a desktop wallpaper is applied as its centered screen-shaped part`() = runBlocking {
+    fun `a desktop wallpaper is applied as its centered screen-shaped part`() = runBlocking<Unit> {
         val picture = picture("desktop.png", 3838, 2160, Bitmap.CompressFormat.PNG)
 
         applier.applyByLocator(picture.absolutePath, WallpaperTarget.BOTH).getOrThrow()
@@ -65,7 +65,7 @@ class WallpaperApplierFillCropTest {
     }
 
     @Test
-    fun `a picture taller than the screen keeps its full width and loses top and bottom evenly`() = runBlocking {
+    fun `a picture taller than the screen keeps its full width and loses top and bottom evenly`() = runBlocking<Unit> {
         val picture = picture("tall.jpg", 1080, 3000, Bitmap.CompressFormat.JPEG)
 
         applier.applyByLocator(picture.absolutePath, WallpaperTarget.HOME).getOrThrow()
@@ -75,7 +75,7 @@ class WallpaperApplierFillCropTest {
     }
 
     @Test
-    fun `a picture already in the screen's shape is kept whole`() = runBlocking {
+    fun `a picture already in the screen's shape is kept whole`() = runBlocking<Unit> {
         val picture = picture("phone.webp", 1440, 3200, Bitmap.CompressFormat.WEBP_LOSSLESS)
 
         applier.applyByLocator(picture.absolutePath, WallpaperTarget.LOCK).getOrThrow()
@@ -84,7 +84,7 @@ class WallpaperApplierFillCropTest {
     }
 
     @Test
-    fun `a darkened wallpaper gets the same centered crop`() = runBlocking {
+    fun `a darkened wallpaper gets the same centered crop`() = runBlocking<Unit> {
         val picture = picture("desktop.png", 1920, 1080, Bitmap.CompressFormat.PNG)
 
         applier.applyByLocator(picture.absolutePath, WallpaperTarget.HOME, darkenPercent = 30).getOrThrow()
@@ -93,7 +93,7 @@ class WallpaperApplierFillCropTest {
     }
 
     @Test
-    fun `a Fit canvas is left as the screen-sized picture it already is`() = runBlocking {
+    fun `a Fit canvas is left as the screen-sized picture it already is`() = runBlocking<Unit> {
         val picture = picture("desktop.png", 1920, 1080, Bitmap.CompressFormat.PNG)
 
         applier.applyByLocator(picture.absolutePath, WallpaperTarget.HOME, fitCanvasStyle = FitCanvasStyle()).getOrThrow()
@@ -104,7 +104,7 @@ class WallpaperApplierFillCropTest {
     }
 
     @Test
-    fun `a picture whose header can't be read is applied as before, with no crop of ours`() = runBlocking {
+    fun `a picture whose header can't be read is applied as before, with no crop of ours`() = runBlocking<Unit> {
         val notAPicture = File(folder.root, "odd.bin").apply { writeBytes(ByteArray(2048) { 7 }) }
 
         applier.applyByLocator(notAPicture.absolutePath, WallpaperTarget.HOME)
