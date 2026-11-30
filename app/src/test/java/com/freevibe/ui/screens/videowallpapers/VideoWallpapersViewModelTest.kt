@@ -844,6 +844,18 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
+    fun `reddit clips asking for a wallpaper stay out of the video feed`() {
+        val preset = motionPreset("LivingBackgrounds")
+        val loop = redditEntry("loop", "https://v.redd.it/abc123")
+        val asking = redditEntry("asking", "https://v.redd.it/def456").copy(title = "Anyone know where to get this live wallpaper?")
+        val flaired = redditEntry("flaired", "https://i.redd.it/x.gif").copy(flair = "Request")
+
+        val kept = redditMotionEntriesFor(listOf(loop, asking, flaired), preset, showAdultContent = false)
+
+        assertEquals(listOf("loop"), kept.map { it.id })
+    }
+
+    @Test
     fun `dash manifests give a clip length in whole seconds`() {
         assertEquals(12, dashManifestDurationSeconds("""<MPD minBufferTime="PT1.5S" mediaPresentationDuration="PT12.48S">"""))
         assertEquals(95, dashManifestDurationSeconds("""<MPD mediaPresentationDuration="PT1M35S">"""))

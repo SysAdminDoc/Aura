@@ -239,6 +239,32 @@ class RedditRepositoryTest {
     }
 
     @Test
+    fun `posts asking for a wallpaper stay out of the feed and search`() = runTest {
+        val titles = listOf(
+            "Neon city [1440x3200]",
+            "[Request] the one from my friend's phone",
+            "Does anyone have this wallpaper in 4K?",
+            "What wallpaper is this?",
+            "Looking for the original of this",
+            "Where can I find this one",
+            "Help me find this artist",
+            "Sauce? Saw it on a Pixel",
+            "Moon over water [1440x3200]",
+            "Sauce pan still life [1440x3200]",
+            "Lighthouse [1440x3200]",
+            "Looking Glass lake [1440x3200]",
+        )
+        val body = listingPage(titles = titles, flairs = mapOf("image9" to "Request", "image11" to "Help/Question"))
+        val expected = listOf("Neon city [1440x3200]", "Sauce pan still life [1440x3200]", "Looking Glass lake [1440x3200]")
+
+        val feed = Harness(body).repository().getMultiSubreddit(page = 1)
+        val search = Harness(body).repository().searchWallpapers("city")
+
+        assertEquals(expected, feed.items.map { it.category })
+        assertEquals(expected, search.result.items.map { it.category })
+    }
+
+    @Test
     fun `a block page from Reddit is an error, never an empty feed`() = runTest {
         val harness = Harness("<!DOCTYPE html><html><body>Prove your humanity</body></html>")
         harness.responseType = "text/html"
@@ -386,11 +412,13 @@ class RedditRepositoryTest {
             rawTailId: String? = null,
             titles: List<String>? = null,
             adultIds: Set<String> = emptySet(),
+            flairs: Map<String, String> = emptyMap(),
         ): String {
             val entryTitles = titles ?: List(directImages) { index -> "Wallpaper image${index + 1} [1440x3200]" }
             val children = entryTitles.mapIndexed { index, title ->
                 val id = "image${index + 1}"
-                """{"kind":"t3","data":{"id":"$id","name":"t3_$id","title":"$title","url":"https://i.redd.it/$id.jpg","over_18":${id in adultIds}}}"""
+                val flair = flairs[id]?.let { "\"$it\"" } ?: "null"
+                """{"kind":"t3","data":{"id":"$id","name":"t3_$id","title":"$title","url":"https://i.redd.it/$id.jpg","over_18":${id in adultIds},"link_flair_text":$flair}}"""
             } + listOfNotNull(
                 rawTailId?.let { id ->
                     """{"kind":"t3","data":{"id":"$id","name":"t3_$id","title":"Gallery tail","url":"https://www.reddit.com/gallery/$id"}}"""

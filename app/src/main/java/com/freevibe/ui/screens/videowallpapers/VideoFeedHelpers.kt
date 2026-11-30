@@ -14,6 +14,7 @@ import com.freevibe.data.model.feedSignature
 import com.freevibe.data.remote.pixabay.PixabayVideo
 import com.freevibe.data.repository.RedditRssMediaEntry
 import com.freevibe.data.repository.YouTubeVideoMetadata
+import com.freevibe.data.repository.isWallpaperRequest
 import com.freevibe.data.repository.pixabayRateLimitBackoffMillis
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -197,7 +198,8 @@ internal fun redditMotionEntriesFor(
     showAdultContent: Boolean,
     lengths: Map<String, Int> = emptyMap(),
 ): List<RedditRssMediaEntry> = entries.filter { entry ->
-    preset?.accepts(entry.title, entry.width, entry.height, (lengths[entry.id] ?: 0).toLong(), showAdultContent, markedAdult = entry.isAdult) != false
+    !entry.isWallpaperRequest &&
+        preset?.accepts(entry.title, entry.width, entry.height, (lengths[entry.id] ?: 0).toLong(), showAdultContent, markedAdult = entry.isAdult) != false
 }
 
 internal fun isHlsMotionUrl(url: String): Boolean =

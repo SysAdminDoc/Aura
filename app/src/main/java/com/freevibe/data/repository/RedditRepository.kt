@@ -88,7 +88,8 @@ class RedditRepository @Inject constructor(
             timeRange = feed.timeWindow,
             page = safePage,
             filter = RedditEntryFilter(feed.feedSignature(showAdult)) { entry ->
-                feed.accepts(entry.title, entry.width, entry.height, showAdultContent = showAdult, markedAdult = entry.isAdult)
+                !entry.isWallpaperRequest &&
+                    feed.accepts(entry.title, entry.width, entry.height, showAdultContent = showAdult, markedAdult = entry.isAdult)
             },
         )
         return SearchResult(
@@ -123,7 +124,8 @@ class RedditRepository @Inject constructor(
             page = safePage,
             searchQuery = terms,
             filter = RedditEntryFilter("search:${terms.lowercase(Locale.ROOT)}:${feed.feedSignature(showAdult)}") { entry ->
-                feed.accepts(entry.title, entry.width, entry.height, showAdultContent = showAdult, markedAdult = entry.isAdult)
+                !entry.isWallpaperRequest &&
+                    feed.accepts(entry.title, entry.width, entry.height, showAdultContent = showAdult, markedAdult = entry.isAdult)
             },
         )
         return RedditSearchPage(

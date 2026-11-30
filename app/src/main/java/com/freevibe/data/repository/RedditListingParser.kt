@@ -36,6 +36,32 @@ internal data class RedditRssMediaEntry(
 }
 
 /**
+ * A post asking for a wallpaper rather than sharing one, which is usually a photo of someone's
+ * phone. Wallpaper subreddits tag these with a flair like Request or Help, or the title says so.
+ */
+internal val RedditRssMediaEntry.isWallpaperRequest: Boolean
+    get() = REDDIT_REQUEST_FLAIR.containsMatchIn(flair) || REDDIT_REQUEST_TITLE.containsMatchIn(title)
+
+private val REDDIT_REQUEST_FLAIR = Regex(
+    "\\b(?:request(?:ed|s)?|help|question|identif(?:y|ication)|looking for|sauce)\\b",
+    RegexOption.IGNORE_CASE,
+)
+
+private val REDDIT_REQUEST_TITLE = Regex(
+    "^\\s*[\\[(]\\s*(?:request|req|help|id)\\s*[\\])]" +
+        "|\\blooking for\\b" +
+        "|\\bdoes any(?:one|body) (?:have|know)\\b" +
+        "|\\bany(?:one|body) (?:have|know|got) (?:this|the|that|a|where)\\b" +
+        "|\\bwhere (?:can|do|could) i (?:find|get)\\b" +
+        "|\\bwhat (?:wallpaper|wall|image|picture|pic|background) is (?:this|that)\\b" +
+        "|\\bhelp (?:me )?(?:find|identify)\\b" +
+        "|\\bneed (?:this|the|that) (?:wallpaper|wall|image|picture|pic)\\b" +
+        "|\\bsauce\\s*(?:\\?|pl[sz]|please)" +
+        "|\\bsource\\s*\\?",
+    RegexOption.IGNORE_CASE,
+)
+
+/**
  * A page from a Reddit listing. [nextAfter] is the listing's own `after` fullname, and
  * [rawEntryCount] counts every post Reddit returned, media or not, so a page of text posts still
  * reads as a full page.
