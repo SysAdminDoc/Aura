@@ -1196,7 +1196,7 @@
     <string name="settings_feedback_settings_unavailable">Android settings could not be opened on this device.</string>
     <string name="settings_feedback_oem_battery_open_failed">Could not open %1$s battery settings on this device.</string>
     <string name="settings_feedback_oem_battery_not_found">Could not find %1$s battery settings on this device.</string>
-    <string name="settings_feedback_reddit_discontinued">Reddit RSS is cached and refreshed sparingly to respect its public feed limits.</string>
+    <string name="settings_feedback_reddit_discontinued">Reddit listings are cached and refreshed sparingly to respect its public request limits.</string>
     <string name="settings_feedback_backup_choose_folder">Choose a writable folder before enabling scheduled backups.</string>
     <string name="settings_feedback_diagnostics_failed">Could not build diagnostics</string>
     <string name="settings_feedback_diagnostics_copied">Diagnostics copied</string>
@@ -1361,8 +1361,8 @@
     <string name="settings_wp_style_learning_reset_title">Reset learned wallpaper taste</string>
     <string name="settings_wp_style_learning_reset_subtitle">%1$d local signals</string>
     <string name="settings_wp_reddit_title">Reddit wallpapers</string>
-    <string name="settings_wp_reddit_subtitle">Cached public RSS with post and creator attribution</string>
-    <string name="settings_wp_reddit_on_subtitle">Cached public RSS; no OAuth client ID required</string>
+    <string name="settings_wp_reddit_subtitle">Cached public listings with post and creator attribution</string>
+    <string name="settings_wp_reddit_on_subtitle">Cached public listings; no OAuth client ID required</string>
     <string name="settings_wp_reddit_off_subtitle">Hides Reddit and makes no new feed requests</string>
     <string name="settings_reddit_subreddits_input_label">Subreddits</string>
     <string name="settings_reddit_subreddits_error">Use 2 to 40 letters, numbers, or underscores per name, with no more than 12 communities.</string>
@@ -2596,7 +2596,7 @@
     <string name="sound_set_as_sound">Set as sound</string>
     <string name="sound_download_started">Download started</string>
     <string name="wallpaper_source_disabled">%1$s source is disabled in Settings</string>
-    <string name="wallpaper_reddit_disabled">Reddit RSS is disabled in Settings. Cached and saved wallpapers remain available.</string>
+    <string name="wallpaper_reddit_disabled">Reddit is disabled in Settings. Cached and saved wallpapers remain available.</string>
     <string name="wallpaper_error_no_internet">No internet connection</string>
     <string name="wallpaper_error_timed_out">Connection timed out. Try again.</string>
     <string name="wallpaper_error_connect_failed">Couldn\'t connect to the server.</string>
@@ -2606,6 +2606,7 @@
     <string name="wallpaper_error_server">Server error. Try again later.</string>
     <string name="wallpaper_error_service_unavailable">Service temporarily unavailable</string>
     <string name="wallpaper_error_load_failed">Couldn\'t load wallpapers</string>
+    <string name="wallpaper_error_reddit_blocked">Reddit turned this request away. Try again later, or browse another source.</string>
     <string name="editor_sound_err_no_url">Couldn\'t find an audio link for this sound</string>
     <string name="editor_sound_load_failed">Couldn\'t load the sound: %1$s</string>
     <string name="editor_sound_file_load_failed">Couldn\'t load the file: %1$s</string>

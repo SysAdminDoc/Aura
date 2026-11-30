@@ -17,7 +17,8 @@ import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RedditRssMediaEntry
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.data.repository.createLegacyCompatibleYouTubeSearchHandler
-import com.freevibe.data.repository.parseRedditRssPage
+import com.freevibe.data.repository.readRedditListing
+import com.freevibe.data.repository.redditUserAgent
 import com.freevibe.service.SourceMetrics
 import com.freevibe.util.rethrowIfCancelled
 import kotlinx.coroutines.CoroutineScope
@@ -259,7 +260,7 @@ internal class VideoFeedActions(
             }
         }
 
-        // 2. Reddit public Atom/RSS. Rotate small multi-subreddit feeds and retain
+        // 2. Reddit public JSON listings. Rotate small multi-subreddit feeds and retain
         // a cursor per group so subsequent batches continue beyond the first page.
         val redditJob = async(Dispatchers.IO) {
             if (!redditEnabled) {
@@ -548,7 +549,7 @@ internal class VideoFeedActions(
     private fun readRedditClipLength(videoId: String): Int? = try {
         val request = Request.Builder().purpose(RequestPurpose.RESOLVE)
             .url("https://v.redd.it/$videoId/DASHPlaylist.mpd")
-            .header("User-Agent", "Aura/${com.freevibe.BuildConfig.VERSION_NAME} open-source wallpaper reader")
+            .header("User-Agent", redditUserAgent())
             .build()
         okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) null
@@ -592,11 +593,8 @@ internal class VideoFeedActions(
         return try {
             val request = Request.Builder().purpose(RequestPurpose.CATALOG)
                 .url(redditRssMotionUrl(group, after, count))
-                .header(
-                    "User-Agent",
-                    "Aura/${com.freevibe.BuildConfig.VERSION_NAME} open-source wallpaper reader",
-                )
-                .header("Accept", "application/atom+xml, application/xml;q=0.9")
+                .header("User-Agent", redditUserAgent())
+                .header("Accept", "application/json")
                 .build()
             val rssPage = sourceMetrics.measure("reddit") {
                 okHttpClient.newCall(request).execute().use { response ->
@@ -604,10 +602,7 @@ internal class VideoFeedActions(
                         redditRepo.recordRssRateLimit(response.headers)
                         throw RedditFeedRateLimited()
                     }
-                    if (!response.isSuccessful) throw java.io.IOException("Reddit RSS HTTP ${response.code}")
-                    val xml = response.body?.string().orEmpty()
-                    if (xml.isBlank()) throw java.io.IOException("Reddit RSS returned an empty feed")
-                    parseRedditRssPage(xml, group.subreddits.first())
+                    readRedditListing(response, group.subreddits.first())
                 }
             }
             val urls = linkedMapOf<String, String>()

@@ -26,7 +26,7 @@ import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.RedditRssMediaEntry
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.createLegacyCompatibleYouTubeSearchHandler
-import com.freevibe.data.repository.parseRedditRssPage
+import com.freevibe.data.repository.parseRedditListingPage
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.service.Av1CodecSupport
 import com.freevibe.data.repository.YouTubeVideoMetadata
@@ -808,7 +808,8 @@ class VideoWallpapersViewModelTest {
         assertEquals("100", url.queryParameter("count"))
         assertEquals("t3_abc123", url.queryParameter("after"))
         assertTrue(url.encodedPath.contains("Cinemagraphs+perfectloops"))
-        assertTrue(url.encodedPath.endsWith("/new/.rss"))
+        assertTrue(url.encodedPath.endsWith("/new.json"))
+        assertEquals("1", url.queryParameter("raw_json"))
 
         val deeperPage = Request.Builder()
             .url(redditRssMotionUrl(group, after, count = 300))
@@ -823,7 +824,7 @@ class VideoWallpapersViewModelTest {
         val group = resolveRedditMotionFeedGroups(motionPreset("Cinemagraphs", sort = "top", timeWindow = "month")).single()
         val url = Request.Builder().url(redditRssMotionUrl(group, after = null)).build().url
 
-        assertTrue(url.encodedPath.endsWith("/r/Cinemagraphs/top/.rss"))
+        assertTrue(url.encodedPath.endsWith("/r/Cinemagraphs/top.json"))
         assertEquals("month", url.queryParameter("t"))
     }
 
@@ -1076,24 +1077,13 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
-    fun `reddit motion cache preserves raw cursor when atom tail is non media`() {
-        val xml = buildString {
-            append("<feed>")
-            append(
-                """
-                <entry>
-                  <id>t3_motion</id>
-                  <title>Loop</title>
-                  <content type="html">&lt;a href=&quot;https://i.redd.it/motion.gif&quot;&gt;loop&lt;/a&gt;</content>
-                </entry>
-                """.trimIndent(),
-            )
-            repeat(99) { index ->
-                append("<entry><id>t3_text$index</id><title>Text tail $index</title></entry>")
+    fun `reddit motion cache preserves raw cursor when the listing tail is non media`() {
+        val children = listOf("""{"kind":"t3","data":{"id":"motion","title":"Loop","url":"https://i.redd.it/motion.gif"}}""") +
+            List(99) { index ->
+                """{"kind":"t3","data":{"id":"text$index","title":"Text tail $index","url":"https://www.reddit.com/r/Cinemagraphs/comments/text$index/"}}"""
             }
-            append("</feed>")
-        }
-        val rssPage = parseRedditRssPage(xml, "Cinemagraphs")
+        val json = """{"kind":"Listing","data":{"after":"t3_text98","children":[${children.joinToString(",")}]}}"""
+        val rssPage = parseRedditListingPage(json, "Cinemagraphs")
         val result = PixabayVideoMetadataResult(
             items = listOf(
                 VideoWallpaperItem(

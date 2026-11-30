@@ -557,9 +557,9 @@ class VideoFeedLoadCharacterizationTest {
         subreddits = listOf("Cinemagraphs"),
     )
 
-    private val redditFeedXml =
-        "<feed><entry><id>t3_clip1</id><title>Aurora loop</title>" +
-            "<content type=\"html\">&lt;a href=&quot;https://v.redd.it/clip1&quot;&gt;x&lt;/a&gt;</content></entry></feed>"
+    private val redditFeedJson =
+        """{"kind":"Listing","data":{"after":null,"children":[""" +
+            """{"kind":"t3","data":{"id":"clip1","title":"Aurora loop","url":"https://v.redd.it/clip1"}}]}}"""
 
     /** Answers each request with the next code in [codes], then keeps repeating the last one. */
     private fun redditClient(requests: AtomicInteger, vararg codes: Int): OkHttpClient =
@@ -571,7 +571,7 @@ class VideoFeedLoadCharacterizationTest {
                     .protocol(Protocol.HTTP_1_1)
                     .code(code)
                     .message("HTTP $code")
-                    .body(redditFeedXml.toResponseBody("application/atom+xml".toMediaType()))
+                    .body(redditFeedJson.toResponseBody("application/json".toMediaType()))
                     .build()
             }
             .build()

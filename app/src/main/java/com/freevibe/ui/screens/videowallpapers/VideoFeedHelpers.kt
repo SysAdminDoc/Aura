@@ -153,7 +153,7 @@ internal fun redditRssMotionUrl(
     group: RedditMotionFeedGroup,
     after: String?,
     count: Int = if (after == null) 0 else 100,
-): String = "https://www.reddit.com/r/${group.subreddits.joinToString("+")}/${group.sort}/.rss"
+): String = "https://www.reddit.com/r/${group.subreddits.joinToString("+")}/${group.sort}.json"
     .toHttpUrl()
     .newBuilder()
     .addQueryParameter("limit", "100")
@@ -164,6 +164,7 @@ internal fun redditRssMotionUrl(
             addQueryParameter("after", it)
         }
     }
+    .addQueryParameter("raw_json", "1")
     .build()
     .toString()
 
@@ -196,7 +197,7 @@ internal fun redditMotionEntriesFor(
     showAdultContent: Boolean,
     lengths: Map<String, Int> = emptyMap(),
 ): List<RedditRssMediaEntry> = entries.filter { entry ->
-    preset?.accepts(entry.title, entry.width, entry.height, (lengths[entry.id] ?: 0).toLong(), showAdultContent) != false
+    preset?.accepts(entry.title, entry.width, entry.height, (lengths[entry.id] ?: 0).toLong(), showAdultContent, markedAdult = entry.isAdult) != false
 }
 
 internal fun isHlsMotionUrl(url: String): Boolean =

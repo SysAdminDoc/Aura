@@ -84,7 +84,7 @@
       "id": "reddit-rss",
       "hosts": ["www.reddit.com", "i.redd.it", "v.redd.it", "preview.redd.it", "external-preview.redd.it"],
       "schemes": ["https"],
-      "surface": "Reddit public Atom wallpaper/cinemagraph feed and returned media URLs",
+      "surface": "Reddit public JSON wallpaper/cinemagraph listings and returned media URLs",
       "authLocation": "none",
       "dataSent": "combined subreddit path, sort, page limit, anonymous after cursor, and the typed words of a wallpaper search; video search filtering remains on-device",
       "mediaCached": "returned image URLs can be cached as wallpaper feed and offline media",
@@ -93,7 +93,7 @@
       "killSwitch": "reddit_provider_enabled",
       "releaseOwner": "maintainer",
       "sourceFiles": [
-        "app/src/main/java/com/freevibe/data/repository/RedditRssParser.kt",
+        "app/src/main/java/com/freevibe/data/repository/RedditListingParser.kt",
         "app/src/main/java/com/freevibe/data/repository/RedditRepository.kt"
       ]
     },

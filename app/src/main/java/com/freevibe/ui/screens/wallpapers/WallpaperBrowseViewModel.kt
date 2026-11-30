@@ -438,6 +438,12 @@ internal class WallpaperBrowseViewModel(
             in 500..599 -> context.getString(com.freevibe.R.string.wallpaper_error_server)
             else -> context.getString(com.freevibe.R.string.wallpaper_error_service_unavailable)
         }
+        is com.freevibe.data.repository.RedditHttpException -> when {
+            e.blocked -> context.getString(com.freevibe.R.string.wallpaper_error_reddit_blocked)
+            e.code == 429 -> context.getString(com.freevibe.R.string.wallpaper_error_rate_limited)
+            e.code in 500..599 -> context.getString(com.freevibe.R.string.wallpaper_error_server)
+            else -> context.getString(com.freevibe.R.string.wallpaper_error_service_unavailable)
+        }
         else -> e.message ?: context.getString(com.freevibe.R.string.wallpaper_error_load_failed)
     }
 

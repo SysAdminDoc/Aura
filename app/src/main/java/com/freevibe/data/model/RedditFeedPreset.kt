@@ -299,8 +299,9 @@ internal fun RedditFeedPreset.accepts(
     height: Int,
     durationSeconds: Long = 0,
     showAdultContent: Boolean,
+    markedAdult: Boolean = false,
 ): Boolean {
-    if (!allowsAdult(showAdultContent) && isMarkedAdult(title)) return false
+    if (!allowsAdult(showAdultContent) && (markedAdult || isMarkedAdult(title))) return false
     if (width > 0 && height > 0 && (width < minWidth || height < minHeight)) return false
     return durationSeconds <= 0 || durationSeconds >= minDurationSeconds
 }

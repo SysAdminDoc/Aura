@@ -41,7 +41,7 @@
       "id": "REDDIT",
       "displayName": "Reddit",
       "publicUrl": "https://reddit.com",
-      "publicSummary": "Reddit-first mobile wallpapers and video wallpapers from public Atom feeds.",
+      "publicSummary": "Reddit-first mobile wallpapers and video wallpapers from public JSON listings.",
       "mediaTypes": ["WALLPAPER", "VIDEO"],
       "lifecycle": "ACTIVE",
       "defaultPriority": {"WALLPAPER": 0, "VIDEO": 0},

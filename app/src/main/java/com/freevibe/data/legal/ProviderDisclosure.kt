@@ -108,9 +108,9 @@ val providerDisclosures = listOf(
         termsUrl = "https://www.redditinc.com/policies/data-api-terms",
         licenseSummary = "User-owned content under Reddit platform terms",
         attribution = "Preserve subreddit, author, and permalink on detail and saved records.",
-        cachePolicy = "Cache public Atom metadata for two hours, honor cooldowns, and keep stale results available during provider errors.",
+        cachePolicy = "Cache public listing metadata for two hours, honor cooldowns, and keep stale results available during provider errors.",
         userActions = "Browse, search, favorite, download, apply, and share links with clear Reddit attribution.",
-        storeDisclosure = "Third-party community media from Reddit public Atom feeds.",
+        storeDisclosure = "Third-party community media from Reddit public JSON listings.",
     ),
     ProviderDisclosure(
         source = ContentSource.NASA,

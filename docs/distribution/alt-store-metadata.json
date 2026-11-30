@@ -255,7 +255,7 @@
     },
     {
       "id": "reddit-rss",
-      "disclosure": "Wallpaper/cinemagraph discovery and wallpaper search using cached public Atom feeds with anonymous after-cursor pagination; no OAuth client ID is bundled."
+      "disclosure": "Wallpaper/cinemagraph discovery and wallpaper search using cached public JSON listings with anonymous after-cursor pagination; no OAuth client ID is bundled."
     },
     {
       "id": "nasa-apod",

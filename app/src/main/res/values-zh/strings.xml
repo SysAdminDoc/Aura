@@ -1102,7 +1102,7 @@
     <string name="settings_feedback_settings_unavailable">无法在此设备上打开 Android 设置。</string>
     <string name="settings_feedback_oem_battery_open_failed">无法在此设备上打开 %1$s 电池设置。</string>
     <string name="settings_feedback_oem_battery_not_found">无法在此设备上找到 %1$s 电池设置。</string>
-    <string name="settings_feedback_reddit_discontinued">Reddit RSS 会被缓存并谨慎刷新，以遵守其公共订阅源限制。</string>
+    <string name="settings_feedback_reddit_discontinued">Reddit 列表会被缓存并谨慎刷新，以遵守其公共请求限制。</string>
     <string name="settings_feedback_backup_choose_folder">启用定时备份前，请先选择可写文件夹。</string>
     <string name="settings_feedback_diagnostics_failed">无法生成诊断信息</string>
     <string name="settings_feedback_diagnostics_copied">诊断信息已复制</string>
@@ -1214,8 +1214,8 @@
     <string name="settings_wp_style_learning_reset_title">重置学习到的壁纸偏好</string>
     <string name="settings_wp_style_learning_reset_subtitle">%1$d 个本地信号</string>
     <string name="settings_wp_reddit_title">Reddit 壁纸</string>
-    <string name="settings_wp_reddit_subtitle">带帖子和创作者署名的缓存公共 RSS</string>
-    <string name="settings_wp_reddit_on_subtitle">缓存公共 RSS；无需 OAuth 客户端 ID</string>
+    <string name="settings_wp_reddit_subtitle">带帖子和创作者署名的缓存公共列表</string>
+    <string name="settings_wp_reddit_on_subtitle">缓存公共列表；无需 OAuth 客户端 ID</string>
     <string name="settings_wp_reddit_off_subtitle">隐藏 Reddit 并且不发出新的订阅源请求</string>
     <string name="settings_reddit_subreddits_input_label">子版块</string>
     <string name="settings_reddit_subreddits_error">每个名称使用 2 至 40 个字母、数字或下划线，且社区数量不超过 12 个。</string>
@@ -2377,7 +2377,7 @@
     <string name="sound_set_as_sound">设为声音</string>
     <string name="sound_download_started">已开始下载</string>
     <string name="wallpaper_source_disabled">%1$s 数据源已在设置中停用</string>
-    <string name="wallpaper_reddit_disabled">Reddit RSS 已在设置中停用，已缓存和已保存的壁纸仍可使用。</string>
+    <string name="wallpaper_reddit_disabled">Reddit 已在设置中停用，已缓存和已保存的壁纸仍可使用。</string>
     <string name="wallpaper_error_no_internet">无网络连接</string>
     <string name="wallpaper_error_timed_out">连接超时，请重试。</string>
     <string name="wallpaper_error_connect_failed">无法连接到服务器。</string>
@@ -2387,6 +2387,7 @@
     <string name="wallpaper_error_server">服务器出错，请稍后再试。</string>
     <string name="wallpaper_error_service_unavailable">服务暂时不可用</string>
     <string name="wallpaper_error_load_failed">无法加载壁纸</string>
+    <string name="wallpaper_error_reddit_blocked">Reddit 拒绝了此请求。请稍后再试，或浏览其他来源。</string>
     <string name="editor_sound_err_no_url">找不到这个声音的音频链接</string>
     <string name="editor_sound_load_failed">无法加载声音：%1$s</string>
     <string name="editor_sound_file_load_failed">无法加载文件：%1$s</string>

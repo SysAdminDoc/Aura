@@ -1,6 +1,5 @@
 package com.freevibe.data.repository
 
-import com.freevibe.BuildConfig
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.WallpaperCacheManager
 import com.freevibe.data.model.ContentSource
@@ -66,9 +65,9 @@ class RedditRepository @Inject constructor(
     @Volatile private var forceRefreshRoot = false
 
     /**
-     * Reddit-first mobile inventory backed by the public Atom listing, read through [preset] or the
-     * preset active on the Reddit tab. Reddit omits a rel=next link, so [loadRssWallpapers] carries
-     * the last raw `t3_...` entry into the next request's `after` query parameter.
+     * Reddit-first mobile inventory backed by the public JSON listing, read through [preset] or the
+     * preset active on the Reddit tab. [loadRssWallpapers] carries the listing's `after` fullname
+     * into the next request's `after` query parameter.
      */
     suspend fun getMultiSubreddit(
         page: Int = 1,
@@ -89,7 +88,7 @@ class RedditRepository @Inject constructor(
             timeRange = feed.timeWindow,
             page = safePage,
             filter = RedditEntryFilter(feed.feedSignature(showAdult)) { entry ->
-                feed.accepts(entry.title, entry.width, entry.height, showAdultContent = showAdult)
+                feed.accepts(entry.title, entry.width, entry.height, showAdultContent = showAdult, markedAdult = entry.isAdult)
             },
         )
         return SearchResult(
@@ -124,7 +123,7 @@ class RedditRepository @Inject constructor(
             page = safePage,
             searchQuery = terms,
             filter = RedditEntryFilter("search:${terms.lowercase(Locale.ROOT)}:${feed.feedSignature(showAdult)}") { entry ->
-                feed.accepts(entry.title, entry.width, entry.height, showAdultContent = showAdult)
+                feed.accepts(entry.title, entry.width, entry.height, showAdultContent = showAdult, markedAdult = entry.isAdult)
             },
         )
         return RedditSearchPage(
@@ -257,11 +256,11 @@ class RedditRepository @Inject constructor(
             try {
                 val rssPage = sourceMetrics.measure(SOURCE_REDDIT) {
                     val count = (safePage - 1) * REDDIT_RSS_PAGE_SIZE
-                    fetchRss(
+                    fetchListing(
                         url = if (searchQuery != null) {
-                            redditSearchRssUrl(joinedSubreddits, searchQuery, after = requestAfter, count = count)
+                            redditSearchUrl(joinedSubreddits, searchQuery, after = requestAfter, count = count)
                         } else {
-                            redditRssUrl(
+                            redditListingUrl(
                                 subreddits = joinedSubreddits,
                                 sort = normalizedSort,
                                 timeRange = normalizedTimeRange,
@@ -317,26 +316,20 @@ class RedditRepository @Inject constructor(
         }
     }
 
-    private suspend fun fetchRss(
+    private suspend fun fetchListing(
         url: String,
         fallbackSubreddit: String,
     ): RedditRssPage = withContext(Dispatchers.IO) {
         val request = Request.Builder().purpose(RequestPurpose.CATALOG)
             .url(url)
-            .header(
-                "User-Agent",
-                "Aura/${BuildConfig.VERSION_NAME} open-source wallpaper reader",
-            )
-            .header("Accept", "application/atom+xml, application/xml;q=0.9")
+            .header("User-Agent", redditUserAgent())
+            .header("Accept", "application/json")
             .build()
         okHttpClient.newCall(request).execute().use { response ->
             if (response.code == 429) {
                 throw RedditRateLimitException(redditRetryAfterMs(response.headers))
             }
-            if (!response.isSuccessful) throw IOException("Reddit RSS HTTP ${response.code}")
-            val xml = response.body?.string().orEmpty()
-            if (xml.isBlank()) throw IOException("Reddit RSS returned an empty feed")
-            parseRedditRssPage(xml, fallbackSubreddit)
+            readRedditListing(response, fallbackSubreddit)
         }
     }
 
@@ -393,7 +386,8 @@ class RedditRepository @Inject constructor(
     }
 }
 
-internal fun redditRssUrl(
+/** A JSON listing. raw_json=1 keeps media URLs unescaped (otherwise `&` arrives as `&amp;`). */
+internal fun redditListingUrl(
     subreddits: String,
     sort: String,
     timeRange: String,
@@ -408,11 +402,12 @@ internal fun redditRssUrl(
             add("count=${count.coerceAtLeast(0)}")
             add("after=$cursor")
         }
+        add("raw_json=1")
     }.joinToString("&")
-    return "https://www.reddit.com/r/$subreddits/$sort/.rss?$query"
+    return "https://www.reddit.com/r/$subreddits/$sort.json?$query"
 }
 
-internal fun redditSearchRssUrl(
+internal fun redditSearchUrl(
     subreddits: String,
     query: String,
     after: String? = null,
@@ -429,8 +424,9 @@ internal fun redditSearchRssUrl(
             add("count=${count.coerceAtLeast(0)}")
             add("after=$cursor")
         }
+        add("raw_json=1")
     }.joinToString("&")
-    return "https://www.reddit.com/r/$subreddits/search/.rss?$params"
+    return "https://www.reddit.com/r/$subreddits/search.json?$params"
 }
 
 private fun String.normalizeRedditAfter(): String? = trim()
@@ -438,7 +434,7 @@ private fun String.normalizeRedditAfter(): String? = trim()
 
 private class RedditRateLimitException(
     val retryAfterMs: Long,
-) : IOException("Reddit RSS rate limit")
+) : IOException("Reddit rate limit")
 
 internal fun redditRetryAfterMs(headers: okhttp3.Headers): Long {
     val retryAfterMs = headers["Retry-After"]

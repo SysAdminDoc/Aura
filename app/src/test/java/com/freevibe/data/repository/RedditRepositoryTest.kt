@@ -34,7 +34,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `cooldown skips do not consume or renumber the raw cursor`() = runTest {
-        val harness = Harness(atomPage(directImages = 99, rawTailId = "gallerytail"))
+        val harness = Harness(listingPage(directImages = 99, rawTailId = "gallerytail"))
         val repository = harness.repository()
 
         val first = repository.getMultiSubreddit(page = 1)
@@ -53,7 +53,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `terminal metadata survives repository recreation without fabricated cursor`() = runTest {
-        val harness = Harness(atomPage(directImages = 1))
+        val harness = Harness(listingPage(directImages = 1))
 
         val first = harness.repository().getMultiSubreddit(page = 1)
         val relaunched = harness.repository().getMultiSubreddit(page = 1)
@@ -68,7 +68,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `persisted cooldown prevents process relaunch request burst`() = runTest {
-        val harness = Harness(atomPage(directImages = 100))
+        val harness = Harness(listingPage(directImages = 100))
         harness.repository().getMultiSubreddit(page = 1)
         harness.cacheRows.clear()
 
@@ -83,32 +83,32 @@ class RedditRepositoryTest {
     @Test
     fun `wallpaper feed reads the active preset`() = runTest {
         val harness = Harness(
-            xml = atomPage(directImages = 1),
+            body = listingPage(directImages = 1),
             active = wallpaperPreset("CustomWalls,OLED_Portraits"),
         )
 
         harness.repository().getMultiSubreddit(page = 1)
 
-        assertTrue(harness.requests.single().contains("/r/CustomWalls+OLED_Portraits/new/.rss"))
+        assertTrue(harness.requests.single().contains("/r/CustomWalls+OLED_Portraits/new.json"))
     }
 
     @Test
     fun `a top preset asks for its time window and rotation can name its own preset`() = runTest {
-        val harness = Harness(xml = atomPage(directImages = 1))
+        val harness = Harness(body = listingPage(directImages = 1))
 
         harness.repository().getMultiSubreddit(page = 1, preset = wallpaperPreset("Amoledbackgrounds", sort = "top", timeWindow = "year"))
 
-        assertTrue(harness.requests.single().contains("/r/Amoledbackgrounds/top/.rss?limit=100&t=year"))
+        assertTrue(harness.requests.single().contains("/r/Amoledbackgrounds/top.json?limit=100&t=year"))
     }
 
     @Test
     fun `adult posts stay out unless the preset and Show NSFW both allow them`() = runTest {
-        val xml = atomPage(titles = listOf("Calm lake [1440x3200]", "[NSFW] Night shot [1440x3200]", "Beach 18+ [1440x3200]"))
+        val body = listingPage(titles = listOf("Calm lake [1440x3200]", "[NSFW] Night shot [1440x3200]", "Beach 18+ [1440x3200]"))
         val adultPreset = wallpaperPreset("iWallpaper").copy(includeAdult = true)
 
-        val safe = Harness(xml, active = adultPreset, showNsfw = false).repository().getMultiSubreddit(page = 1)
-        val allowed = Harness(xml, active = adultPreset, showNsfw = true).repository().getMultiSubreddit(page = 1)
-        val presetOff = Harness(xml, active = wallpaperPreset("iWallpaper"), showNsfw = true).repository().getMultiSubreddit(page = 1)
+        val safe = Harness(body, active = adultPreset, showNsfw = false).repository().getMultiSubreddit(page = 1)
+        val allowed = Harness(body, active = adultPreset, showNsfw = true).repository().getMultiSubreddit(page = 1)
+        val presetOff = Harness(body, active = wallpaperPreset("iWallpaper"), showNsfw = true).repository().getMultiSubreddit(page = 1)
 
         assertEquals(listOf("Calm lake [1440x3200]"), safe.items.map { it.category })
         assertEquals(3, allowed.items.size)
@@ -117,8 +117,8 @@ class RedditRepositoryTest {
 
     @Test
     fun `minimum size skips posts that list a smaller one and keeps posts that list none`() = runTest {
-        val xml = atomPage(titles = listOf("Tall [1440x3200]", "Short [1080x1920]", "No size given"))
-        val harness = Harness(xml, active = wallpaperPreset("iWallpaper").copy(minHeight = 2400))
+        val body = listingPage(titles = listOf("Tall [1440x3200]", "Short [1080x1920]", "No size given"))
+        val harness = Harness(body, active = wallpaperPreset("iWallpaper").copy(minHeight = 2400))
 
         val page = harness.repository().getMultiSubreddit(page = 1)
 
@@ -127,9 +127,9 @@ class RedditRepositoryTest {
 
     @Test
     fun `a stricter preset never reads the pages cached for a looser one`() = runTest {
-        val xml = atomPage(titles = listOf("Tall [1440x3200]", "Short [1080x1920]"))
+        val body = listingPage(titles = listOf("Tall [1440x3200]", "Short [1080x1920]"))
         val loose = wallpaperPreset("iWallpaper")
-        val harness = Harness(xml, active = loose)
+        val harness = Harness(body, active = loose)
         val repository = harness.repository()
 
         val first = repository.getMultiSubreddit(page = 1)
@@ -144,7 +144,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `a claim from another feed holds the wallpaper feed back`() = runTest {
-        val harness = Harness(atomPage(directImages = 1))
+        val harness = Harness(listingPage(directImages = 1))
         val repository = harness.repository()
 
         assertTrue(repository.tryClaimRssRequest())
@@ -158,7 +158,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `only one feed gets the minute's request`() = runTest {
-        val repository = Harness(atomPage(directImages = 1)).repository()
+        val repository = Harness(listingPage(directImages = 1)).repository()
 
         assertTrue(repository.tryClaimRssRequest())
         assertFalse(repository.tryClaimRssRequest())
@@ -166,7 +166,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `a wallpaper fetch spends the budget for every other feed`() = runTest {
-        val repository = Harness(atomPage(directImages = 1)).repository()
+        val repository = Harness(listingPage(directImages = 1)).repository()
 
         repository.getMultiSubreddit(page = 1)
 
@@ -176,7 +176,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `a claim made by an earlier process still counts`() = runTest {
-        val harness = Harness(atomPage(directImages = 1))
+        val harness = Harness(listingPage(directImages = 1))
 
         assertTrue(harness.repository().tryClaimRssRequest())
 
@@ -185,7 +185,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `a 429 holds every feed back for as long as Reddit asks`() = runTest {
-        val repository = Harness(atomPage(directImages = 1)).repository()
+        val repository = Harness(listingPage(directImages = 1)).repository()
 
         repository.recordRssRateLimit(okhttp3.Headers.headersOf("Retry-After", "300"))
 
@@ -194,31 +194,74 @@ class RedditRepositoryTest {
     }
 
     @Test
-    fun `a search goes to Reddit's search feed with the words encoded`() {
+    fun `a search goes to Reddit's JSON search with the words encoded and pages on`() = runTest {
+        val harness = Harness(listingPage(directImages = 99, rawTailId = "tail"), active = wallpaperPreset("iWallpaper,wallpapers"))
+
+        harness.repository().searchWallpapers("inca temple&sun")
+        // A later launch, once the minute has passed, continues from the cursor the first page left.
+        harness.nextAllowedAtMs = 0L
+        harness.repository().searchWallpapers("inca temple&sun", page = 2)
+
         assertEquals(
-            "https://www.reddit.com/r/iWallpaper+wallpapers/search/.rss?q=inca+temple%26sun&restrict_sr=on&sort=relevance&t=all&limit=100",
-            redditSearchRssUrl("iWallpaper+wallpapers", "inca temple&sun"),
-        )
-        assertEquals(
-            "https://www.reddit.com/r/wallpapers/search/.rss?q=temple&restrict_sr=on&sort=relevance&t=all&limit=100&count=100&after=t3_tail",
-            redditSearchRssUrl("wallpapers", "temple", after = "t3_tail", count = 100),
+            listOf(
+                "https://www.reddit.com/r/iWallpaper+wallpapers/search.json?q=inca+temple%26sun&restrict_sr=on&sort=relevance&t=all&limit=100&raw_json=1",
+                "https://www.reddit.com/r/iWallpaper+wallpapers/search.json?q=inca+temple%26sun&restrict_sr=on&sort=relevance&t=all&limit=100&count=100&after=t3_tail&raw_json=1",
+            ),
+            harness.requests,
         )
     }
 
     @Test
+    fun `the wallpaper feed reads Reddit's JSON listing with a descriptive user agent`() = runTest {
+        val harness = Harness(listingPage(directImages = 3))
+
+        val page = harness.repository().getMultiSubreddit(page = 1)
+
+        assertEquals(listOf("rd_image1", "rd_image2", "rd_image3"), page.items.map { it.id })
+        assertEquals(
+            "https://www.reddit.com/r/iWallpaper/new.json?limit=100&raw_json=1",
+            harness.requests.single(),
+        )
+        assertTrue(harness.headers.contains("Accept" to "application/json"))
+        assertTrue(harness.headers.single { it.first == "User-Agent" }.second.startsWith("android:com.freevibe:v"))
+    }
+
+    @Test
+    fun `a post Reddit marks 18+ stays out without Show NSFW even when its title doesn't say so`() = runTest {
+        val body = listingPage(titles = listOf("Calm lake [1440x3200]", "Quiet night [1440x3200]"), adultIds = setOf("image2"))
+        val adultPreset = wallpaperPreset("iWallpaper").copy(includeAdult = true)
+
+        val safe = Harness(body, active = wallpaperPreset("iWallpaper"), showNsfw = false).repository().getMultiSubreddit(page = 1)
+        val allowed = Harness(body, active = adultPreset, showNsfw = true).repository().getMultiSubreddit(page = 1)
+
+        assertEquals(listOf("Calm lake [1440x3200]"), safe.items.map { it.category })
+        assertEquals(2, allowed.items.size)
+    }
+
+    @Test
+    fun `a block page from Reddit is an error, never an empty feed`() = runTest {
+        val harness = Harness("<!DOCTYPE html><html><body>Prove your humanity</body></html>")
+        harness.responseType = "text/html"
+
+        val error = runCatching { harness.repository().getMultiSubreddit(page = 1) }.exceptionOrNull()
+
+        assertTrue("expected a failure, got $error", error is java.io.IOException)
+    }
+
+    @Test
     fun `a search returns what Reddit found`() = runTest {
-        val harness = Harness(atomPage(directImages = 2))
+        val harness = Harness(listingPage(directImages = 2))
 
         val page = harness.repository().searchWallpapers("temple")
 
         assertFalse(page.waiting)
         assertEquals(2, page.result.items.size)
-        assertTrue(harness.requests.single().contains("/search/.rss?q=temple"))
+        assertTrue(harness.requests.single().contains("/search.json?q=temple"))
     }
 
     @Test
     fun `a search with the budget spent waits and sends nothing`() = runTest {
-        val harness = Harness(atomPage(directImages = 2))
+        val harness = Harness(listingPage(directImages = 2))
         val repository = harness.repository()
 
         assertTrue(repository.tryClaimRssRequest())
@@ -231,7 +274,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `a cached search page doesn't wait because another feed is held back`() = runTest {
-        val harness = Harness(atomPage(directImages = 2))
+        val harness = Harness(listingPage(directImages = 2))
         val repository = harness.repository()
 
         assertEquals(2, repository.searchWallpapers("temple").result.items.size)
@@ -248,7 +291,7 @@ class RedditRepositoryTest {
 
     @Test
     fun `a blank search asks Reddit for nothing`() = runTest {
-        val harness = Harness(atomPage(directImages = 2))
+        val harness = Harness(listingPage(directImages = 2))
 
         val page = harness.repository().searchWallpapers("   ")
 
@@ -258,7 +301,7 @@ class RedditRepositoryTest {
     }
 
     private class Harness(
-        private val xml: String,
+        private val body: String,
         active: RedditFeedPreset = wallpaperPreset("iWallpaper"),
         showNsfw: Boolean = false,
     ) {
@@ -295,15 +338,19 @@ class RedditRepositoryTest {
                 cacheRows[firstArg()] = secondArg()
             }
         }
+        var responseCode = 200
+        var responseType = "application/json"
+        val headers = mutableListOf<Pair<String, String>>()
         private val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 requests += chain.request().url.toString()
+                headers += chain.request().headers.map { it.first to it.second }
                 Response.Builder()
                     .request(chain.request())
                     .protocol(Protocol.HTTP_1_1)
-                    .code(200)
-                    .message("OK")
-                    .body(xml.toResponseBody("application/atom+xml".toMediaType()))
+                    .code(responseCode)
+                    .message("HTTP $responseCode")
+                    .body(body.toResponseBody(responseType.toMediaType()))
                     .build()
             }
             .build()
@@ -333,19 +380,25 @@ class RedditRepositoryTest {
             timeWindow = timeWindow,
         )
 
-        fun atomPage(directImages: Int = 0, rawTailId: String? = null, titles: List<String>? = null): String = buildString {
-            append("<feed>")
+        /** A JSON listing page the way Reddit sends it: `after` names the last post whenever the page has any. */
+        fun listingPage(
+            directImages: Int = 0,
+            rawTailId: String? = null,
+            titles: List<String>? = null,
+            adultIds: Set<String> = emptySet(),
+        ): String {
             val entryTitles = titles ?: List(directImages) { index -> "Wallpaper image${index + 1} [1440x3200]" }
-            entryTitles.forEachIndexed { index, title ->
+            val children = entryTitles.mapIndexed { index, title ->
                 val id = "image${index + 1}"
-                append("<entry><id>t3_$id</id><title>$title</title>")
-                append("<content type=\"html\">&lt;img src=&quot;https://i.redd.it/$id.jpg&quot; /&gt;</content></entry>")
-            }
-            rawTailId?.let { id ->
-                append("<entry><id>t3_$id</id><title>Gallery tail</title>")
-                append("<content type=\"html\">&lt;a href=&quot;https://www.reddit.com/gallery/$id&quot;&gt;gallery&lt;/a&gt;</content></entry>")
-            }
-            append("</feed>")
+                """{"kind":"t3","data":{"id":"$id","name":"t3_$id","title":"$title","url":"https://i.redd.it/$id.jpg","over_18":${id in adultIds}}}"""
+            } + listOfNotNull(
+                rawTailId?.let { id ->
+                    """{"kind":"t3","data":{"id":"$id","name":"t3_$id","title":"Gallery tail","url":"https://www.reddit.com/gallery/$id"}}"""
+                },
+            )
+            val lastId = rawTailId ?: entryTitles.indices.lastOrNull()?.let { "image${it + 1}" }
+            val after = lastId?.let { "\"t3_$it\"" } ?: "null"
+            return """{"kind":"Listing","data":{"after":$after,"children":[${children.joinToString(",")}]}}"""
         }
     }
 }
