@@ -3,11 +3,16 @@ package com.freevibe.service
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.Point
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.media.ExifInterface
+import android.view.Display
 import com.freevibe.data.model.MediaTechnicalMetadata
 import com.freevibe.data.model.FitCanvasStyle
 import com.freevibe.data.model.WallpaperTarget
@@ -19,8 +24,10 @@ import com.freevibe.data.remote.RequestPurpose
 import com.freevibe.data.remote.purpose
 import com.freevibe.util.rethrowIfCancelled
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.BufferedInputStream
 import java.io.FilterInputStream
 import java.io.InputStream
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +51,93 @@ internal fun nightWallpaperVariantColorMatrix(): FloatArray = floatArrayOf(
     0f, 0f, 0.72f, 0f, -24f,
     0f, 0f, 0f, 1f, 0f,
 )
+
+/**
+ * The centered part of a [sourceWidth] x [sourceHeight] picture that has the screen's shape, which
+ * is what the preview's Fill shows. Null when a size is unknown.
+ */
+internal fun centeredFillCrop(sourceWidth: Int, sourceHeight: Int, screenWidth: Int, screenHeight: Int): Rect? {
+    if (sourceWidth <= 0 || sourceHeight <= 0 || screenWidth <= 0 || screenHeight <= 0) return null
+    val sourceIsWider = sourceWidth.toLong() * screenHeight > screenWidth.toLong() * sourceHeight
+    return if (sourceIsWider) {
+        val width = (sourceHeight.toLong() * screenWidth / screenHeight).toInt().coerceIn(1, sourceWidth)
+        val left = (sourceWidth - width) / 2
+        Rect(left, 0, left + width, sourceHeight)
+    } else {
+        val height = (sourceWidth.toLong() * screenHeight / screenWidth).toInt().coerceIn(1, sourceHeight)
+        val top = (sourceHeight - height) / 2
+        Rect(0, top, sourceWidth, top + height)
+    }
+}
+
+/** Headers past this point are rare enough that the picture simply gets no crop of ours. */
+internal const val WALLPAPER_HEADER_PEEK_BYTES = 1024 * 1024
+
+/**
+ * The pixel size a picture's header gives, read from its first [WALLPAPER_HEADER_PEEK_BYTES] and
+ * rewound, so [input] still holds the whole picture. Null where a crop can't safely be worked out:
+ * a header that can't be read, a format other than JPEG, PNG or WebP, or a JPEG its EXIF turns
+ * (the system measures it unturned).
+ */
+internal fun peekWallpaperBounds(input: BufferedInputStream): Pair<Int, Int>? {
+    fun <T> peek(read: (InputStream) -> T): T? {
+        input.mark(WALLPAPER_HEADER_PEEK_BYTES)
+        return try {
+            read(HeaderPeekStream(input, WALLPAPER_HEADER_PEEK_BYTES))
+        } catch (_: Exception) {
+            null
+        } finally {
+            input.reset()
+        }
+    }
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    peek { BitmapFactory.decodeStream(it, null, options) }
+    if (options.outWidth <= 0 || options.outHeight <= 0) return null
+    when (options.outMimeType?.lowercase(Locale.ROOT)) {
+        "image/png", "image/webp" -> Unit
+        "image/jpeg" -> {
+            val orientation = peek {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }
+            if (orientation != ExifInterface.ORIENTATION_NORMAL && orientation != ExifInterface.ORIENTATION_UNDEFINED) {
+                return null
+            }
+        }
+        else -> return null
+    }
+    return options.outWidth to options.outHeight
+}
+
+/**
+ * Lets a header reader see at most [remaining] bytes and hides mark, reset and close from it, so
+ * the mark [peekWallpaperBounds] set stays valid and the stream stays open for the system.
+ */
+private class HeaderPeekStream(input: InputStream, private var remaining: Int) : FilterInputStream(input) {
+    override fun read(): Int {
+        if (remaining <= 0) return -1
+        return super.read().also { if (it >= 0) remaining-- }
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (remaining <= 0) return -1
+        val count = super.read(b, off, minOf(len, remaining))
+        if (count > 0) remaining -= count
+        return count
+    }
+
+    override fun skip(n: Long): Long {
+        if (remaining <= 0) return 0
+        val skipped = super.skip(minOf(n, remaining.toLong()))
+        remaining -= skipped.toInt()
+        return skipped
+    }
+
+    override fun available(): Int = minOf(super.available(), remaining)
+    override fun markSupported(): Boolean = false
+    override fun mark(readlimit: Int) = Unit
+    override fun reset(): Unit = throw java.io.IOException("mark/reset not supported")
+    override fun close() = Unit
+}
 
 @Singleton
 class WallpaperApplier @Inject constructor(
@@ -112,6 +206,8 @@ class WallpaperApplier @Inject constructor(
                 )
             } ?: MediaTechnicalMetadata(width = sourceWidth, height = sourceHeight)
             val overlayEnabled = isWallpaperClockOverlayEnabled(context)
+            // A Fit canvas is already the screen's shape; anything else gets the preview's Fill crop.
+            val fillScreen = fitCanvasStyle == null
             val hasPixelTransform = darkenPercent > 0 || nightVariant || fitCanvasStyle != null ||
                 cropRect != null || overlayEnabled
             val optimization = decideWallpaperOptimization(
@@ -123,7 +219,7 @@ class WallpaperApplier @Inject constructor(
             // WallpaperManager can consume the encoded source directly. Keep the bitmap
             // path below for transformations, but avoid expanding a normal JPEG/PNG into
             // a full ARGB bitmap before the system receives it.
-            if (!optimization.required && streamLocatorToWallpaper(effectiveLocator, target, cropRect)
+            if (!optimization.required && streamLocatorToWallpaper(effectiveLocator, target, cropRect, fillScreen)
             ) {
                 return@runCatching Unit
             }
@@ -143,12 +239,7 @@ class WallpaperApplier @Inject constructor(
             if (savedOriginal != null) {
                 mediaCopyStore.reusableCopy(savedOriginal.id, optimizationKey)?.let { reusable ->
                     if (streamLocalFile(reusable.file.absolutePath) { input ->
-                            wallpaperManager.setStream(
-                                WallpaperByteLimitInputStream(input, MAX_WALLPAPER_BYTES),
-                                cropRect,
-                                true,
-                                wallpaperFlags(target),
-                            )
+                            setWallpaperStream(input, cropRect, fillScreen, target)
                         }
                     ) {
                         return@runCatching Unit
@@ -214,15 +305,16 @@ class WallpaperApplier @Inject constructor(
                         }
                     }
                     streamLocalFile(prepared.file.absolutePath) { input ->
-                        wallpaperManager.setStream(
-                            WallpaperByteLimitInputStream(input, MAX_WALLPAPER_BYTES),
-                            cropRect,
-                            true,
-                            wallpaperFlags(target),
-                        )
+                        setWallpaperStream(input, cropRect, fillScreen, target)
                     }
                 } else {
-                    wallpaperManager.setBitmap(bitmap, cropRect, true, wallpaperFlags(target))
+                    val crop = cropRect ?: if (fillScreen) {
+                        val (screenWidth, screenHeight) = targetDimensions
+                        centeredFillCrop(bitmap.width, bitmap.height, screenWidth, screenHeight)
+                    } else {
+                        null
+                    }
+                    wallpaperManager.setBitmap(bitmap, crop, true, wallpaperFlags(target))
                 }
                 Unit
             } finally {
@@ -231,21 +323,38 @@ class WallpaperApplier @Inject constructor(
         }.onFailure { it.rethrowIfCancelled() }
     }
 
+    /**
+     * Hands an encoded picture to the system. With no [cropRect] and [fillScreen] set, the system is
+     * given the centered crop the preview's Fill shows. Left to choose, it picks its own crop, which
+     * on many phones is the image's left edge zoomed in for parallax.
+     */
+    private fun setWallpaperStream(input: InputStream, cropRect: Rect?, fillScreen: Boolean, target: WallpaperTarget) {
+        val buffered = BufferedInputStream(input, WALLPAPER_STREAM_BUFFER_BYTES)
+        val crop = cropRect ?: if (fillScreen) {
+            peekWallpaperBounds(buffered)?.let { (width, height) ->
+                val (screenWidth, screenHeight) = getScreenDimensions()
+                centeredFillCrop(width, height, screenWidth, screenHeight)
+            }
+        } else {
+            null
+        }
+        wallpaperManager.setStream(
+            WallpaperByteLimitInputStream(buffered, MAX_WALLPAPER_BYTES),
+            crop,
+            true,
+            wallpaperFlags(target),
+        )
+    }
+
     /** Stream an encoded source directly to WallpaperManager when no pixel transform is needed. */
     private fun streamLocatorToWallpaper(
         locator: String,
         target: WallpaperTarget,
         cropRect: Rect?,
+        fillScreen: Boolean,
     ): Boolean {
         if (locator.isBlank()) return false
-        fun apply(input: InputStream) {
-            wallpaperManager.setStream(
-                WallpaperByteLimitInputStream(input, MAX_WALLPAPER_BYTES),
-                cropRect,
-                true,
-                wallpaperFlags(target),
-            )
-        }
+        fun apply(input: InputStream) = setWallpaperStream(input, cropRect, fillScreen, target)
 
         return when {
             locator.startsWith("http://", ignoreCase = true) ||
@@ -521,8 +630,19 @@ class WallpaperApplier @Inject constructor(
         return wallpaperManager.isWallpaperSupported && wallpaperManager.isSetWallpaperAllowed
     }
 
-    /** Get screen dimensions for optimal crop suggestions */
+    /**
+     * The full size of the default display, system bars included, which is the area a wallpaper
+     * covers. The app's display metrics can leave the navigation bar out, which gives a crop or a
+     * Fit canvas the wrong shape.
+     */
     fun getScreenDimensions(): Pair<Int, Int> {
+        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        if (display != null) {
+            val size = Point()
+            @Suppress("DEPRECATION")
+            display.getRealSize(size)
+            if (size.x > 0 && size.y > 0) return size.x to size.y
+        }
         val metrics = context.resources.displayMetrics
         return metrics.widthPixels to metrics.heightPixels
     }
@@ -586,8 +706,8 @@ class WallpaperApplier @Inject constructor(
     }
 
     private fun targetWallpaperDecodeLongEdge(): Int {
-        val metrics = context.resources.displayMetrics
-        return (maxOf(metrics.widthPixels, metrics.heightPixels) * 2).coerceAtLeast(1)
+        val (width, height) = getScreenDimensions()
+        return (maxOf(width, height) * 2).coerceAtLeast(1)
     }
 
     private suspend fun downloadBitmap(
@@ -709,6 +829,8 @@ class WallpaperApplier @Inject constructor(
     private companion object {
         /** Hard cap on single-wallpaper downloads — mirrors DownloadManager's ceiling. */
         private const val MAX_WALLPAPER_BYTES = 64L * 1024 * 1024
+
+        private const val WALLPAPER_STREAM_BUFFER_BYTES = 64 * 1024
 
         /** A real provider gets a picture to its file host in a hop or two. More than this is a loop. */
         private const val MAX_CHECKED_REDIRECTS = 5
