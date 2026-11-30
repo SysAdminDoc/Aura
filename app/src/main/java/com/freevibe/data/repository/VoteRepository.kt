@@ -456,17 +456,21 @@ class VoteRepository @Inject constructor(
 
     // ── Downvote / Hide ──
 
-    /** Regular user: hide locally. Admin: hide globally for everyone. [label] names it in the hidden list. */
-    suspend fun downvote(contentId: String, label: HiddenItemLabel? = null) {
-        if (!isCommunityAccessEnabled()) return
+    /**
+     * Hides an item on this phone. Hiding needs no community features; only an admin with them on
+     * hides it for everyone. [label] names it in the hidden list. Returns true for a hide for everyone.
+     */
+    suspend fun downvote(contentId: String, label: HiddenItemLabel? = null): Boolean {
+        val moderate = isAdmin && isCommunityAccessEnabled()
         if (com.freevibe.BuildConfig.DEBUG) {
-            Log.d("VoteRepo", "downvote($contentId) userId=${identityProvider.currentUserId()} isAdmin=$isAdmin")
+            Log.d("VoteRepo", "downvote($contentId) userId=${identityProvider.currentUserId()} moderate=$moderate")
         }
-        if (isAdmin) {
+        if (moderate) {
             moderateHide(contentId, label)
         } else {
             hideLocally(contentId, label)
         }
+        return moderate
     }
 
     /** Local-only hide (regular users) */
@@ -534,8 +538,7 @@ class VoteRepository @Inject constructor(
 
     /** Reverse a [downvote]: mirrors its admin/local branch so an accidental hide is undoable. */
     suspend fun undoDownvote(contentId: String) {
-        if (!isCommunityAccessEnabled()) return
-        if (isAdmin) moderateUnhide(contentId) else unhideLocally(contentId)
+        if (isAdmin && isCommunityAccessEnabled()) moderateUnhide(contentId) else unhideLocally(contentId)
     }
 
     fun isHidden(contentId: String): Boolean =

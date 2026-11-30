@@ -903,13 +903,8 @@ fun WallpapersScreen(
                                 onDownvote = { wallpaper ->
                                     val hiddenKey = wallpaper.stableKey()
                                     viewModel.skipWallpaper(wallpaper)
-                                    if (communityProviderEnabled) {
-                                        if (communityGuidelinesAccepted) {
-                                            viewModel.downvote(hiddenKey, wallpaper.hiddenItemLabel())
-                                        } else {
-                                            showCommunityGuidelines = true
-                                        }
-                                    }
+                                    // A hide stays on this phone, so it needs no community features.
+                                    viewModel.downvote(hiddenKey, wallpaper.hiddenItemLabel(), announce = false)
                                     scope.launch {
                                         val result = snackbarHostState.showSnackbar(
                                             message = hiddenMessage,

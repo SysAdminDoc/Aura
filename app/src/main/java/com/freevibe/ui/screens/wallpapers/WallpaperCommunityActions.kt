@@ -57,12 +57,15 @@ internal class WallpaperCommunityActions(
         }
     }
 
-    fun downvote(contentId: String, label: HiddenItemLabel? = null) {
-        if (communityActionBlocked()) return
+    /**
+     * Hides a wallpaper on this phone, which works with community features off. [announce] off is
+     * for callers that show their own message with an Undo.
+     */
+    fun downvote(contentId: String, label: HiddenItemLabel? = null, announce: Boolean = true) {
         scope.launch {
-            voteRepo.downvote(contentId, label)
-            state.update { it.copy(applySuccess = context.getString(
-                        if (voteRepo.isAdmin) R.string.wallpaper_feedback_moderated else R.string.wallpaper_feedback_hidden,
+            val moderated = voteRepo.downvote(contentId, label)
+            if (announce) state.update { it.copy(applySuccess = context.getString(
+                        if (moderated) R.string.wallpaper_feedback_moderated else R.string.wallpaper_feedback_hidden,
                     ),
                 ) }
         }

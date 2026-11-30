@@ -24,11 +24,11 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class VoteRepositoryHideUndoTest {
 
-    private fun newRepository(): VoteRepository {
+    private fun newRepository(communityOn: Boolean = true, guidelinesAccepted: Boolean = true): VoteRepository {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = mockk<PreferencesManager>(relaxed = true) {
-            every { communityProviderEnabled } returns flowOf(true)
-            every { communityGuidelinesAccepted } returns flowOf(true)
+            every { communityProviderEnabled } returns flowOf(communityOn)
+            every { communityGuidelinesAccepted } returns flowOf(guidelinesAccepted)
         }
         val identity = mockk<CommunityIdentityProvider>(relaxed = true)
         val callable = mockk<CommunityCallableClient>(relaxed = true)
@@ -47,6 +47,26 @@ class VoteRepositoryHideUndoTest {
 
         repo.undoDownvote(id)
         assertTrue("undo restores the item", repo.hiddenIds.first().isEmpty())
+    }
+
+    @Test
+    fun `Hide works without community features, survives a restart and undoes`() = runTest {
+        // Community is off by default, and on without the guidelines accepted it still can't post.
+        for ((communityOn, guidelinesAccepted) in listOf(false to false, true to false)) {
+            val repo = newRepository(communityOn, guidelinesAccepted)
+            val id = "rd_phonephoto$communityOn"
+            val label = HiddenItemLabel(HiddenItemKind.WALLPAPER, "Looking for this wallpaper", "https://i.redd.it/p.jpg", "Reddit")
+
+            repo.downvote(id, label)
+
+            assertTrue("hidden with community=$communityOn guidelines=$guidelinesAccepted", repo.isHidden(id))
+            assertTrue(id in repo.hiddenIds.first())
+            val restarted = newRepository(communityOn, guidelinesAccepted)
+            assertEquals(label, restarted.localHiddenItems.first().single { it.id == id }.label)
+
+            restarted.undoDownvote(id)
+            assertFalse("undo brings it back", newRepository(communityOn, guidelinesAccepted).isHidden(id))
+        }
     }
 
     @Test

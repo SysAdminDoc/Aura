@@ -694,13 +694,14 @@ fun WallpaperDetailScreen(
                                     tint = MaterialTheme.colorScheme.secondary,
                                     onClick = { viewModel.upvote(wp.stableKey()) },
                                 )
-                                DetailActionPill(
-                                    icon = Icons.Default.ThumbDown,
-                                    label = stringResource(R.string.detail_hide),
-                                    tint = MaterialTheme.colorScheme.error,
-                                    onClick = { viewModel.downvote(wp.stableKey(), wp.hiddenItemLabel()) },
-                                )
                             }
+                            // Hiding stays on this phone, so it's offered with community features off too.
+                            DetailActionPill(
+                                icon = Icons.Default.ThumbDown,
+                                label = stringResource(R.string.detail_hide),
+                                tint = MaterialTheme.colorScheme.error,
+                                onClick = { viewModel.downvote(wp.stableKey(), wp.hiddenItemLabel()) },
+                            )
                             if (canReportWallpaper) {
                                 DetailActionPill(
                                     icon = Icons.Default.Report,
