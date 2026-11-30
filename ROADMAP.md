@@ -299,6 +299,117 @@ Remainders of items closed in the 2026-09-30 drain whose full acceptance did not
   Complexity: S
 
 
-## Issue Intake (2026-10-31)
+## Unblocked — 2026-11-30
 
-Open GitHub issues checked against this list on 2026-10-31. The only open issue is #47 (translation call, help wanted). Simplified Chinese landed through PR #48 and shipped in v6.45.3, and the issue stays open as the umbrella for further languages. The one wording review it still wants is in `Roadmap_Blocked.md`. No new items.
+These sat in `Roadmap_Blocked.md` behind the toolchain upgrade or a missing test device. The upgrade has landed (AGP 9.5, Kotlin 2.4, compileSdk 37) and a test phone and emulators are free, so they're ordinary work again.
+
+### P1
+
+- [ ] P1 — Make Reddit galleries first-class wallpaper and video items
+  Why: a gallery post shows as one picture or not at all. The feeds read Reddit's JSON listings now, and those carry `gallery_data` and `media_metadata` for every child, so the model no longer waits on the OAuth transport.
+  Touches: `RedditListingParser.kt`, `RedditRepository.kt`, the wallpaper and video item models, favorites, collections, both exporters.
+  Acceptance: post and child identities, attribution, order, dimensions and captions are kept; a gallery with pictures and videos routes each child to the right screen; selection, favorites, collections and export work per child; a deleted child shows as deleted.
+  Complexity: L
+
+- [ ] P1 — Run the Android 17 emulator pass
+  Why: target 37 shipped without these four checks, and all they needed was an API 37 image.
+  Touches: an API 37 emulator in phone, tablet and foldable profiles, repo notes.
+  Acceptance: the contact picker opens, sets a ringtone and clears it; tablet, foldable and landscape screenshots of the main routes show nothing clipped or stretched; logcat and `dumpsys audio` show no AudioHardening refusal while a sound previews and a ringtone applies; every provider loads with no cleartext or local-network denial.
+  Complexity: M
+
+- [ ] P1 — Run the background-work packet on a phone
+  Why: `docs/background-work-device-evidence.md` lists the captures for job quota, rotation triggers, Data Saver and battery behavior, and none of them has been run on Android 16.
+  Touches: a phone on Android 16 or later with a debug build, `docs/background-work-device-evidence.md`.
+  Acceptance: rotation still fires with the TOP-started and foreground-service quota overrides on, in a restricted standby bucket and with Data Saver on, or each refusal has a stop reason and an open item; the battery and vitals output is saved with the run; every override is reset afterwards.
+  Complexity: M
+
+- [ ] P1 — Validate YouTube PO tokens against a self-hosted provider
+  Why: the bgutil plugin, its install guard and the provider setting shipped in v6.36.0, but no provider endpoint has been stood up to test them against.
+  Touches: a bgutil provider the phone can reach over HTTPS, Settings, the Sounds screen.
+  Acceptance: a video that fails without a PO token searches and plays with the provider set, and the degraded state shows when the provider is down.
+  Complexity: M
+
+- [ ] P1 — Turn item license terms into action limits
+  Why: entity fields and exports already carry each item's license and provenance, but nothing stops a download, share or edit the license doesn't allow.
+  Touches: the item entities with a Room migration, the detail screens, the editor entry points.
+  Acceptance: an item whose license bars derivatives can't open the editor, one that bars redistribution can't be shared as a file, and each blocked action says why.
+  Complexity: M
+
+### P2
+
+- [ ] P2 — Run the migration, QR dialog and yt-dlp update tests on a device
+  Why: all three have instrumented tests in the repo, written 2026-10-31, and no recorded run.
+  Touches: `DatabaseMigrationTest`, `CollectionQrDialogFrameInstrumentedTest`, `YtDlpUpdatePromotionInstrumentedTest`, `tools/run_device_tests.py`.
+  Acceptance: the migration chain from version 1 passes; the QR dialog opens ten times and its janky-frame count is written down; a real yt-dlp update is promoted, a broken one rolled back and one below the security floor refused.
+  Complexity: S
+
+- [ ] P2 — Soak feed-to-immersive video playback for two minutes on Android 16
+  Why: v6.36.0 fixed the SurfaceView resize that set off two BufferQueue timeout streams, and the original two-minute logcat soak was never repeated on a debuggable Android 16 build.
+  Touches: a phone on Android 16 with a debug build, the Videos feed, immersive playback.
+  Acceptance: two minutes of feed then immersive playback with no sustained `dequeueBuffer` timeout or codec-configuration failure in logcat.
+  Complexity: S
+
+- [ ] P2 — Record GridScrollBenchmark timings with and without the baseline profile
+  Why: the profile was regenerated on 2026-10-31 and the list models are all stable, but no frame timing has been recorded for either.
+  Touches: `:baselineprofile`, a physical phone, `docs/performance/baseline-profile.md`.
+  Acceptance: `:baselineprofile:connectedFullBenchmarkAndroidTest` runs on a phone, and the startup and frame numbers for Wallpapers, Videos, Sounds and Library go in the doc with and without the profile.
+  Complexity: S
+
+- [ ] P2 — Finish the 200 percent font, display-size and contrast matrix
+  Why: the `primaryMatrix` in `docs/qa/accessibility-release-gate.json` takes no waiver and stays red until every cell has evidence.
+  Touches: every required route and nested dialog in AMOLED, dark and light at 200 percent, Accessibility Scanner.
+  Acceptance: each cell has a capture plus a contrast and touch-target result.
+  Complexity: M
+
+- [ ] P2 — Check the widgets and live wallpapers with TalkBack
+  Why: neither the widget actions nor the live-wallpaper settings have had a TalkBack pass.
+  Touches: the Glance widgets, keyguard placement, the launcher's widget picker.
+  Acceptance: every widget action is announced and reachable, the widget places on the lock screen where the launcher allows it, and its picker entry reads right in each shipped language.
+  Complexity: S
+
+- [ ] P2 — Move the live wallpaper engine to a GL/AGSL pipeline on Media3 ExoPlayer (NX-1)
+  Why: carried over from the Next tier. It waited on the toolchain upgrade.
+  Complexity: L
+
+- [ ] P2 — Lock screen depth: tuck the clock behind the subject and add lock screen Glance widgets (NX-2)
+  Why: carried over from the Next tier. It waited on the toolchain upgrade.
+  Complexity: L
+
+- [ ] P2 — Wire predictive back on the remaining 14 screens (NX-13)
+  Why: target 37 turns predictive back on for everyone, and these screens still need the Navigation 3 move to animate it.
+  Complexity: M
+
+### P3
+
+- [ ] P3 — See Chinese offered in the system's per-app language picker
+  Why: `locales_config.xml` declares `zh`, and nobody has looked at the picker on a phone running Android 13 or later.
+  Acceptance: Settings > Apps > Aura > Language lists Chinese, and picking it switches the app.
+  Complexity: S
+
+- [ ] P3 — Remove SelectedContentHolder (NX-4)
+  Why: eight files still pass content through the holder. A nav-graph-scoped ViewModel on Navigation 3 replaces it.
+  Complexity: M
+
+- [ ] P3 — Define a plugin source ABI that Muzei sources can use (NX-5)
+  Why: carried over from the Next tier. It waited on the toolchain upgrade.
+  Complexity: L
+
+- [ ] P3 — Adopt Media3's Material 3 playback composables (NX-9)
+  Why: Media3 is on 1.11.1 and the players still build their own controls.
+  Complexity: S
+
+- [ ] P3 — Tag OkHttp calls for source diagnostics
+  Why: `SourceMetrics` exists, but each repository still works out for itself which request belongs to which purpose. This waited on an OkHttp upgrade, and 5.5.1 is in.
+  Touches: the repository request builders, the metrics interceptor.
+  Acceptance: every provider request carries a purpose tag the interceptor reads, with a test per repository.
+  Complexity: S
+
+- [ ] P3 — Plan the move to Room 3
+  Why: Room is on 2.8.5. Room 3 is the stable line, and it's KSP-only and coroutine-first with package renames, so it needs a migration plan.
+  Acceptance: a slice plan, then every schema version still migrating cleanly on Room 3.
+  Complexity: M
+
+
+## Issue Intake (2026-11-30)
+
+Open GitHub issues checked against this list on 2026-11-30: #47 (translation call, help wanted), #50, #51 and #52. The three bug reports are fixed on main and stay open until their reporters confirm. #47 stays open as the umbrella for further languages, and the one wording review it still wants is in `Roadmap_Blocked.md`. No new items.

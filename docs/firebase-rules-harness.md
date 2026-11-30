@@ -126,9 +126,10 @@ risk until the upstream CLI dependency graph publishes a non-downgrade fix.
 
 ## Remaining Work
 
-- Cycle 65 defines Cloud Storage lifecycle/orphan cleanup policy for abandoned
-  upload objects in `docs/community-storage-lifecycle-policy.md`; remaining
-  work is running real exported Storage/RTDB reports after owner access is
-  confirmed.
-- Run and archive a real production-project `firebase deploy --dry-run` after
-  the owner confirms the project ID and access.
+- The Cloud Storage lifecycle and orphan cleanup policy for abandoned upload
+  objects lives in `docs/community-storage-lifecycle-policy.md`. On 2026-11-30
+  the project had no Storage bucket and the database held no upload rows, so the
+  orphan report against that day's export came back empty. Run it again once the
+  bucket exists and holds objects.
+- `firebase deploy --only database --dry-run` passed against the production
+  project on 2026-11-30. Repeat it before each rules deploy.
