@@ -4,13 +4,18 @@ import android.app.WallpaperManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.freevibe.data.local.DownloadDao
 import com.freevibe.data.model.FitCanvasStyle
 import com.freevibe.data.model.WallpaperTarget
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -42,10 +47,22 @@ class WallpaperApplierFillCropTest {
     private lateinit var applier: WallpaperApplier
     private val wallpaperManager get() = shadowOf(WallpaperManager.getInstance(ApplicationProvider.getApplicationContext()))
 
+    /** Pictures the test client answers for, by file name, at [SERVED_HOST]. */
+    private val served = mutableMapOf<String, File>()
+
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        applier = WallpaperApplier(context, OkHttpClient(), MediaCopyStore(context, mockk<DownloadDao>(relaxed = true)))
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val file = served[chain.request().url.pathSegments.last()]
+            val response = Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+            if (file == null) {
+                response.code(404).message("Not Found").body("".toResponseBody()).build()
+            } else {
+                response.code(200).message("OK").body(file.readBytes().toResponseBody("image/png".toMediaType())).build()
+            }
+        }.build()
+        applier = WallpaperApplier(context, client, MediaCopyStore(context, mockk<DownloadDao>(relaxed = true)))
     }
 
     @Test
@@ -57,7 +74,7 @@ class WallpaperApplierFillCropTest {
     fun `a desktop wallpaper is applied as its centered screen-shaped part`() = runBlocking<Unit> {
         val picture = picture("desktop.png", 3838, 2160, Bitmap.CompressFormat.PNG)
 
-        applier.applyByLocator(picture.absolutePath, WallpaperTarget.BOTH).getOrThrow()
+        applier.applyByLocator(picture.locator(), WallpaperTarget.BOTH).getOrThrow()
 
         val crop = assertCenteredScreenCrop(WallpaperManager.FLAG_SYSTEM, 3838, 2160)
         assertEquals(2160, crop.height())
@@ -68,7 +85,7 @@ class WallpaperApplierFillCropTest {
     fun `a picture taller than the screen keeps its full width and loses top and bottom evenly`() = runBlocking<Unit> {
         val picture = picture("tall.jpg", 1080, 3000, Bitmap.CompressFormat.JPEG)
 
-        applier.applyByLocator(picture.absolutePath, WallpaperTarget.HOME).getOrThrow()
+        applier.applyByLocator(picture.locator(), WallpaperTarget.HOME).getOrThrow()
 
         val crop = assertCenteredScreenCrop(WallpaperManager.FLAG_SYSTEM, 1080, 3000)
         assertEquals(1080, crop.width())
@@ -78,7 +95,7 @@ class WallpaperApplierFillCropTest {
     fun `a picture already in the screen's shape is kept whole`() = runBlocking<Unit> {
         val picture = picture("phone.webp", 1440, 3200, Bitmap.CompressFormat.WEBP_LOSSLESS)
 
-        applier.applyByLocator(picture.absolutePath, WallpaperTarget.LOCK).getOrThrow()
+        applier.applyByLocator(picture.locator(), WallpaperTarget.LOCK).getOrThrow()
 
         assertEquals(Rect(0, 0, 1440, 3200), wallpaperManager.getVisibleCropHint(WallpaperManager.FLAG_LOCK))
     }
@@ -87,7 +104,7 @@ class WallpaperApplierFillCropTest {
     fun `a darkened wallpaper gets the same centered crop`() = runBlocking<Unit> {
         val picture = picture("desktop.png", 1920, 1080, Bitmap.CompressFormat.PNG)
 
-        applier.applyByLocator(picture.absolutePath, WallpaperTarget.HOME, darkenPercent = 30).getOrThrow()
+        applier.applyByLocator(picture.servedLocator(), WallpaperTarget.HOME, darkenPercent = 30).getOrThrow()
 
         assertCenteredScreenCrop(WallpaperManager.FLAG_SYSTEM, 1920, 1080)
     }
@@ -96,7 +113,7 @@ class WallpaperApplierFillCropTest {
     fun `a Fit canvas is left as the screen-sized picture it already is`() = runBlocking<Unit> {
         val picture = picture("desktop.png", 1920, 1080, Bitmap.CompressFormat.PNG)
 
-        applier.applyByLocator(picture.absolutePath, WallpaperTarget.HOME, fitCanvasStyle = FitCanvasStyle()).getOrThrow()
+        applier.applyByLocator(picture.servedLocator(), WallpaperTarget.HOME, fitCanvasStyle = FitCanvasStyle()).getOrThrow()
 
         assertNull(wallpaperManager.getVisibleCropHint(WallpaperManager.FLAG_SYSTEM))
         assertEquals(1080, wallpaperManager.getBitmap(WallpaperManager.FLAG_SYSTEM)?.width)
@@ -107,7 +124,7 @@ class WallpaperApplierFillCropTest {
     fun `a picture whose header can't be read is applied as before, with no crop of ours`() = runBlocking<Unit> {
         val notAPicture = File(folder.root, "odd.bin").apply { writeBytes(ByteArray(2048) { 7 }) }
 
-        applier.applyByLocator(notAPicture.absolutePath, WallpaperTarget.HOME)
+        applier.applyByLocator(notAPicture.locator(), WallpaperTarget.HOME)
 
         assertNull(wallpaperManager.getVisibleCropHint(WallpaperManager.FLAG_SYSTEM))
     }
@@ -123,6 +140,23 @@ class WallpaperApplierFillCropTest {
         val screenShape = 1080.0 / 2400.0
         assertEquals("$crop isn't the screen's shape", screenShape, crop.width().toDouble() / crop.height(), 0.002)
         return crop
+    }
+
+    /** The applier takes locators, not host paths: a `file:` address loads the same on any machine. */
+    private fun File.locator(): String = Uri.fromFile(this).toString()
+
+    /**
+     * A darkened or Fit picture is decoded to a bitmap first. Robolectric's native ImageDecoder
+     * refuses a File source ("Only supported on Android"), so those cases fetch the picture over
+     * HTTP, which decodes from bytes in memory.
+     */
+    private fun File.servedLocator(): String {
+        served[name] = this
+        return "https://$SERVED_HOST/$name"
+    }
+
+    private companion object {
+        const val SERVED_HOST = "wallpapers.test"
     }
 
     private fun picture(name: String, width: Int, height: Int, format: Bitmap.CompressFormat): File {
