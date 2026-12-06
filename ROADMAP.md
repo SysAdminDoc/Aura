@@ -337,10 +337,16 @@ These sat in `Roadmap_Blocked.md` behind the toolchain upgrade or a missing test
 
 ### P2
 
-- [ ] P2 — Run the migration, QR dialog and yt-dlp update tests on a device
-  Why: all three have instrumented tests in the repo, written 2026-10-31, and no recorded run.
-  Touches: `DatabaseMigrationTest`, `CollectionQrDialogFrameInstrumentedTest`, `YtDlpUpdatePromotionInstrumentedTest`, `tools/run_device_tests.py`.
-  Acceptance: the migration chain from version 1 passes; the QR dialog opens ten times and its janky-frame count is written down; a real yt-dlp update is promoted, a broken one rolled back and one below the security floor refused.
+- [ ] P2 — Find what hides the Sounds tab from the legacy NewPipe test on Android 17
+  Why: on a Galaxy S25 (Android 17) on 2026-12-05, `NewPipeLegacySearchInstrumentedTest#soundsDestinationOpensOnLegacyAndroid` timed out waiting for the Sounds tab. The test already marks onboarding done and launch asks for no permission, so something else holds the screen or the accessibility tree.
+  Touches: `NewPipeLegacySearchInstrumentedTest`, a screen dump taken while it waits.
+  Acceptance: the test passes on the S25 from a fresh install, and fails if the Sounds destination is removed.
+  Complexity: S
+
+- [ ] P2 — Check the HLS crop export size on Samsung encoders
+  Why: on the S25 on 2026-12-05, `Media3VideoExportInstrumentedTest#cropOfAnHlsPlaylistReadsItsSegments` expected a 32 by 32 export and got 128 by 128. Either the phone's encoder rounds tiny sizes up or the crop path ignores the requested size.
+  Touches: `Media3VideoExportInstrumentedTest`, the Media3 crop export path.
+  Acceptance: the cause is known; a real crop exports at the requested size on the S25, and the test asserts what the app promises rather than one encoder's minimum.
   Complexity: S
 
 - [ ] P2 — Soak feed-to-immersive video playback for two minutes on Android 16
@@ -381,11 +387,6 @@ These sat in `Roadmap_Blocked.md` behind the toolchain upgrade or a missing test
 
 ### P3
 
-- [ ] P3 — See Chinese offered in the system's per-app language picker
-  Why: `locales_config.xml` declares `zh`, and nobody has looked at the picker on a phone running Android 13 or later.
-  Acceptance: Settings > Apps > Aura > Language lists Chinese, and picking it switches the app.
-  Complexity: S
-
 - [ ] P3 — Remove SelectedContentHolder (NX-4)
   Why: eight files still pass content through the holder. A nav-graph-scoped ViewModel on Navigation 3 replaces it.
   Complexity: M
@@ -410,6 +411,6 @@ These sat in `Roadmap_Blocked.md` behind the toolchain upgrade or a missing test
   Complexity: M
 
 
-## Issue Intake (2026-11-30)
+## Issue Intake (2026-12-05)
 
-Open GitHub issues checked against this list on 2026-11-30: #47 (translation call, help wanted), #50, #51 and #52. The three bug reports are fixed on main and stay open until their reporters confirm. #47 stays open as the umbrella for further languages, and the one wording review it still wants is in `Roadmap_Blocked.md`. No new items.
+Open GitHub issues checked against this list on 2026-12-05: #47 (translation call, help wanted), #50, #51 and #52. #50 and #51 are fixed on main and stay open until their reporters confirm. #52's fix makes a blocked Reddit say so and lets other sources fill the feed. Reddit content itself waits on the registered client in `Roadmap_Blocked.md`. #47 stays open as the umbrella for further languages, and the one wording review it still wants is in `Roadmap_Blocked.md`.
