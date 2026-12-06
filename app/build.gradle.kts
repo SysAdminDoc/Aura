@@ -404,6 +404,9 @@ dependencies {
     androidTestImplementation(libs.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    // Compose's test rule brings Espresso 3.5, which reflects on InputManager.getInstance(); Android 17
+    // removed it, so every Compose UI test failed there before drawing a screen. 3.7 asks the system service.
+    androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.compose.ui.test.junit4.accessibility)
