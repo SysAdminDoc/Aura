@@ -331,7 +331,7 @@ internal class WallpaperBrowseViewModel(
     // The secondary discover mix (Wallhaven/Pexels/Pixabay/Bing plus curated NASA/Wikipedia/Lemmy
     // extras) is only fetched when the user has opted into at least one non-Reddit provider.
     // With the default (Reddit-only) source set, the home feed stays Reddit-only until a Reddit
-    // request fails (defaultSourcesInPlaceOfReddit).
+    // page comes back with nothing in it, failed or held back (defaultSourcesInPlaceOfReddit).
     private suspend fun anySecondaryProviderEnabled(): Boolean =
         wallhavenProviderEnabled.value ||
             pexelsProviderEnabled.value ||
@@ -354,8 +354,13 @@ internal class WallpaperBrowseViewModel(
         }
         val redditAttempt = reddit?.await()
         val redditResult = redditAttempt?.getOrNull()
+        val standInAttempt = if (secondary == null) {
+            defaultSourcesInPlaceOfReddit(redditAttempt, page, userStyles)
+        } else {
+            null
+        }
         val secondaryResult = secondary?.await()
-            ?: defaultSourcesInPlaceOfReddit(redditAttempt, page, userStyles)
+            ?: standInAttempt?.getOrNull()
             ?: SearchResult(
                 items = emptyList(),
                 totalCount = 0,
@@ -373,21 +378,27 @@ internal class WallpaperBrowseViewModel(
             reddit = redditResult,
             secondary = secondaryResult,
             page = page,
-        ).also { merged -> redditAttempt?.throwIfItLeftNothing(merged) }
+        ).also { merged ->
+            redditAttempt?.throwIfItLeftNothing(merged)
+            standInAttempt?.throwIfItLeftNothing(merged)
+        }
     }
 
     /**
      * Reddit refuses anonymous listings from every network now, and a fresh install has no opt-in
-     * source on, so a failed Reddit page would leave Popular empty. The keyless sources that are on
-     * by default (Lemmy's wallpaper community, NASA's and Wikipedia's pictures of the day) fill it.
+     * source on, so a Reddit page with nothing in it would leave Popular empty. That covers a failed
+     * request and also a page held back by Reddit's one-request-a-minute budget, which comes back
+     * empty without asking (a Retry right after a failed first load). The keyless sources that are
+     * on by default (Lemmy's wallpaper community, NASA's and Wikipedia's pictures of the day) fill it.
      */
     private suspend fun defaultSourcesInPlaceOfReddit(
-        redditAttempt: Result<*>?,
+        redditAttempt: Result<SearchResult<Wallpaper>>?,
         page: Int,
         userStyles: List<String>,
-    ): SearchResult<Wallpaper>? {
-        if (redditAttempt?.isFailure != true) return null
-        return redditOutcome { wallpaperRepo.getDiscover(page = page, userStyles = userStyles) }.getOrNull()
+    ): Result<SearchResult<Wallpaper>>? {
+        if (redditAttempt == null) return null
+        if (redditAttempt.getOrNull()?.items?.isNotEmpty() == true) return null
+        return redditOutcome { wallpaperRepo.getDiscover(page = page, userStyles = userStyles) }
     }
 
     /** Runs a request, keeping its failure so the caller can still show the other sources. */

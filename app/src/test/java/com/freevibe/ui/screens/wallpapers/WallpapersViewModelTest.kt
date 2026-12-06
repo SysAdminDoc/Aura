@@ -613,6 +613,67 @@ class WallpapersViewModelTest {
     }
 
     @Test
+    fun `a Reddit page held back by its one-a-minute budget hands the home feed to the default sources`() = runTest(dispatcher) {
+        // Retry right after a failed first load: Reddit's budget is spent, so the page comes back
+        // empty without a request, and Popular used to say nothing was ready.
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } returns
+            emptyWallpaperResult().copy(hasMore = true)
+        every { redditRepo.hasDeferredRequest() } returns true
+        coEvery { redditRepo.retryDelayMs() } returns 60_000L
+        coEvery { wallpaperRepo.getDiscover(any(), any()) } returns SearchResult(
+            items = listOf(wallpaper(id = "lemmy_aurora", color = "#102040", source = ContentSource.LEMMY)),
+            totalCount = 1,
+            currentPage = 1,
+            hasMore = true,
+        )
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            wallhavenProviderEnabled = false,
+            bingProviderEnabled = false,
+            pexelsProviderEnabled = false,
+            pixabayProviderEnabled = false,
+            keyed = emptySet(),
+        )
+
+        viewModel.handleRouteFilters(query = null, color = null, similarId = null)
+        runCurrent()
+
+        assertEquals(listOf("lemmy_aurora"), viewModel.state.value.wallpapers.map { it.id })
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a held-back Reddit page with the phone offline says so instead of an empty feed`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } returns
+            emptyWallpaperResult().copy(hasMore = true)
+        every { redditRepo.hasDeferredRequest() } returns true
+        coEvery { redditRepo.retryDelayMs() } returns 60_000L
+        coEvery { wallpaperRepo.getDiscover(any(), any()) } throws java.net.UnknownHostException("lemmy.world")
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            wallhavenProviderEnabled = false,
+            bingProviderEnabled = false,
+            pexelsProviderEnabled = false,
+            pixabayProviderEnabled = false,
+            keyed = emptySet(),
+        )
+
+        viewModel.handleRouteFilters(query = null, color = null, similarId = null)
+        runCurrent()
+
+        assertTrue(viewModel.state.value.wallpapers.isEmpty())
+        assertEquals(NO_INTERNET, viewModel.state.value.error)
+    }
+
+    @Test
     fun `a Reddit-only home feed that works never asks the other sources`() = runTest(dispatcher) {
         val wallpaperRepo = mockk<WallpaperRepository>()
         val redditRepo = mockk<RedditRepository>()
@@ -1460,9 +1521,11 @@ class WallpapersViewModelTest {
         every { context.getString(com.freevibe.R.string.feedback_creator_blocked) } returns "Creator blocked"
         every { context.getString(com.freevibe.R.string.feedback_upload_deleted) } returns "Upload deleted"
         every { context.getString(com.freevibe.R.string.wallpaper_error_reddit_blocked) } returns REDDIT_BLOCKED
+        every { context.getString(com.freevibe.R.string.wallpaper_error_no_internet) } returns NO_INTERNET
     }
 
     private companion object {
         const val REDDIT_BLOCKED = "Reddit turned this request away"
+        const val NO_INTERNET = "No internet connection"
     }
 }
