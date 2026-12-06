@@ -16,10 +16,17 @@ registration, no YouTube authorization record and no legal decision on the GPL c
 - **P1 — Move Reddit's core feeds to registered OAuth and deletion reconciliation**
   - Current state: Reddit is intentionally Aura's default wallpaper and video
     source. Reddit stopped serving `.rss` in November 2026, so both feeds now read
-    the anonymous `.json` listings. Those allow about one request a minute per
-    address, and Reddit turns some networks away outright with a 403. The app and
-    its local configuration contain no Reddit OAuth client ID or approved API
-    registration.
+    the anonymous `.json` listings. The app and its local configuration contain no
+    Reddit OAuth client ID or approved API registration.
+  - Re-tested 2026-12-05 (issue #52): anonymous reads no longer work anywhere we
+    tried. A multi-subreddit listing (`/r/a+b/hot.json`, which the home feed uses)
+    redirects to the Reddit front page, JSON and RSS alike, whatever the user
+    agent. A single-subreddit `.json` listing answers 403 "blocked by network
+    security" on a home connection and on a phone's cellular data, from curl and
+    from the app's own client. old.reddit.com redirects to a login wall and `.rss`
+    is a 404. The app now says Reddit turned it away instead of showing an empty
+    feed, and other enabled sources still fill it, but Reddit content itself
+    waits on this item.
   - Blocker: Reddit must approve and issue the installed-app client identity.
     Shipping an invented or maintainer-personal identity would not satisfy the
     API terms or provide a durable release transport.

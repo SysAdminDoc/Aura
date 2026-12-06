@@ -330,7 +330,8 @@ internal class WallpaperBrowseViewModel(
 
     // The secondary discover mix (Wallhaven/Pexels/Pixabay/Bing plus curated NASA/Wikipedia/Lemmy
     // extras) is only fetched when the user has opted into at least one non-Reddit provider.
-    // With the default (Reddit-only) source set, the home feed stays Reddit-only.
+    // With the default (Reddit-only) source set, the home feed stays Reddit-only until a Reddit
+    // request fails (defaultSourcesInPlaceOfReddit).
     private suspend fun anySecondaryProviderEnabled(): Boolean =
         wallhavenProviderEnabled.value ||
             pexelsProviderEnabled.value ||
@@ -347,24 +348,20 @@ internal class WallpaperBrowseViewModel(
             null
         }
         val reddit = if (isRedditProviderEnabled()) {
-            async {
-                try {
-                    redditRepo.getMultiSubreddit(page = page)
-                } catch (error: Throwable) {
-                    if (error is kotlinx.coroutines.CancellationException) throw error
-                    null
-                }
-            }
+            async { redditOutcome { redditRepo.getMultiSubreddit(page = page) } }
         } else {
             null
         }
-        val redditResult = reddit?.await()
-        val secondaryResult = secondary?.await() ?: SearchResult(
-            items = emptyList(),
-            totalCount = 0,
-            currentPage = page,
-            hasMore = false,
-        )
+        val redditAttempt = reddit?.await()
+        val redditResult = redditAttempt?.getOrNull()
+        val secondaryResult = secondary?.await()
+            ?: defaultSourcesInPlaceOfReddit(redditAttempt, page, userStyles)
+            ?: SearchResult(
+                items = emptyList(),
+                totalCount = 0,
+                currentPage = page,
+                hasMore = false,
+            )
         redditRetry.recordSecondaryPage(page, secondaryResult.hasMore)
         if (
             redditResult?.hasMore == true &&
@@ -376,7 +373,39 @@ internal class WallpaperBrowseViewModel(
             reddit = redditResult,
             secondary = secondaryResult,
             page = page,
-        )
+        ).also { merged -> redditAttempt?.throwIfItLeftNothing(merged) }
+    }
+
+    /**
+     * Reddit refuses anonymous listings from every network now, and a fresh install has no opt-in
+     * source on, so a failed Reddit page would leave Popular empty. The keyless sources that are on
+     * by default (Lemmy's wallpaper community, NASA's and Wikipedia's pictures of the day) fill it.
+     */
+    private suspend fun defaultSourcesInPlaceOfReddit(
+        redditAttempt: Result<*>?,
+        page: Int,
+        userStyles: List<String>,
+    ): SearchResult<Wallpaper>? {
+        if (redditAttempt?.isFailure != true) return null
+        return redditOutcome { wallpaperRepo.getDiscover(page = page, userStyles = userStyles) }.getOrNull()
+    }
+
+    /** Runs a request, keeping its failure so the caller can still show the other sources. */
+    private suspend fun <T> redditOutcome(request: suspend () -> T): Result<T> = try {
+        Result.success(request())
+    } catch (error: Throwable) {
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        Result.failure(error)
+    }
+
+    /**
+     * Another source's wallpapers stand in for a Reddit that failed. With nothing to show, the
+     * failure itself goes up, so the screen can say Reddit turned the app away (or the phone is
+     * offline) instead of a bare "nothing here".
+     */
+    private fun Result<*>.throwIfItLeftNothing(merged: SearchResult<Wallpaper>) {
+        val failure = exceptionOrNull()
+        if (failure is Exception && merged.items.isEmpty()) throw failure
     }
 
     // Reddit is the only source a fresh install has on, so a search has to ask it as well as the
@@ -384,25 +413,20 @@ internal class WallpaperBrowseViewModel(
     private suspend fun loadSearch(query: String, page: Int): RedditSearchPage = supervisorScope {
         val secondary = async { wallpaperRepo.searchAll(query, page = page) }
         val reddit = if (isRedditProviderEnabled()) {
-            async {
-                try {
-                    redditRepo.searchWallpapers(query, page)
-                } catch (error: Throwable) {
-                    if (error is kotlinx.coroutines.CancellationException) throw error
-                    null
-                }
-            }
+            async { redditOutcome { redditRepo.searchWallpapers(query, page) } }
         } else {
             null
         }
-        val redditPage = reddit?.await()
+        val redditAttempt = reddit?.await()
+        val redditPage = redditAttempt?.getOrNull()
         val secondaryResult = secondary.await()
         redditRetry.recordSecondaryPage(page, secondaryResult.hasMore)
         if (redditPage?.waiting == true) {
             redditRetry.schedule(redditRepo.retryDelayMs(), WallpaperTab.SEARCH, page, query)
         }
         RedditSearchPage(
-            result = mergeRedditFirstHomeResults(redditPage?.result, secondaryResult, page),
+            result = mergeRedditFirstHomeResults(redditPage?.result, secondaryResult, page)
+                .also { merged -> redditAttempt?.throwIfItLeftNothing(merged) },
             waiting = redditPage?.waiting == true,
         )
     }

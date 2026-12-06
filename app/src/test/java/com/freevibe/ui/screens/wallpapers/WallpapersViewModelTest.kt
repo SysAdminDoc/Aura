@@ -21,6 +21,7 @@ import com.freevibe.data.repository.AiWallpaperRepository
 import com.freevibe.data.repository.CommunityBlockRepository
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
+import com.freevibe.data.repository.RedditHttpException
 import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RedditSearchPage
 import com.freevibe.data.repository.SearchHistoryRepository
@@ -557,6 +558,131 @@ class WallpapersViewModelTest {
 
         assertFalse(viewModel.state.value.waitingForReddit)
         assertEquals(listOf("rd_temple"), viewModel.state.value.wallpapers.map { it.id })
+    }
+
+    @Test
+    fun `a home feed with only Reddit on says so when Reddit turns it away`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } throws RedditHttpException(403)
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            wallhavenProviderEnabled = false,
+            bingProviderEnabled = false,
+            pexelsProviderEnabled = false,
+            pixabayProviderEnabled = false,
+            keyed = emptySet(),
+        )
+
+        viewModel.handleRouteFilters(query = null, color = null, similarId = null)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.wallpapers.isEmpty())
+        assertEquals(REDDIT_BLOCKED, viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a blocked Reddit hands a fresh install's home feed to the default sources`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } throws RedditHttpException(403)
+        coEvery { wallpaperRepo.getDiscover(any(), any()) } returns SearchResult(
+            items = listOf(wallpaper(id = "lemmy_aurora", color = "#102040", source = ContentSource.LEMMY)),
+            totalCount = 1,
+            currentPage = 1,
+            hasMore = true,
+        )
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            wallhavenProviderEnabled = false,
+            bingProviderEnabled = false,
+            pexelsProviderEnabled = false,
+            pixabayProviderEnabled = false,
+            keyed = emptySet(),
+        )
+
+        viewModel.handleRouteFilters(query = null, color = null, similarId = null)
+        advanceUntilIdle()
+
+        assertEquals(listOf("lemmy_aurora"), viewModel.state.value.wallpapers.map { it.id })
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a Reddit-only home feed that works never asks the other sources`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } returns SearchResult(
+            items = listOf(wallpaper(id = "rd_lake", color = "#204060", source = ContentSource.REDDIT)),
+            totalCount = -1,
+            currentPage = 1,
+            hasMore = false,
+        )
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            wallhavenProviderEnabled = false,
+            bingProviderEnabled = false,
+            pexelsProviderEnabled = false,
+            pixabayProviderEnabled = false,
+            keyed = emptySet(),
+        )
+
+        viewModel.handleRouteFilters(query = null, color = null, similarId = null)
+        advanceUntilIdle()
+
+        assertEquals(listOf("rd_lake"), viewModel.state.value.wallpapers.map { it.id })
+        coVerify(exactly = 0) { wallpaperRepo.getDiscover(any(), any()) }
+    }
+
+    @Test
+    fun `a blocked Reddit leaves the other sources' wallpapers on the home feed`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } throws RedditHttpException(403)
+        coEvery { wallpaperRepo.getDiscover(any(), any()) } returns SearchResult(
+            items = listOf(wallpaper(id = "wh_forest", color = "#203020")),
+            totalCount = 1,
+            currentPage = 1,
+            hasMore = false,
+        )
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+
+        viewModel.handleRouteFilters(query = null, color = null, similarId = null)
+        advanceUntilIdle()
+
+        assertEquals(listOf("wh_forest"), viewModel.state.value.wallpapers.map { it.id })
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a search Reddit turns away says so when nothing else found anything`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.searchWallpapers("temple", 1) } throws RedditHttpException(200, blocked = true)
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            wallhavenProviderEnabled = false,
+            bingProviderEnabled = false,
+            pexelsProviderEnabled = false,
+            pixabayProviderEnabled = false,
+            keyed = emptySet(),
+        )
+        advanceUntilIdle()
+
+        viewModel.search("temple")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.wallpapers.isEmpty())
+        assertEquals(REDDIT_BLOCKED, viewModel.state.value.error)
     }
 
     @Test
@@ -1331,5 +1457,10 @@ class WallpapersViewModelTest {
         every { context.getString(com.freevibe.R.string.feedback_report_submitted) } returns "Report submitted"
         every { context.getString(com.freevibe.R.string.feedback_creator_blocked) } returns "Creator blocked"
         every { context.getString(com.freevibe.R.string.feedback_upload_deleted) } returns "Upload deleted"
+        every { context.getString(com.freevibe.R.string.wallpaper_error_reddit_blocked) } returns REDDIT_BLOCKED
+    }
+
+    private companion object {
+        const val REDDIT_BLOCKED = "Reddit turned this request away"
     }
 }
