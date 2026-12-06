@@ -619,10 +619,7 @@ class WallpapersViewModelTest {
         val wallpaperRepo = mockk<WallpaperRepository>()
         val redditRepo = mockk<RedditRepository>()
         stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
-        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } returns
-            emptyWallpaperResult().copy(hasMore = true)
-        every { redditRepo.hasDeferredRequest() } returns true
-        coEvery { redditRepo.retryDelayMs() } returns 60_000L
+        holdRedditBackForAMinute(redditRepo)
         coEvery { wallpaperRepo.getDiscover(any(), any()) } returns SearchResult(
             items = listOf(wallpaper(id = "lemmy_aurora", color = "#102040", source = ContentSource.LEMMY)),
             totalCount = 1,
@@ -651,10 +648,7 @@ class WallpapersViewModelTest {
         val wallpaperRepo = mockk<WallpaperRepository>()
         val redditRepo = mockk<RedditRepository>()
         stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
-        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } returns
-            emptyWallpaperResult().copy(hasMore = true)
-        every { redditRepo.hasDeferredRequest() } returns true
-        coEvery { redditRepo.retryDelayMs() } returns 60_000L
+        holdRedditBackForAMinute(redditRepo)
         coEvery { wallpaperRepo.getDiscover(any(), any()) } throws java.net.UnknownHostException("lemmy.world")
         val viewModel = createViewModel(
             wallpaperRepo = wallpaperRepo,
@@ -1489,6 +1483,24 @@ class WallpapersViewModelTest {
             redditRepo.getMultiSubreddit(page = any(), preset = null)
         } returns emptyWallpaperResult()
         coEvery { redditRepo.searchWallpapers(any(), any()) } returns RedditSearchPage(emptyWallpaperResult(), waiting = false)
+    }
+
+    /**
+     * Reddit's one-a-minute budget holds pages back for the first minute, then the request goes out and
+     * Reddit refuses it as usual. A page held back for good would keep the retry going forever, and
+     * runTest's cleanup advances through every pending retry until MockK's recorded calls fill the heap.
+     */
+    private fun holdRedditBackForAMinute(redditRepo: RedditRepository) {
+        val heldBackUntilMs = 60_000L
+        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } answers {
+            if (dispatcher.scheduler.currentTime < heldBackUntilMs) {
+                emptyWallpaperResult().copy(hasMore = true)
+            } else {
+                throw RedditHttpException(403)
+            }
+        }
+        every { redditRepo.hasDeferredRequest() } answers { dispatcher.scheduler.currentTime < heldBackUntilMs }
+        coEvery { redditRepo.retryDelayMs() } returns heldBackUntilMs
     }
 
     private fun emptyWallpaperResult() = SearchResult(
