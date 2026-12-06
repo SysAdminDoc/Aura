@@ -101,8 +101,8 @@ android {
         applicationId = "com.freevibe"
         minSdk = 26
         targetSdk = 37
-        versionCode = 151
-        versionName = "6.46.1"
+        versionCode = 152
+        versionName = "6.47.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "AURA_RELEASE_CHANNEL", "\"$auraReleaseChannel\"")

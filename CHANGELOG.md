@@ -2,7 +2,7 @@
 
 All notable changes to Aura will be documented in this file.
 
-## Unreleased
+## v6.47.0 (2026-12-05)
 
 - **Popular isn't empty when Reddit turns Aura away**: Reddit shut down the RSS feeds Aura used for Reddit wallpapers, videos and search, so the feed came back empty or showed a raw error. Aura reads Reddit's JSON listings now, and posts Reddit marks 18+ stay out unless you allow adult content. Reddit has also started refusing apps that read it without signing in, and since a fresh install has nothing else turned on, Popular sat blank. Now when Reddit says no, Popular shows wallpapers from Lemmy's wallpaper community and the NASA and Wikipedia pictures of the day, which are all on from the start. If nothing at all comes back, Popular and search say Reddit refused instead of showing an empty screen. Refs #52.
 - **Wallpapers land the way Preview showed them**: Aura let your phone pick the crop, and many phones show the left edge of a wide picture, zoomed in for parallax. That left a desktop wallpaper looking like a small slice of itself. Aura now hands over the same centered crop Preview's Fill shows, measured against the whole screen. Fit Canvas also measures the whole screen now, navigation bar included. Refs #51.

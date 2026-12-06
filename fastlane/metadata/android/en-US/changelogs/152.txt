@@ -1,0 +1,3 @@
+Aura v6.47.0
+
+Recent highlights: when Reddit turns the app away, Popular now fills up from Lemmy, NASA and Wikipedia instead of sitting empty. Wallpapers land the way Preview showed them, and Hide works with community features off. New this time are sound profiles, a 24H pack editor, video playlists as a live wallpaper, downloads that resume and rotation that works offline. Aura targets Android 17 and no longer ships FFmpeg.
