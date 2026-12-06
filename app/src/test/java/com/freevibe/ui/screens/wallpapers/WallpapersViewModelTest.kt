@@ -1374,6 +1374,8 @@ class WallpapersViewModelTest {
 
         val cacheManager = cacheManagerOverride ?: mockk<WallpaperCacheManager>().also {
             coEvery { it.getByIds(any()) } returns emptyList()
+            // A home feed that loads saves itself for the next launch.
+            coEvery { it.cache(any(), any()) } just runs
         }
 
         return WallpapersViewModel(
