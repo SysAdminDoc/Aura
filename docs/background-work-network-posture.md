@@ -46,6 +46,7 @@ The 24-hour wallpaper pack follows the same rule for a slot that has to be fetch
 | Sound shuffle pool | `sound_shuffle_pool_$poolId` | Not required | No network used | Local pool members are unaffected by Data Saver |
 | Sound shuffle pool, Run now | `sound_shuffle_pool_${poolId}_now` | Not required | No network used | Local pool members are unaffected by Data Saver |
 | Sound profile | `sound_profile` | Not required | No network used | Local profile application is unaffected by Data Saver |
+| Sound profile, apply now | `sound_profile_now` | Not required | No network used | Local profile application is unaffected by Data Saver |
 | Wallpaper pack | `wallpaper_pack` | Not required by WorkManager; the worker checks before it fetches | Local slots use no network; a slot at a web address is blocked on metered when Wi-Fi-only is enabled | A web slot with no usable connection writes a deferred receipt and the next periodic run asks again |
 | Weather effect refresh | `weather_update` | Connected | Allowed for lightweight Open-Meteo refresh | Settings reads active metered/Data Saver state |
 | Aura Originals download | `aura_originals_download` | Unmetered | Blocked | Current larger-transfer-safe posture; Settings reads active metered/Data Saver state |

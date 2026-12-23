@@ -23,8 +23,9 @@ release docs, and verify/release workflow wiring.
 | Ringtone restoration | `RingtoneRestorationWorker` | One-time | `ringtone_restoration` | `ExistingWorkPolicy.REPLACE` | Device boot or package replacement | No explicit constraints | No |
 | Sound shuffle pool | `RingtoneShuffleWorker` | Periodic | `sound_shuffle_pool_$poolId` | `ExistingPeriodicWorkPolicy.UPDATE` | Per pool: 1, 6, 12, 24, or 72 hours | No explicit constraints | No |
 | Sound shuffle pool, Run now | `RingtoneShuffleWorker` | One-time | `sound_shuffle_pool_${poolId}_now` | `ExistingWorkPolicy.KEEP` | When the person taps Run now | No explicit constraints | No |
-| Sound profile | `SoundProfileWorker` | Periodic | `sound_profile` | `ExistingPeriodicWorkPolicy.UPDATE` | 15 minutes | No explicit constraints | No |
-| Wallpaper pack | `WallpaperPackWorker` | Periodic | `wallpaper_pack` | `ExistingPeriodicWorkPolicy.UPDATE` | 15 minutes | No explicit constraints | No |
+| Sound profile | `SoundProfileWorker` | Periodic | `sound_profile` | `ExistingPeriodicWorkPolicy.UPDATE` | 15 minutes; put back at app start-up if it went missing | No explicit constraints | No |
+| Sound profile, apply now | `SoundProfileWorker` | One-time | `sound_profile_now` | `ExistingWorkPolicy.REPLACE` | When a profile is saved or restored, and once more to give the earlier sounds back when no profile is left to apply | No explicit constraints | No |
+| Wallpaper pack | `WallpaperPackWorker` | Periodic | `wallpaper_pack` | `ExistingPeriodicWorkPolicy.UPDATE` | 15 minutes; a restore starts it over, and it's put back at app start-up if it went missing | No explicit constraints | No |
 | Weather effect refresh | `WeatherUpdateWorker` | Periodic | `weather_update` | `ExistingPeriodicWorkPolicy.KEEP` | 30 minutes | Connected network | No |
 | Aura Originals download | `AuraOriginalsDownloader` | One-time | `aura_originals_download` | `ExistingWorkPolicy.KEEP` | Enqueued on app startup, idempotent after hashes match | Unmetered network | Yes, downgraded to non-expedited on quota exhaustion |
 | Rotation trigger one-shot | `AutoWallpaperWorker` through `RotationTriggerService` | One-time | `rotation_trigger_oneshot` | `ExistingWorkPolicy.KEEP` | Unlock, screen-off, Tasker, MacroDroid, adb, or Termux trigger | No network constraint (the worker checks the connection before it fetches); battery-not-low for unlock and screen-off | Tile and automation requests only, downgraded to non-expedited on quota exhaustion |
@@ -86,6 +87,19 @@ worker receipts:
 - Doze or App Standby delayed execution until a maintenance window.
 - A remote fetch, manifest, or hash check failed and WorkManager is waiting for
   exponential backoff.
+- Aura lost access to a wallpaper pack picture. That time of day is marked
+  `needs-repick`, its receipt says so, and the worker leaves it alone until the
+  picture is chosen again. Other times of day keep switching.
+- Modify system settings was taken away while sound profiles are on. Each run
+  fails with a `MissingPermission` receipt and the next one tries again, so
+  profiles start working once it's granted.
+- A restored or imported sound profile named a sound this phone doesn't have.
+  The sound is taken out before anything is saved, the profile leaves that sound
+  unchanged, and Edit sound profiles asks for another one.
+
+An edit made while the wallpaper pack or a sound profile is being applied isn't
+deferred. The run checks what is saved before it records the time of day as
+done, and starts over when that changed.
 
 ## Settings and support gaps
 

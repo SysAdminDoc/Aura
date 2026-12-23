@@ -332,10 +332,11 @@
       "backoff": "exponential, 15 minutes",
       "expedited": false,
       "enabledSurface": "Settings time-based sound profiles",
-      "scheduleTrigger": "Enable sound profiles",
+      "scheduleTrigger": "Enable sound profiles or save one that changes a sound; app start-up puts back a schedule that went missing",
       "cancelTrigger": "Disable sound profiles",
       "deferralReasons": [
-        "WRITE_SETTINGS permission unavailable or no active profile",
+        "WRITE_SETTINGS permission unavailable (the run fails and the next one tries again) or no active profile",
+        "a restored profile's sound isn't on this phone: it was taken out at restore, stays unchanged, and the profile asks for it again",
         "Android job quota or Doze/App Standby delay"
       ],
       "sourceTerms": [
@@ -344,6 +345,39 @@
         "15L, TimeUnit.MINUTES",
         "ExistingPeriodicWorkPolicy.UPDATE",
         "setBackoffCriteria",
+        "CancellationException"
+      ]
+    },
+    {
+      "id": "sound-profile-now-one-shot",
+      "uniqueWorkName": "sound_profile_now",
+      "workerClass": "SoundProfileWorker",
+      "sourcePath": "app/src/main/java/com/freevibe/service/SoundProfileManager.kt",
+      "settingsSources": [
+        "app/src/main/java/com/freevibe/ui/screens/settings/SettingsMediaDelegate.kt"
+      ],
+      "workKind": "oneTime",
+      "enqueueApi": "enqueueUniqueWork",
+      "existingWorkPolicy": "ExistingWorkPolicy.REPLACE",
+      "interval": "not periodic",
+      "initialDelay": "none",
+      "constraints": [
+        "no explicit WorkManager constraints"
+      ],
+      "backoff": "WorkManager default",
+      "expedited": false,
+      "enabledSurface": "Settings time-based sound profiles",
+      "scheduleTrigger": "A profile is saved or restored, or the last profile that changes a sound goes away and the earlier sounds are given back",
+      "cancelTrigger": "The next edit replaces it; a run that finds no profile left to apply cancels it with the periodic job",
+      "deferralReasons": [
+        "WRITE_SETTINGS permission unavailable: the run fails, its receipt is filed under sound_profile, and the 15 minute job tries again",
+        "another profile run is still setting sounds: this one waits for it",
+        "Android job quota or Doze/App Standby delay"
+      ],
+      "sourceTerms": [
+        "RUN_NOW_WORK_NAME = \"sound_profile_now\"",
+        "OneTimeWorkRequestBuilder<SoundProfileWorker>",
+        "ExistingWorkPolicy.REPLACE",
         "CancellationException"
       ]
     },
@@ -366,11 +400,12 @@
       "backoff": "exponential, 15 minutes",
       "expedited": false,
       "enabledSurface": "Settings 24-hour wallpaper pack controls",
-      "scheduleTrigger": "Enable a wallpaper pack",
+      "scheduleTrigger": "Enable a wallpaper pack; a restore starts it over; app start-up puts back a schedule that went missing (reconcileWallpaperPackSchedule)",
       "cancelTrigger": "Disable the wallpaper pack",
       "deferralReasons": [
         "no active pack or no slot for the current daypart",
         "a slot at a web address with no connection, or a metered one while Wi-Fi-only is enabled",
+        "Aura lost access to the slot's picture: the time of day is marked needs-repick and left alone until the picture is chosen again",
         "Android job quota or Doze/App Standby delay"
       ],
       "sourceTerms": [
