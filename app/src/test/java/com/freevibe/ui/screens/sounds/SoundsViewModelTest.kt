@@ -2,6 +2,7 @@ package com.freevibe.ui.screens.sounds
 
 import com.freevibe.BuildConfig
 import android.content.Context
+import androidx.lifecycle.viewModelScope
 import com.freevibe.R
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.legal.isProviderAvailableInCurrentArtifact
@@ -41,9 +42,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -990,6 +993,30 @@ class SoundsViewModelTest {
                 type = ContentType.RINGTONE,
                 source = ContentSource.YOUTUBE.name,
             )
+        }
+    }
+
+    @Test
+    fun `a sound download goes on after its screen is gone, even while its address is being looked up`() = runTest(dispatcher) {
+        assumeYouTubeAvailable()
+        val youtubeRepo = mockk<YouTubeRepository>()
+        val downloadManager = mockk<DownloadManager>()
+        stubCommonDependencies(youtubeRepo = youtubeRepo)
+        val address = CompletableDeferred<String>()
+        coEvery { youtubeRepo.getAudioStreamUrl("focus12345") } coAnswers { address.await() }
+        coEvery { downloadManager.downloadSound(any(), any(), any(), any(), any(), any()) } returns
+            Result.success(mockk(relaxed = true))
+        val viewModel = createViewModel(youtubeRepo = youtubeRepo, downloadManagerOverride = downloadManager)
+        advanceUntilIdle()
+        viewModel.downloadSound(testSound("yt_focus12345", ContentSource.YOUTUBE, "Focus Loop"), confirmed = true)
+        advanceUntilIdle()
+
+        viewModel.viewModelScope.cancel()
+        address.complete("https://example.com/focus.mp3")
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            downloadManager.downloadSound(any(), "https://example.com/focus.mp3", any(), any(), any(), any())
         }
     }
 

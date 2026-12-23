@@ -21,6 +21,18 @@ document grant. Relinked videos are copied byte-for-byte into
 An incompatible or likely different file changes nothing until the user accepts
 the warning. See [`docs/local-media-relink.md`](local-media-relink.md).
 
+## Downloads that stop partway
+
+A download that stops keeps the bytes it already has in `cache/downloads/`, next to a small record of where they came from. That happens when the connection drops, when it's cancelled, and when Android closes the app. Unfinished downloads come back under Active in Downloads the next time Aura starts, each with a Retry. Aura keeps the six most recent for three days, and Clear cache removes them.
+
+Retry asks the server for the missing bytes only. It can do that when the server gave the file a strong `ETag`, or gave it no `ETag` at all and a `Last-Modified` time at least a second older than the response. Everything else downloads from the start:
+
+- A weak `ETag` (`W/"..."`) promises a file that looks the same, not the same bytes. HTTP doesn't allow a range request to rest on one, or on the `Last-Modified` time sent beside it.
+- A signed link carries a new signature every time it's made. Aura carries on when only the part after the `?` changed and the `ETag` is strong and still matches. A signed link with just a date, or one that moved to another host or path, starts over.
+- A server that never says how long the file is, or that ignores range requests, always sends the whole file.
+
+A file that arrived in full but couldn't be saved, for example because storage was full, is saved on Retry without contacting the server. If the picture was replaced online in between, you get the one that was downloaded.
+
 ## HDR behavior
 
 An unchanged Ultra HDR wallpaper is streamed from its encoded original, which avoids flattening its gainmap. Android 14 and newer are probed for a gainmap when metadata is recorded. A transform that cannot yet carry that gainmap writes a separate copy labeled `SDR working copy`; the HDR original is never overwritten. The gainmap preservation roadmap item can replace that derivative path without changing original ownership or history identity.

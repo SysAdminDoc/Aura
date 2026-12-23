@@ -1,6 +1,7 @@
 package com.freevibe.ui.screens.wallpapers
 
 import android.content.Context
+import androidx.lifecycle.viewModelScope
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.WallpaperCacheManager
 import com.freevibe.data.model.CommunityBlockReason
@@ -52,6 +53,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -1279,6 +1281,34 @@ class WallpapersViewModelTest {
         coVerify(exactly = 1) {
             aiWallpaperRepo.deleteGeneratedWallpaper(wallpaper.fullUrl)
         }
+    }
+
+    @Test
+    fun `a download goes on after its screen is gone`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        val downloadManager = mockk<DownloadManager>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        val lastBytes = CompletableDeferred<Unit>()
+        var saved = false
+        coEvery { downloadManager.downloadWallpaper(any(), any(), any(), any(), any()) } coAnswers {
+            lastBytes.await()
+            saved = true
+            Result.success(mockk(relaxed = true))
+        }
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            downloadManagerOverride = downloadManager,
+        )
+        viewModel.downloadWallpaper(wallpaper(id = "w1", color = "#101820", source = ContentSource.PEXELS))
+        advanceUntilIdle()
+
+        viewModel.viewModelScope.cancel()
+        lastBytes.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(saved)
     }
 
     @Test

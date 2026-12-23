@@ -32,11 +32,13 @@ import com.freevibe.service.currentFullUrl
 import com.freevibe.service.downloadHistoryId
 import com.freevibe.service.shouldUseNightWallpaperVariant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 internal class WallpaperApplyActions(
@@ -188,19 +190,22 @@ internal class WallpaperApplyActions(
     fun downloadWallpaper(wallpaper: Wallpaper) {
         if (blockDisallowedAction(wallpaper, WallpaperAction.DOWNLOAD)) return
         scope.launch {
-            val url = wallpaper.currentFullUrl()
-            val ext = guessImageExtension(wallpaper.fileType, url)
-            downloadManager.downloadWallpaper(
-                id = wallpaper.stableKey(),
-                url = url,
-                fileName = buildWallpaperDownloadFileName(wallpaper, ext),
-                source = wallpaper.source.name,
-                provenanceUrl = wallpaper.sourcePageUrl.ifBlank { wallpaper.webUrl },
-            ).onSuccess {
-                clearSourceUnavailableAfterSuccess(wallpaper)
-            }.onFailure { error ->
-                markSourceUnavailableIfRemoved(wallpaper, error)
-                state.update { it.copy(error = error.message) }
+            // Leaving the screen ends this scope, not the download somebody asked for on it.
+            withContext(NonCancellable) {
+                val url = wallpaper.currentFullUrl()
+                val ext = guessImageExtension(wallpaper.fileType, url)
+                downloadManager.downloadWallpaper(
+                    id = wallpaper.stableKey(),
+                    url = url,
+                    fileName = buildWallpaperDownloadFileName(wallpaper, ext),
+                    source = wallpaper.source.name,
+                    provenanceUrl = wallpaper.sourcePageUrl.ifBlank { wallpaper.webUrl },
+                ).onSuccess {
+                    clearSourceUnavailableAfterSuccess(wallpaper)
+                }.onFailure { error ->
+                    markSourceUnavailableIfRemoved(wallpaper, error)
+                    state.update { it.copy(error = error.message) }
+                }
             }
         }
     }

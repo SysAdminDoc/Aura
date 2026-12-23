@@ -1,13 +1,18 @@
 package com.freevibe.service
 
 import com.squareup.moshi.Moshi
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -288,6 +293,62 @@ class ResumableDownloadTransportTest {
     }
 
     @Test
+    fun `a signed link carries on under its new signature`() = runBlocking {
+        http.enqueue { it.answer(200, file.copyOf(KEPT), STRONG_ETAG, declaredLength = FILE_BYTES.toLong()) }
+        failure { fetch(url = "$URL?sig=first&expires=1") }
+        http.enqueue { it.rest(from = KEPT) }
+
+        val done = fetch(url = "$URL?sig=second&expires=2")
+
+        assertArrayEquals(file, done.readBytes())
+        val retry = http.requests.last()
+        assertEquals("the link that still works is the one asked", "$URL?sig=second&expires=2", retry.url.toString())
+        assertEquals("bytes=$KEPT-", retry.header("Range"))
+        assertEquals(ETAG, retry.header("If-Range"))
+        assertEquals("$URL?sig=second&expires=2", ledger.find(ID)!!.url)
+    }
+
+    @Test
+    fun `a new signature is only trusted with a strong entity tag, the same path and an unfinished file`() = runBlocking {
+        // A date can't tell two files behind one path apart.
+        dropAfter(KEPT, mapOf("Last-Modified" to MODIFIED, "Date" to SERVED))
+        http.enqueue { it.answer(200, file, STRONG_ETAG) }
+        fetch(url = "$URL?sig=second")
+        assertNull(http.requests.last().header("Range"))
+
+        // Every byte is here, so the server would never be asked about the entity tag again.
+        val replaced = ByteArray(FILE_BYTES) { 9 }
+        http.enqueue { it.answer(200, replaced, STRONG_ETAG) }
+        assertArrayEquals(replaced, fetch(url = "$URL?sig=third").readBytes())
+    }
+
+    @Test
+    fun `cancelling closes a connection that has gone quiet`() = runBlocking {
+        val waiting = CompletableDeferred<Unit>()
+        http.enqueue { request ->
+            request.answer(200, bodyInterruptedBy(file) { stallUntilCancelled(waiting) }, STRONG_ETAG)
+        }
+        val attempt = launch(Dispatchers.Default) { fetch() }
+        withTimeout(STALL_LIMIT_MS) { waiting.await() }
+
+        attempt.cancel()
+
+        assertNotNull("the read was still waiting for the server", withTimeoutOrNull(STALL_LIMIT_MS / 2) { attempt.join() })
+        assertTrue(http.calls.single().isCanceled())
+        assertTrue("what had arrived is kept", ledger.find(ID)!!.bytesReceived in 1 until FILE_BYTES.toLong())
+    }
+
+    /** Holds a read the way a silent server does. Like a socket, it fails once the call is cancelled. */
+    private fun stallUntilCancelled(waiting: CompletableDeferred<Unit>) {
+        waiting.complete(Unit)
+        val deadline = System.nanoTime() + STALL_LIMIT_MS * 1_000_000L
+        while (System.nanoTime() < deadline) {
+            if (http.calls.single().isCanceled()) throw IOException("Canceled")
+            Thread.sleep(5)
+        }
+    }
+
+    @Test
     fun `a file that is longer than its last durable count is cut back before it grows`() = runBlocking {
         dropAfter(KEPT)
         // A killed process can leave bytes on disk that were never counted.
@@ -397,6 +458,7 @@ class ResumableDownloadTransportTest {
         const val FILE_BYTES = 20_000
         const val KEPT = 6_000
         const val MAX_BYTES = 32_000L
+        const val STALL_LIMIT_MS = 10_000L
         const val ETAG = "\"v1\""
         const val MODIFIED = "Wed, 21 Oct 2015 07:28:00 GMT"
         const val SERVED = "Wed, 21 Oct 2015 07:30:00 GMT"

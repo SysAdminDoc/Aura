@@ -1,5 +1,6 @@
 package com.freevibe.service
 
+import okhttp3.Call
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -20,6 +21,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
  */
 internal class ScriptedHttp : Interceptor {
     val requests: MutableList<Request> = Collections.synchronizedList(mutableListOf())
+    val calls: MutableList<Call> = Collections.synchronizedList(mutableListOf())
     private val script = ConcurrentLinkedQueue<(Request) -> Response>()
 
     fun enqueue(answer: (Request) -> Response) {
@@ -31,6 +33,7 @@ internal class ScriptedHttp : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         requests += request
+        calls += chain.call()
         val answer = script.poll()
             ?: throw AssertionError("Nothing scripted for request ${requests.size}: Range=${request.header("Range")}")
         return answer(request)

@@ -3,9 +3,9 @@ package com.freevibe.service
 import com.freevibe.data.remote.RequestPurpose
 import com.freevibe.data.remote.purpose
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -24,6 +24,8 @@ import java.util.concurrent.ConcurrentHashMap
  * validator behind, and sends it as `If-Range` so the server itself decides between "here is
  * the rest" (`206`) and "it changed, here is all of it" (`200`). Anything short of a `206` that
  * starts exactly where the file ends, for the same total size, starts again from byte zero.
+ *
+ * Cancelling the coroutine closes the connection there and then, and what arrived is kept.
  *
  * The transport knows nothing about MediaStore or the download history. It hands back a
  * complete file and leaves its record in the ledger. The caller checks and publishes the bytes,
@@ -62,7 +64,9 @@ internal class ResumableDownloadTransport(
                 saved == null -> fetchFromStart(id, url, partial, maxBytes, retry, onProgress)
                 saved.isComplete -> {
                     // Every byte arrived last time and only publishing failed. They're the same
-                    // bytes that attempt would have saved, so nothing is fetched again.
+                    // bytes that attempt would have saved, so nothing is fetched again. The server
+                    // isn't asked whether it has a newer file since: that takes a connection, and
+                    // a failed save is retried without one.
                     truncate(partial, saved.expectedBytes)
                     onProgress(saved.expectedBytes, saved.expectedBytes)
                     partial
@@ -89,7 +93,8 @@ internal class ResumableDownloadTransport(
 
     /** The record for [id] if its bytes can still be built on. Anything else is discarded. */
     private fun usableRecord(id: String, url: String, partial: File, maxBytes: Long): DownloadResumeRecord? {
-        val record = ledger.find(id) ?: return null
+        val found = ledger.find(id) ?: return null
+        val record = if (isSameFileSignedAgain(found, url)) found.copy(url = url) else found
         val usable = record.url == url &&
             record.expectedBytes in 1..maxBytes &&
             record.bytesReceived in 1..record.expectedBytes &&
@@ -97,6 +102,18 @@ internal class ResumableDownloadTransport(
             partial.length() >= record.bytesReceived
         if (!usable) ledger.discard(id)
         return record.takeIf { usable }
+    }
+
+    /**
+     * A signed link comes with a new signature in its query each time, so what was kept under the
+     * last one is still good when nothing else about the address changed. The server has the final
+     * say through the entity tag, which is the one validator that names the bytes themselves. A
+     * whole file waiting to be published is never checked again, so its address has to be the same.
+     */
+    private fun isSameFileSignedAgain(record: DownloadResumeRecord, url: String): Boolean {
+        if (record.url == url || record.isComplete || !isStrongEntityTag(record.etag.orEmpty())) return false
+        val before = record.url.toHttpUrlOrNull()?.newBuilder()?.query(null)?.build() ?: return false
+        return before == url.toHttpUrlOrNull()?.newBuilder()?.query(null)?.build()
     }
 
     private suspend fun fetchFromStart(
@@ -108,8 +125,11 @@ internal class ResumableDownloadTransport(
         onProgress: (Long, Long) -> Unit,
     ): File {
         val request = Request.Builder().purpose(RequestPurpose.DOWNLOAD).url(url).build()
-        return okHttpClient.newCall(request).execute().use { response ->
-            receiveWholeFile(response, id, url, partial, maxBytes, retry, onProgress)
+        val call = okHttpClient.newCall(request)
+        return cancelCallWithCoroutine(call) {
+            call.execute().use { response ->
+                receiveWholeFile(call, response, id, url, partial, maxBytes, retry, onProgress)
+            }
         }
     }
 
@@ -127,28 +147,33 @@ internal class ResumableDownloadTransport(
             // An offset only means something in the file's own bytes, never in a compressed copy.
             .header("Accept-Encoding", "identity")
             .build()
-        okHttpClient.newCall(request).execute().use { response ->
-            when {
-                response.code == HTTP_PARTIAL_CONTENT && continues(response, saved) ->
-                    return receive(response, saved, partial, maxBytes, onProgress)
-                // The validator no longer matches, or the server doesn't do ranges: this is the
-                // whole file again, so it replaces what was kept.
-                response.code == HTTP_OK ->
-                    return receiveWholeFile(response, saved.id, saved.url, partial, maxBytes, saved.retry, onProgress)
-                response.code in RESTART_STATUS_CODES -> Unit
-                else -> {
-                    if (response.code in GONE_STATUS_CODES) ledger.discard(saved.id)
-                    throw IllegalStateException("Download failed: HTTP ${response.code}")
+        val call = okHttpClient.newCall(request)
+        val finished = cancelCallWithCoroutine(call) {
+            call.execute().use { response ->
+                when {
+                    response.code == HTTP_PARTIAL_CONTENT && continues(response, saved) ->
+                        receive(call, response, saved, partial, maxBytes, onProgress)
+                    // The validator no longer matches, or the server doesn't do ranges: this is the
+                    // whole file again, so it replaces what was kept.
+                    response.code == HTTP_OK ->
+                        receiveWholeFile(call, response, saved.id, saved.url, partial, maxBytes, saved.retry, onProgress)
+                    response.code in RESTART_STATUS_CODES -> null
+                    else -> {
+                        if (response.code in GONE_STATUS_CODES) ledger.discard(saved.id)
+                        throw IllegalStateException("Download failed: HTTP ${response.code}")
+                    }
                 }
             }
         }
+        if (finished != null) return finished
         // A range the server won't serve, a failed precondition or a 206 for some other span:
         // what was kept can't be trusted to line up, so it goes and one plain request follows.
         ledger.discard(saved.id)
         return fetchFromStart(saved.id, saved.url, partial, maxBytes, saved.retry, onProgress)
     }
 
-    private suspend fun receiveWholeFile(
+    private fun receiveWholeFile(
+        call: Call,
         response: Response,
         id: String,
         url: String,
@@ -182,14 +207,15 @@ internal class ResumableDownloadTransport(
             updatedAtMs = now(),
             retry = retry,
         )
-        return receive(response, record, partial, maxBytes, onProgress)
+        return receive(call, response, record, partial, maxBytes, onProgress)
     }
 
     /**
      * Writes [response]'s body after the [DownloadResumeRecord.bytesReceived] bytes [record]
      * already counts, cutting the file back to that point first.
      */
-    private suspend fun receive(
+    private fun receive(
+        call: Call,
         response: Response,
         record: DownloadResumeRecord,
         partial: File,
@@ -211,7 +237,7 @@ internal class ResumableDownloadTransport(
                     body.byteStream().use { input ->
                         val buffer = ByteArray(BUFFER_BYTES)
                         while (true) {
-                            currentCoroutineContext().ensureActive()
+                            if (call.isCanceled()) throw IOException("Canceled")
                             val read = input.read(buffer)
                             if (read == -1) break
                             // The cap is on the whole file: what was kept counts toward it.
@@ -303,6 +329,7 @@ internal fun parseContentRange(value: String?): ContentRange? {
  *
  * A strong entity tag is used as is. A weak one (`W/"..."`) only promises an equivalent file,
  * not the same bytes, so it rules resuming out, and so does a tag that isn't well formed. A
+ * `Last-Modified` next to one doesn't help: a client isn't allowed to fall back to the date. A
  * date is only allowed when the server sent no entity tag at all, and only counts as strong
  * when the response's own `Date` is at least a second later: two versions saved within the
  * same second would otherwise share one `Last-Modified`.

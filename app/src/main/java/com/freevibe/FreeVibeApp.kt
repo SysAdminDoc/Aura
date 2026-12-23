@@ -23,6 +23,7 @@ import com.freevibe.service.NotificationChannels
 import com.freevibe.service.CrashDiagnosticsCollector
 import com.freevibe.service.CrashDiagnosticsText
 import com.freevibe.service.AppCheckInstaller
+import com.freevibe.service.DownloadManager
 import com.freevibe.service.OfflineFavoritesManager
 import com.freevibe.service.PathBackedRecordReconciler
 import dagger.hilt.android.HiltAndroidApp
@@ -65,6 +66,9 @@ class FreeVibeApp : Application(), Configuration.Provider, SingletonImageLoader.
 
     @Inject
     lateinit var ytDlpUpdateManager: dagger.Lazy<com.freevibe.service.YtDlpUpdateManager>
+
+    @Inject
+    lateinit var downloadManager: dagger.Lazy<DownloadManager>
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -126,6 +130,7 @@ class FreeVibeApp : Application(), Configuration.Provider, SingletonImageLoader.
         publishWidgetPreview()
         reconcileRotationTriggers()
         relaxRotationNetworkConstraint()
+        restoreUnfinishedDownloads()
     }
 
     private fun installStrictMode() {
@@ -177,6 +182,14 @@ class FreeVibeApp : Application(), Configuration.Provider, SingletonImageLoader.
                 if (BuildConfig.DEBUG) Log.w("FreeVibeApp", "Rotation trigger reconcile failed: ${e.message}")
             }
         }
+    }
+
+    /**
+     * Building the manager is what brings back the downloads the last process left unfinished, so
+     * it happens now and not when a screen first asks for one.
+     */
+    private fun restoreUnfinishedDownloads() {
+        appScope.launch { downloadManager.get() }
     }
 
     /**

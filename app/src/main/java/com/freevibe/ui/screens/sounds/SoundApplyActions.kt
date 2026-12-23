@@ -18,12 +18,14 @@ import com.freevibe.service.SoundApplier
 import com.freevibe.service.SoundUrlResolver
 import com.freevibe.service.downloadHistoryId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal class SoundApplyActions(
     private val context: Context,
@@ -90,27 +92,30 @@ internal class SoundApplyActions(
                 state.update { it.copy(error = message) }
                 return@launch
             }
-            val dlUrl = resolveDownloadUrl(sound) ?: run {
-                state.update { it.copy(error = context.getString(com.freevibe.R.string.sound_error_resolve_stream)) }
-                return@launch
+            // Leaving the screen ends this scope, not the download somebody asked for on it.
+            withContext(NonCancellable) {
+                val dlUrl = resolveDownloadUrl(sound) ?: run {
+                    state.update { it.copy(error = context.getString(com.freevibe.R.string.sound_error_resolve_stream)) }
+                    return@withContext
+                }
+                val ext = sound.fileType.substringAfterLast("/", "mp3").substringAfterLast(".", "mp3").lowercase(java.util.Locale.ROOT)
+                downloadManager.downloadSound(
+                    id = sound.stableKey(), url = dlUrl,
+                    fileName = buildSoundDownloadFileName(sound, ext),
+                    type = currentDownloadType(),
+                    source = sound.source.name,
+                    provenanceUrl = sound.sourcePageUrl.ifBlank { dlUrl },
+                ).fold(
+                    onSuccess = {
+                        clearSoundSourceUnavailableAfterSuccess(sound)
+                        state.update { it.copy(applySuccess = context.getString(com.freevibe.R.string.sound_download_started)) }
+                    },
+                    onFailure = { error ->
+                        markSoundSourceUnavailableIfRemoved(sound, error)
+                        state.update { it.copy(error = error.message) }
+                    },
+                )
             }
-            val ext = sound.fileType.substringAfterLast("/", "mp3").substringAfterLast(".", "mp3").lowercase(java.util.Locale.ROOT)
-            downloadManager.downloadSound(
-                id = sound.stableKey(), url = dlUrl,
-                fileName = buildSoundDownloadFileName(sound, ext),
-                type = currentDownloadType(),
-                source = sound.source.name,
-                provenanceUrl = sound.sourcePageUrl.ifBlank { dlUrl },
-            ).fold(
-                onSuccess = {
-                    clearSoundSourceUnavailableAfterSuccess(sound)
-                    state.update { it.copy(applySuccess = context.getString(com.freevibe.R.string.sound_download_started)) }
-                },
-                onFailure = { error ->
-                    markSoundSourceUnavailableIfRemoved(sound, error)
-                    state.update { it.copy(error = error.message) }
-                },
-            )
         }
     }
 
