@@ -252,6 +252,7 @@ class ThemePackRecipeManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val prefs: PreferencesManager,
     private val wallpaperHistoryManager: WallpaperHistoryManager,
+    private val pickedFileGrants: PickedFileGrants,
 ) {
     suspend fun exportThemePack(outputUri: Uri, name: String = "Aura theme pack"): Result<ThemePackExportReport> =
         withContext(Dispatchers.IO) {
@@ -273,6 +274,7 @@ class ThemePackRecipeManager @Inject constructor(
         withContext(Dispatchers.IO) {
             runCatching {
                 val imported = readThemePack(inputUri)
+                val packBefore = prefs.wallpaperPackJson.first()
                 val plan = try {
                     // The whole pack is checked before anything is written, so a bad entry
                     // anywhere leaves settings and files as they were.
@@ -284,6 +286,7 @@ class ThemePackRecipeManager @Inject constructor(
                 }
 
                 pruneStaleImportDirs(current = imported.importDir)
+                plan.wallpaperPackJson?.let { pickedFileGrants.releaseDroppedFromPack(packBefore, it) }
 
                 ThemePackImportReport(
                     importedItemCount = plan.importedItemCount,

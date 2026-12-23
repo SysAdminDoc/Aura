@@ -1,8 +1,11 @@
 package com.freevibe.service
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.freevibe.data.local.FreeVibeDatabase
 import com.freevibe.data.local.PreferencesManager
 import io.mockk.coEvery
 import io.mockk.every
@@ -15,6 +18,7 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,6 +35,8 @@ class ThemePackImportTest {
     private val history = mockk<WallpaperHistoryManager> {
         every { getRecent(any()) } returns flowOf(emptyList())
     }
+    private val db = Room.inMemoryDatabaseBuilder(context, FreeVibeDatabase::class.java).allowMainThreadQueries().build()
+    private val grants by lazy { PickedFileGrants(context, db, prefs) }
     private val assetEntry = "assets/wallpaper-pack-morning-abc.jpg"
 
     @Before
@@ -51,9 +57,12 @@ class ThemePackImportTest {
         File(context.filesDir, "theme_packs").deleteRecursively()
     }
 
+    @After
+    fun closeDatabase() = db.close()
+
     @Test
     fun `packs that fail validation leave settings and files exactly as they were`() = runTest {
-        val manager = ThemePackRecipeManager(context, prefs, history)
+        val manager = ThemePackRecipeManager(context, prefs, history, grants)
         val before = snapshot()
         val fixtures = mapOf(
             "bad final recipe" to validRecipe().copy(soundProfilesJson = "[{\"id\": "),
@@ -108,7 +117,7 @@ class ThemePackImportTest {
 
     @Test
     fun `a valid pack imports whole and its files stay on disk`() = runTest {
-        val manager = ThemePackRecipeManager(context, prefs, history)
+        val manager = ThemePackRecipeManager(context, prefs, history, grants)
 
         val report = manager.importThemePack(writePack(validRecipe())).getOrThrow()
 
@@ -125,12 +134,28 @@ class ThemePackImportTest {
     }
 
     @Test
+    fun `an imported 24H pack gives back the read access only the old pack used`() = runTest {
+        val old = Uri.parse("content://picked/old")
+        context.contentResolver.takePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        prefs.setWallpaperPackJson(
+            serializePack(WallpaperPack(id = "old", name = "Old", slots = listOf(DaypartSlot(Daypart.DAY, old.toString())))),
+        )
+        val manager = ThemePackRecipeManager(context, prefs, history, grants)
+
+        manager.importThemePack(writePack(validRecipe().copy(wallpaperPackJson = ""))).getOrThrow()
+        assertEquals("a pack with no wallpapers leaves these alone", listOf(old), heldGrants())
+
+        manager.importThemePack(writePack(validRecipe())).getOrThrow()
+        assertEquals(emptyList<Uri>(), heldGrants())
+    }
+
+    @Test
     fun `a settings write that fails puts the widget back and removes the import`() = runTest {
         val failingPrefs = spyk(prefs)
         coEvery {
             failingPrefs.applyThemePackImport(any(), any(), any(), any(), any(), any())
         } throws IOException("disk full")
-        val manager = ThemePackRecipeManager(context, failingPrefs, history)
+        val manager = ThemePackRecipeManager(context, failingPrefs, history, grants)
         val before = snapshot()
 
         val result = manager.importThemePack(writePack(validRecipe()))
@@ -143,7 +168,7 @@ class ThemePackImportTest {
     @Test
     fun `vibration patterns go out with the pack's sounds and come back with them`() = runTest {
         every { history.mostRecent() } returns flowOf(null)
-        val manager = ThemePackRecipeManager(context, prefs, history)
+        val manager = ThemePackRecipeManager(context, prefs, history, grants)
         val vibrations = SoundVibrations(context, prefs)
         val ringtone = "content://media/external/audio/media/8?title=Bell&canonical=1"
         val nightAlarm = "content://media/external/audio/media/9"
@@ -188,6 +213,8 @@ class ThemePackImportTest {
             .listFiles { file -> file.isDirectory && file.name.startsWith("import-") }
             .orEmpty()
             .map { it.name }
+
+    private fun heldGrants(): List<Uri> = context.contentResolver.persistedUriPermissions.map { it.uri }
 
     private fun writePack(recipe: ThemePackRecipe): Uri {
         val file = File.createTempFile("theme-pack", ".zip", context.cacheDir)

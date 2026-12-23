@@ -221,6 +221,7 @@ class LibraryExporter @Inject constructor(
     private val moshi: Moshi,
     private val soundShufflePoolManager: SoundShufflePoolManager,
     private val contactRingtoneBackup: ContactRingtoneBackupManager,
+    private val pickedFileGrants: PickedFileGrants,
 ) {
     private val adapter = moshi.adapter(LibraryExportFile::class.java)
     private val envelopeAdapter = moshi.adapter(LibraryImportEnvelope::class.java)
@@ -964,6 +965,9 @@ class LibraryExporter @Inject constructor(
             }
         }
         resyncRestoredSchedules(plan)
+        if (plan.wallpaperPackJson.isNotBlank()) {
+            pickedFileGrants.releaseDroppedFromPack(previousPack, plan.wallpaperPackJson)
+        }
     }
 
     /**

@@ -119,6 +119,9 @@ class LibraryImportPlanTest {
             contactLedgerJson.value = firstArg<(String) -> String>().invoke(contactLedgerJson.value)
         }
         every { prefs.autoWallpaperRequiresWiFiOnly } returns flowOf(false)
+        every { prefs.darkModeWallpaperId } returns flowOf("")
+        every { prefs.lightModeWallpaperId } returns flowOf("")
+        every { prefs.lastNightVariantWallpaperLocator } returns flowOf("")
         exporter = LibraryExporter(
             context = context,
             database = db,
@@ -136,6 +139,7 @@ class LibraryImportPlanTest {
                 sounds = contactSounds,
                 networkGate = RotationNetworkGate { RotationNetworkState(connected = true, metered = false) },
             ),
+            pickedFileGrants = PickedFileGrants(context, db, prefs),
         )
     }
 
@@ -152,6 +156,9 @@ class LibraryImportPlanTest {
     /** Stands in for a picture the user chose with the document picker on this install. */
     private fun grantRead(locator: String) =
         context.contentResolver.takePersistableUriPermission(Uri.parse(locator), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+    private fun heldGrants(): Set<String> =
+        context.contentResolver.persistedUriPermissions.map { it.uri.toString() }.toSet()
 
     private fun packBackup(vararg slots: DaypartSlot, extra: String = ""): String {
         val pack = serializePack(WallpaperPack(id = "main", name = "Mine", slots = slots.toList()))
@@ -1008,6 +1015,23 @@ class LibraryImportPlanTest {
             listOf("Day" to LibraryImportSkipReason.NEEDS_REPICK),
             plan.skipped.map { it.label to it.reason },
         )
+    }
+
+    @Test
+    fun `a restored pack gives back the read access only the old pack used`() = runTest {
+        val old = listOf(DaypartSlot(Daypart.DAY, "content://picked/old"), DaypartSlot(Daypart.NIGHT, "content://picked/both"))
+        packJson.value = serializePack(WallpaperPack(id = "main", name = "Mine", slots = old))
+        grantRead("content://picked/old")
+        grantRead("content://picked/both")
+        val backup = packBackup(DaypartSlot(Daypart.NIGHT, "content://picked/both"))
+
+        exporter.failBeforeCommit = { throw IllegalStateException("disk full") }
+        runCatching { exporter.applyPlan(exporter.buildPlan(backup)) }
+        assertEquals("the old pack is back, so are its pictures", setOf("content://picked/old", "content://picked/both"), heldGrants())
+
+        exporter.failBeforeCommit = null
+        exporter.applyPlan(exporter.buildPlan(backup))
+        assertEquals(setOf("content://picked/both"), heldGrants())
     }
 
     @Test
