@@ -405,7 +405,10 @@ class SoundEditorViewModel @Inject constructor(
                     playbackSpeed = snap.playbackSpeed,
                     trimLeadingSilence = snap.trimLeadingSilence,
                     normalizeLoudness = snap.normalizeLoudness,
-                )
+                ).let { restored ->
+                    // Turned on since, a lossless cut would save the sound without the changes just brought back.
+                    restored.copy(losslessCut = restored.losslessCut && restored.canUseLosslessCut)
+                }
             }
             undoState = null
         }

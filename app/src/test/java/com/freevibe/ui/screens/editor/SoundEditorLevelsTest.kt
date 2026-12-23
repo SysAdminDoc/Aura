@@ -129,6 +129,42 @@ class SoundEditorLevelsTest {
     }
 
     @Test
+    fun `undo turns a lossless cut off only when what it brings back needs a new encode`() = runBlocking {
+        val editorFiles = mockk<SoundEditorFileRepository>(relaxUnitFun = true)
+        coEvery { editorFiles.importSound(any()) } returns PATH
+        val trimmer = mockk<AudioTrimmer>()
+        every { trimmer.availableExportFormats() } returns AudioExportFormat.entries.toList()
+        val vibrations = SoundVibrations(context, PreferencesManager(context))
+        val viewModel = SoundEditorViewModel(context, editorFiles, mockk(), trimmer, AudioLevelReader(), mockk(), vibrations)
+        viewModel.loadFromLocalUri(Uri.parse("content://sounds/quiet"))
+        viewModel.awaitState { it.levels != null }
+
+        listOf<Pair<String, (Boolean) -> Unit>>(
+            "skip silence" to viewModel::setTrimLeadingSilence,
+            "even loudness" to viewModel::setNormalizeLoudness,
+            "fade in" to { on -> viewModel.setFadeIn(if (on) 500L else 0L) },
+        ).forEach { (name, change) ->
+            change(true)
+            viewModel.saveUndo()
+            change(false)
+            viewModel.setLosslessCut(true)
+            assertTrue(name, viewModel.state.value.losslessCut)
+
+            viewModel.undo()
+
+            assertFalse("$name is back, so the export has to encode", viewModel.state.value.losslessCut)
+            change(false)
+        }
+
+        viewModel.setLosslessCut(true)
+        viewModel.saveUndo()
+        viewModel.setTrimEndMs(3_000L)
+        viewModel.undo()
+        assertEquals(LENGTH_MS, viewModel.state.value.trimEndMs)
+        assertTrue("moving the end back changes nothing about it", viewModel.state.value.losslessCut)
+    }
+
+    @Test
     fun `the reader measures the decoded sound`() = runBlocking {
         val levels = AudioLevelReader().read(PATH, waveformSamples = 200)!!
 
