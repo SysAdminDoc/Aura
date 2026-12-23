@@ -106,6 +106,22 @@ class WallpaperGainmapTest {
     }
 
     @Test
+    fun `a wallpaper locked to the screen brings along the part of the gainmap it shows`() {
+        // 90 of these 400 columns fit the screen, 155 to 245. Only the picture's right half is bright.
+        val source = ultraHdr(gain = 0, width = 400, height = 200)
+        val gains = source.gainmap!!.gainmapContents
+        for (x in 100 until 200) for (y in 0 until 100) gains.setPixel(x, y, Color.argb(200, 0, 0, 0))
+
+        val sized = screenSizedWallpaper(source, 90, 200)
+
+        val kept = sized.gainmap!!.gainmapContents
+        assertEquals(45 to 100, kept.width to kept.height)
+        assertEquals("left of the middle", 0, kept.gainAt(5, 50))
+        assertEquals("right of the middle", 200, kept.gainAt(40, 50))
+        assertEquals(source.gainmap!!.displayRatioForFullHdr, sized.gainmap!!.displayRatioForFullHdr, 0f)
+    }
+
+    @Test
     fun `a gainmap that can also darken is filled with the level that changes nothing`() {
         // Gains from a half to four times: no change sits a third of the way up in each of three channels.
         val source = ultraHdr(gain = 255, width = 400, height = 200, config = Bitmap.Config.ARGB_8888) {

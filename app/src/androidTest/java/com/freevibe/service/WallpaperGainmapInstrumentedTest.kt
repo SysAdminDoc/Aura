@@ -75,6 +75,7 @@ class WallpaperGainmapInstrumentedTest {
             "fit canvas" to FitCanvasRenderer.render(source, 1080, 1080, FitCanvasStyle()).bitmap,
             "text" to renderWallpaperOverlays(source, listOf(text), "Aura"),
             "crop" to Bitmap.createBitmap(source, 0, 300, 1080, 1200),
+            "position lock" to screenSizedWallpaper(source, 1080, 1920),
             "editor blur" to Bitmap.createScaledBitmap(source, 540, 1200, true),
         )
 

@@ -4,7 +4,10 @@ import android.app.WallpaperManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.net.Uri
+import android.view.Display
+import android.view.Surface
 import androidx.test.core.app.ApplicationProvider
 import com.freevibe.data.local.DownloadDao
 import com.freevibe.data.model.FitCanvasStyle
@@ -26,6 +29,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -69,6 +73,21 @@ class WallpaperApplierFillCropTest {
     @Test
     fun `the screen is measured whole`() {
         assertEquals(1080 to 2400, applier.getScreenDimensions())
+    }
+
+    @Test
+    fun `a phone held sideways is measured upright`() {
+        RuntimeEnvironment.setQualifiers("+land")
+        val display = ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        for (side in listOf(Surface.ROTATION_90, Surface.ROTATION_270)) {
+            shadowOf(display).setRotation(side)
+            assertEquals(1080 to 2400, applier.getScreenDimensions())
+        }
+
+        // A tablet that's landscape the way it was made.
+        shadowOf(display).setRotation(Surface.ROTATION_0)
+        assertEquals(2400 to 1080, applier.getScreenDimensions())
     }
 
     @Test

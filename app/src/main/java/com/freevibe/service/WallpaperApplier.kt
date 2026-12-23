@@ -10,9 +10,11 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.RectF
 import android.hardware.display.DisplayManager
 import android.media.ExifInterface
 import android.view.Display
+import android.view.Surface
 import com.freevibe.data.model.MediaTechnicalMetadata
 import com.freevibe.data.model.FitCanvasStyle
 import com.freevibe.data.model.WallpaperTarget
@@ -89,6 +91,12 @@ internal fun screenSizedWallpaper(source: Bitmap, screenWidth: Int, screenHeight
     val sized = Bitmap.createBitmap(screenWidth, screenHeight, Bitmap.Config.ARGB_8888, source.hasAlpha())
     try {
         Canvas(sized).drawBitmap(source, crop, Rect(0, 0, screenWidth, screenHeight), Paint(Paint.FILTER_BITMAP_FLAG))
+        // Where the whole picture would land if the crop's edges didn't cut it off.
+        val scaleX = screenWidth / crop.width().toFloat()
+        val scaleY = screenHeight / crop.height().toFloat()
+        val left = -crop.left * scaleX
+        val top = -crop.top * scaleY
+        sized.placeGainmapOf(source, RectF(left, top, left + source.width * scaleX, top + source.height * scaleY))
     } catch (t: Throwable) {
         sized.recycle()
         throw t
@@ -696,7 +704,8 @@ class WallpaperApplier @Inject constructor(
     /**
      * The full size of the default display, system bars included, which is the area a wallpaper
      * covers. The app's display metrics can leave the navigation bar out, which gives a crop or a
-     * Fit canvas the wrong shape.
+     * Fit canvas the wrong shape. A phone held sideways still gives its upright size, since that's
+     * how its home and lock screens stand.
      */
     fun getScreenDimensions(): Pair<Int, Int> {
         val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
@@ -704,7 +713,10 @@ class WallpaperApplier @Inject constructor(
             val size = Point()
             @Suppress("DEPRECATION")
             display.getRealSize(size)
-            if (size.x > 0 && size.y > 0) return size.x to size.y
+            if (size.x > 0 && size.y > 0) {
+                val turned = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
+                return if (turned && size.x > size.y) size.y to size.x else size.x to size.y
+            }
         }
         val metrics = context.resources.displayMetrics
         return metrics.widthPixels to metrics.heightPixels
