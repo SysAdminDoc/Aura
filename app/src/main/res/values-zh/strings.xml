@@ -2032,7 +2032,7 @@
 
     <!-- Live wallpaper dimming -->
     <string name="settings_smart_dim_title">图标后变暗</string>
-    <string name="settings_smart_dim_subtitle">降低动态壁纸亮度以提高图标可读性；双击显示完整图片</string>
+    <string name="settings_smart_dim_subtitle">调暗视频、GIF、视差和天气动态壁纸，让图标更易看清。双击壁纸可恢复完整亮度 3 秒。调暗视频会多用一点电量。</string>
 
     <!-- Sound profiles -->
     <string name="settings_sounds_profiles_title">按时段的声音配置文件</string>

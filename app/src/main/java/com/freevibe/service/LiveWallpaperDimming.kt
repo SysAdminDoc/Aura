@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.os.SystemClock
 import android.view.MotionEvent
 
 /**
@@ -22,15 +23,18 @@ class LiveWallpaperDimming(
     private val onRevealChanged: () -> Unit = {},
 ) {
     private var lastTapTimeMs = 0L
+
+    // The video engine's dim pass reads this from the GL thread.
+    @Volatile
     private var revealUntilMs = 0L
     private var dimPaint: Paint? = null
 
     val isRevealing: Boolean
-        get() = System.currentTimeMillis() < revealUntilMs
+        get() = SystemClock.uptimeMillis() < revealUntilMs
 
     fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked != MotionEvent.ACTION_DOWN) return false
-        val now = System.currentTimeMillis()
+        val now = SystemClock.uptimeMillis()
         if (now - lastTapTimeMs < DOUBLE_TAP_TIMEOUT_MS) {
             revealUntilMs = now + REVEAL_DURATION_MS
             lastTapTimeMs = 0L
@@ -42,7 +46,7 @@ class LiveWallpaperDimming(
     }
 
     fun tick() {
-        if (revealUntilMs > 0 && System.currentTimeMillis() >= revealUntilMs) {
+        if (revealUntilMs > 0 && SystemClock.uptimeMillis() >= revealUntilMs) {
             revealUntilMs = 0
             onRevealChanged()
         }
@@ -69,6 +73,9 @@ class LiveWallpaperDimming(
             ),
         )
     }
+
+    /** What a video's colors are multiplied by, for an engine whose frames never reach a canvas. */
+    fun brightness(): Float = if (isRevealing) 1f else 1f - dimAmount
 
     companion object {
         const val DEFAULT_DIM_AMOUNT = 0.25f

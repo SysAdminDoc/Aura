@@ -2201,7 +2201,7 @@
 
     <!-- Live wallpaper dimming -->
     <string name="settings_smart_dim_title">Dim behind icons</string>
-    <string name="settings_smart_dim_subtitle">Reduce live wallpaper brightness for icon readability; double-tap to reveal full image</string>
+    <string name="settings_smart_dim_subtitle">Darkens video, GIF, parallax and weather live wallpapers so icons are easier to read. Double-tap the wallpaper to see it at full brightness for 3 seconds. Dimming a video uses a little more battery.</string>
     <string name="settings_diag_live_wallpaper_inactive_title">Your Aura live wallpaper is no longer active</string>
     <string name="settings_diag_live_wallpaper_replaced_subtitle">Another app (%1$s) is running the live wallpaper now • Tap to set Aura back</string>
     <string name="settings_diag_live_wallpaper_static_subtitle">A static wallpaper is showing instead • Tap to set Aura back</string>

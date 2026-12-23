@@ -7,6 +7,7 @@ import android.graphics.SurfaceTexture
 import android.service.wallpaper.WallpaperService
 import android.view.Surface
 import android.view.SurfaceHolder
+import com.freevibe.service.LIVE_WALLPAPER_DIM_ENABLED_PREF
 import com.freevibe.service.LiveWallpaperReceiptStore
 import com.freevibe.service.LiveWallpaperResourceReporter
 import com.freevibe.service.LiveWallpaperResourceSnapshot
@@ -19,6 +20,7 @@ import com.freevibe.service.VIDEO_WALLPAPER_SCALE_MODE_ZOOM
 import com.freevibe.service.VideoPlaylist
 import com.freevibe.service.VideoPlaylistClip
 import com.freevibe.service.VideoWallpaperService
+import com.freevibe.service.WEATHER_WALLPAPER_PREFS_NAME
 import com.freevibe.service.WeatherWallpaperService
 import com.freevibe.service.encodeVideoPlaylist
 import java.io.File
@@ -156,7 +158,7 @@ object LiveWallpaperSoakScenarios {
     val ALL = listOf(SURFACE_CHURN, VISIBILITY_CHURN, POWER_SAVER, UNLOCK, MEDIA_REPLACEMENT)
 }
 
-/** The five engine behaviours Aura ships across three wallpaper services. */
+/** The six engine behaviours Aura ships across three wallpaper services. */
 enum class LiveWallpaperSoakTarget(
     val serviceClass: Class<out WallpaperService>,
     val engineId: String,
@@ -185,6 +187,14 @@ enum class LiveWallpaperSoakTarget(
         "video_path",
         "soak-playlist.mp4",
     ),
+    /** Every frame goes through a GL pass of its own, so its thread and textures get soaked too. */
+    VIDEO_DIMMED(
+        VideoWallpaperService::class.java,
+        LiveWallpaperReceiptStore.ENGINE_VIDEO,
+        "freevibe_live_wp",
+        "video_path",
+        "soak-dimmed.mp4",
+    ),
     WEATHER(
         WeatherWallpaperService::class.java,
         LiveWallpaperReceiptStore.ENGINE_WEATHER,
@@ -209,6 +219,7 @@ fun soakPlaylistClips(mediaFile: File): List<File> =
  * Turns the list on for [LiveWallpaperSoakTarget.VIDEO_PLAYLIST] and off for every other target. A
  * list is told apart by its clips rather than their bytes, so [generation] swaps their order, which
  * is how a media replacement reaches a playing list. The timer is set, so a soak holds that too.
+ * The dim switch is set the same way, on for [LiveWallpaperSoakTarget.VIDEO_DIMMED] alone.
  */
 fun writeSoakPlaylist(context: Context, target: LiveWallpaperSoakTarget, mediaFile: File, generation: Int) {
     val clips = soakPlaylistClips(mediaFile).map { clip ->
@@ -222,6 +233,10 @@ fun writeSoakPlaylist(context: Context, target: LiveWallpaperSoakTarget, mediaFi
         .edit()
         .putString(VIDEO_WALLPAPER_PLAYLIST_PREF, encodeVideoPlaylist(playlist))
         .putBoolean(VIDEO_WALLPAPER_PLAYLIST_ACTIVE_PREF, target == LiveWallpaperSoakTarget.VIDEO_PLAYLIST)
+        .commit()
+    context.getSharedPreferences(WEATHER_WALLPAPER_PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean(LIVE_WALLPAPER_DIM_ENABLED_PREF, target == LiveWallpaperSoakTarget.VIDEO_DIMMED)
         .commit()
 }
 

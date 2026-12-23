@@ -85,6 +85,8 @@ class VideoWallpaperService : WallpaperService() {
         private var player: ExoPlayer? = null
         private val playerListener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                // A GPU that can't run the dim pass still gets the video, at full brightness.
+                if (error.isVideoDimPassFailure()) dimPassFailed = true
                 handlePlaybackFailure(
                     VideoPlaybackFailure.RUNTIME_ERROR,
                     error.errorCodeName + ": " + error.message,
@@ -157,9 +159,12 @@ class VideoWallpaperService : WallpaperService() {
         // initializePlayer, which is on the main thread.
         private val colorLoader = LiveWallpaperMediaLoader("aura-video-colors")
         private var dimEnabled = false
-        private val dimming = LiveWallpaperDimming(
-            onRevealChanged = { if (visible) currentHolder?.let { drawGifFrame(it) } },
-        )
+        private var dimPassFailed = false
+        // What the current player's dim pass draws at, or null when it has none. A player
+        // can't gain or lose the pass once it's prepared, so a change means a new player.
+        private var dimPassSize: Pair<Int, Int>? = null
+        private var revealEndRunnable: Runnable? = null
+        private val dimming = LiveWallpaperDimming(onRevealChanged = { redrawForReveal() })
 
         private val renderContext: android.content.Context
             get() = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
@@ -214,6 +219,56 @@ class VideoWallpaperService : WallpaperService() {
 
         private fun loadDimmingFromPrefs() {
             dimEnabled = isLiveWallpaperDimEnabled(this@VideoWallpaperService)
+        }
+
+        private fun wantsDimPass(): Boolean = dimEnabled && !dimPassFailed
+
+        private fun attachVideoOutput(player: ExoPlayer, holder: SurfaceHolder, width: Int, height: Int) {
+            if (wantsDimPass()) {
+                applyDimPass(player, width, height)
+                // The pass draws to a size, and only the holder tells the player what it is.
+                player.setVideoSurfaceHolder(holder)
+            } else {
+                player.setVideoSurface(holder.surface)
+            }
+            player.videoScalingMode = videoScalingModeFor(videoScaleMode())
+        }
+
+        private fun applyDimPass(player: ExoPlayer, width: Int, height: Int) {
+            dimPassSize = width to height
+            player.setVideoEffects(videoDimEffects(width, height, videoScaleMode(), dimming))
+        }
+
+        /**
+         * A playlist stays on crop for every clip. A Fit clip was already drawn at the screen's size
+         * when it was prepared, so crop shows it whole, and no scaling change can land on a seam.
+         * The cost is that a Fit clip gets cropped when the screen turns or unfolds.
+         */
+        private fun videoScaleMode(): String =
+            if (activePlaylist == null) getScaleMode() else VIDEO_WALLPAPER_SCALE_MODE_ZOOM
+
+        /**
+         * A moving wallpaper takes the new brightness with its next frame. One that battery saver
+         * paused has no next frame, so it's drawn again now, and once more when the reveal is over.
+         */
+        private fun redrawForReveal() {
+            cancelRevealEnd()
+            if (!visible) return
+            currentHolder?.let { drawGifFrame(it) }
+            if (!motionPausedForPowerSave) return
+            try { player?.let { it.seekTo(it.currentPosition) } } catch (_: Exception) {}
+            if (!dimming.isRevealing) return
+            val runnable = Runnable {
+                revealEndRunnable = null
+                redrawForReveal()
+            }
+            revealEndRunnable = runnable
+            recoveryHandler.postDelayed(runnable, LiveWallpaperDimming.REVEAL_DURATION_MS + 50L)
+        }
+
+        private fun cancelRevealEnd() {
+            revealEndRunnable?.let { recoveryHandler.removeCallbacks(it) }
+            revealEndRunnable = null
         }
 
         private fun loadColorPublicationFromPrefs() {
@@ -295,6 +350,10 @@ class VideoWallpaperService : WallpaperService() {
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
+            // The scaling mode follows a resized surface by itself, and the dim pass doesn't.
+            if (dimPassSize != null && dimPassSize != width to height) {
+                player?.let { applyDimPass(it, width, height) }
+            }
         }
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
@@ -309,6 +368,7 @@ class VideoWallpaperService : WallpaperService() {
             )
             loadColorPublicationFromPrefs()
             loadDimmingFromPrefs()
+            dimPassFailed = false
             initializePlayer(holder)
         }
 
@@ -357,6 +417,10 @@ class VideoWallpaperService : WallpaperService() {
                     currentHolder?.let { resumeGifPlayback(it) }
                     return
                 }
+                if (player != null && wantsDimPass() != (dimPassSize != null)) {
+                    currentHolder?.let { initializePlayer(it) }
+                    return
+                }
                 try {
                     player?.let {
                         if (!it.playWhenReady) {
@@ -371,6 +435,7 @@ class VideoWallpaperService : WallpaperService() {
             } else {
                 stopTelemetryHeartbeat()
                 stopPlaylistAdvance()
+                cancelRevealEnd()
                 pauseGifPlayback()
                 try { player?.pause() } catch (_: Exception) {}
                 publishVideoTelemetry()
@@ -418,7 +483,6 @@ class VideoWallpaperService : WallpaperService() {
                 }
                 refreshWallpaperColors(path, lastModified)
                 activeMediaType = "video"
-                val scaleMode = getScaleMode()
 
                 // Set surface to screen size — this is the canvas the user sees
                 val (sw, sh) = configureSurface(holder)
@@ -433,8 +497,7 @@ class VideoWallpaperService : WallpaperService() {
                 val built = videoWallpaperPlayerFactory(this@VideoWallpaperService)
                 player = built
                 built.addListener(playerListener)
-                built.setVideoSurface(holder.surface)
-                built.videoScalingMode = videoScalingModeFor(scaleMode)
+                attachVideoOutput(built, holder, sw, sh)
                 built.repeatMode = Player.REPEAT_MODE_ONE
                 built.setPlaybackSpeed(getPlaybackSpeed())
                 built.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)), resumeMs.toLong())
@@ -443,7 +506,7 @@ class VideoWallpaperService : WallpaperService() {
                 startPlaybackWatchdog()
 
                 if (BuildConfig.DEBUG) android.util.Log.d("VideoWPService",
-                    "Playing on ${sw}x${sh} screen, mode=$scaleMode, path=$path")
+                    "Playing on ${sw}x${sh} screen, mode=${getScaleMode()}, dimmed=${dimPassSize != null}, path=$path")
             } catch (e: Exception) {
                 if (BuildConfig.DEBUG) android.util.Log.e("VideoWPService", "Init failed: ${e.message}")
                 handlePlaybackFailure(
@@ -456,9 +519,6 @@ class VideoWallpaperService : WallpaperService() {
         /**
          * One player runs the whole list, so moving between clips never swaps a surface, and the
          * frame rate cap, the low battery cap and the visibility pause all stay in charge of it.
-         * The scaling stays on crop for every clip. A Fit clip was already drawn at the screen's size
-         * when it was prepared, so crop shows it whole, and no scaling change can land on a seam.
-         * The cost is that a Fit clip gets cropped when the screen turns or unfolds.
          */
         private fun initializePlaylistPlayer(holder: SurfaceHolder, playlist: VideoPlaylist) {
             try {
@@ -477,14 +537,13 @@ class VideoWallpaperService : WallpaperService() {
                 pendingResumePositionMs = 0
                 activeMediaType = "video"
                 activePlaylist = playlist
-                configureSurface(holder)
+                val (sw, sh) = configureSurface(holder)
                 configureFrameRate(holder)
                 publishVideoTelemetry()
                 val built = videoWallpaperPlayerFactory(this@VideoWallpaperService)
                 player = built
                 built.addListener(playerListener)
-                built.setVideoSurface(holder.surface)
-                built.videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                attachVideoOutput(built, holder, sw, sh)
                 built.repeatMode = videoPlaylistRepeatMode(playlist)
                 built.shuffleModeEnabled = playlist.shuffle
                 built.preloadConfiguration = ExoPlayer.PreloadConfiguration(VIDEO_PLAYLIST_PRELOAD_US)
@@ -840,7 +899,8 @@ class VideoWallpaperService : WallpaperService() {
 
         /**
          * Video and GIF hold a decoder, up to four posted Runnables at once (a list's
-         * timer stands in for the GIF's frame loop), and a power save receiver. Every
+         * timer stands in for the GIF's frame loop, and the end of a reveal is only waited
+         * for while both are paused), and a power save receiver. Every
          * one of them is engine-scoped, so all of them must be gone once the surface is.
          */
         override fun resourceSnapshot(): LiveWallpaperResourceSnapshot =
@@ -853,6 +913,7 @@ class VideoWallpaperService : WallpaperService() {
                     watchdogRunnable,
                     pendingRebuild,
                     playlistAdvanceRunnable,
+                    revealEndRunnable,
                 ).count { it != null },
                 broadcastReceivers = if (powerSaveReceiverRegistered) 1 else 0,
                 loaderThreads = colorLoader.outstanding,
@@ -869,7 +930,9 @@ class VideoWallpaperService : WallpaperService() {
                 playlistIndex = runCatching { player?.currentMediaItemIndex }.getOrNull() ?: playlistIndex
             }
             stopPlaylistAdvance()
+            cancelRevealEnd()
             activePlaylist = null
+            dimPassSize = null
             player?.apply {
                 try { removeListener(playerListener) } catch (_: Exception) {}
                 try { release() } catch (_: Exception) {}

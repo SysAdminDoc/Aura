@@ -6,22 +6,30 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import android.os.PowerManager
+import android.view.MotionEvent
 import android.view.Surface
+import android.view.SurfaceHolder
 import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DecoderCounters
+import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbMatrix
 import androidx.media3.exoplayer.ExoPlayer
+import com.freevibe.data.local.PreferencesManager
 import com.freevibe.service.soak.SoakSurfaceHolder
+import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import java.io.File
 import java.time.Duration
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,15 +96,15 @@ class VideoWallpaperEngineTest {
             }
         }
 
-        fun fail() = listener.captured.onPlayerError(
-            PlaybackException("decoder died", null, PlaybackException.ERROR_CODE_DECODING_FAILED),
-        )
+        fun fail(errorCode: Int = PlaybackException.ERROR_CODE_DECODING_FAILED) =
+            listener.captured.onPlayerError(PlaybackException("decoder died", null, errorCode))
     }
 
     @Before
     fun setUp() {
         file = File(context.filesDir, "wallpaper.mp4").apply { writeBytes(ByteArray(64)) }
         prefs().edit().putString("video_path", file.absolutePath).commit()
+        setDimmed(false)
         videoWallpaperPlayerFactory = { FakePlayer().also { players += it }.mock }
     }
 
@@ -413,6 +421,185 @@ class VideoWallpaperEngineTest {
         } finally {
             player.release()
         }
+    }
+
+    private fun setDimmed(enabled: Boolean) {
+        context.getSharedPreferences(WEATHER_WALLPAPER_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(LIVE_WALLPAPER_DIM_ENABLED_PREF, enabled).commit()
+    }
+
+    private fun FakePlayer.effects(): List<Effect> {
+        val captured = mutableListOf<List<Effect>>()
+        verify(atLeast = 1) { mock.setVideoEffects(capture(captured)) }
+        return captured.last()
+    }
+
+    /** What the dim pass multiplies the red channel by right now, asked the way the GL thread does. */
+    private fun List<Effect>.brightness(): Float =
+        filterIsInstance<RgbMatrix>().single().getMatrix(0L, false)[0]
+
+    private fun List<Effect>.sizeFor(clipWidth: Int, clipHeight: Int) =
+        filterIsInstance<Presentation>().single().configure(clipWidth, clipHeight)
+
+    private fun VideoWallpaperService.VideoEngine.doubleTap() {
+        // The test's clock starts at zero, where one tap would already look like the second of two.
+        idleFor(LiveWallpaperDimming.DOUBLE_TAP_TIMEOUT_MS)
+        repeat(2) {
+            val tap = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 10f, 10f, 0)
+            onTouchEvent(tap)
+            tap.recycle()
+        }
+    }
+
+    @Test
+    fun `the dim setting darkens an MP4`() {
+        runBlocking { PreferencesManager(context).setLiveWallpaperDimEnabled(true) }
+
+        engine().showOnScreen()
+
+        val player = players.single()
+        assertEquals(1f - LiveWallpaperDimming.DEFAULT_DIM_AMOUNT, player.effects().brightness(), 0.001f)
+        verify { player.mock.setVideoSurfaceHolder(holder) }
+        assertTrue(player.wantsToPlay)
+    }
+
+    @Test
+    fun `a video that isn't dimmed never pays for the GL pass`() {
+        engine().showOnScreen()
+
+        verify(exactly = 0) { players.single().mock.setVideoEffects(any()) }
+        verify(exactly = 0) { players.single().mock.setVideoSurfaceHolder(any<SurfaceHolder>()) }
+    }
+
+    @Test
+    fun `a double tap shows a dimmed video at full brightness and then dims it again`() {
+        setDimmed(true)
+        val engine = engine()
+        engine.showOnScreen()
+        val player = players.single()
+        val effects = player.effects()
+        clearMocks(player.mock, answers = false)
+
+        engine.doubleTap()
+        assertEquals(1f, effects.brightness(), 0.001f)
+
+        idleFor(LiveWallpaperDimming.REVEAL_DURATION_MS + 50L)
+        assertEquals(1f - LiveWallpaperDimming.DEFAULT_DIM_AMOUNT, effects.brightness(), 0.001f)
+        verify(exactly = 0) { player.mock.seekTo(any<Long>()) }
+        assertEquals(1, players.size)
+    }
+
+    @Test
+    fun `a paused video is drawn again when a double tap reveals it and when the reveal ends`() {
+        setDimmed(true)
+        val engine = engine()
+        engine.showOnScreen()
+        val player = players.single()
+        player.position = 1_200L
+        setPowerSave(true)
+
+        engine.doubleTap()
+        verify(exactly = 1) { player.mock.seekTo(1_200L) }
+
+        idleFor(LiveWallpaperDimming.REVEAL_DURATION_MS + 50L)
+        verify(exactly = 2) { player.mock.seekTo(1_200L) }
+        assertFalse("battery saver still holds the picture", player.wantsToPlay)
+
+        engine.onSurfaceDestroyed(holder)
+        engine.onDestroy()
+        assertTrue(engine.resourceSnapshot().isDrained)
+    }
+
+    @Test
+    fun `turning dimming on or off is picked up on the way back to the wallpaper`() {
+        val engine = engine()
+        engine.showOnScreen()
+
+        engine.onVisibilityChanged(false)
+        setDimmed(true)
+        engine.onVisibilityChanged(true)
+        assertEquals(2, players.size)
+        verify { players.first().mock.release() }
+        players.last().effects()
+
+        engine.onVisibilityChanged(false)
+        setDimmed(false)
+        engine.onVisibilityChanged(true)
+        assertEquals(3, players.size)
+        verify(exactly = 0) { players.last().mock.setVideoEffects(any()) }
+    }
+
+    @Test
+    fun `a phone that can't run the dim pass still plays the video`() {
+        setDimmed(true)
+        val engine = engine()
+        engine.showOnScreen()
+
+        players.single().fail(PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED)
+        idleFor(VideoWallpaperRecovery.backoffMs(1))
+
+        assertEquals(2, players.size)
+        verify(exactly = 0) { players.last().mock.setVideoEffects(any()) }
+        assertTrue(players.last().wantsToPlay)
+
+        engine.onVisibilityChanged(false)
+        engine.onVisibilityChanged(true)
+        assertEquals("the failed pass must not be tried again on every look", 2, players.size)
+    }
+
+    @Test
+    fun `a broken decoder doesn't cost the dimming`() {
+        setDimmed(true)
+        engine().showOnScreen()
+
+        players.single().fail()
+        idleFor(VideoWallpaperRecovery.backoffMs(1))
+
+        assertEquals(1f - LiveWallpaperDimming.DEFAULT_DIM_AMOUNT, players.last().effects().brightness(), 0.001f)
+    }
+
+    @Test
+    fun `the dim pass fills the screen and follows a resized surface`() {
+        setDimmed(true)
+        val engine = engine()
+        engine.showOnScreen()
+        val player = players.single()
+        val first = player.effects().sizeFor(1920, 1080)
+        engine.onSurfaceChanged(holder, 1, first.width, first.height)
+        verify(exactly = 1) { player.mock.setVideoEffects(any()) }
+
+        engine.onSurfaceChanged(holder, 1, 2000, 900)
+
+        val resized = player.effects().sizeFor(1920, 1080)
+        assertEquals(2000 to 900, resized.width to resized.height)
+        assertEquals(1, players.size)
+    }
+
+    @Test
+    fun `dimming a playlist keeps one player and its battery saver pause`() {
+        storePlaylist()
+        setDimmed(true)
+        engine().showOnScreen()
+        val player = players.single()
+        assertEquals(1f - LiveWallpaperDimming.DEFAULT_DIM_AMOUNT, player.effects().brightness(), 0.001f)
+
+        setPowerSave(true)
+        assertFalse(player.wantsToPlay)
+        setPowerSave(false)
+        assertTrue(player.wantsToPlay)
+        assertEquals(1, players.size)
+    }
+
+    @Test
+    fun `an HDR clip is dimmed in linear light and keeps its alpha`() {
+        val sdr = videoDimMatrix(0.75f, useHdr = false)
+        val hdr = videoDimMatrix(0.75f, useHdr = true)
+
+        assertEquals(0.75f, sdr[5], 0.001f)
+        assertEquals(0.531f, hdr[10], 0.01f)
+        assertEquals(1f, sdr[15], 0f)
+        assertEquals(1f, hdr[15], 0f)
+        assertEquals(1f, videoDimMatrix(1f, useHdr = true)[0], 0f)
     }
 
     private fun storePlaylist(

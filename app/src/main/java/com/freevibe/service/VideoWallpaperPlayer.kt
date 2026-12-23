@@ -1,14 +1,20 @@
 package com.freevibe.service
 
 import android.content.Context
+import android.opengl.Matrix
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Effect
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbMatrix
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import kotlin.math.pow
 
 /**
  * Buffers stay small on purpose. MediaPlayer kept its samples in the media server,
@@ -24,6 +30,9 @@ internal const val VIDEO_WALLPAPER_TARGET_BUFFER_BYTES = 16 * 1024 * 1024
 
 private const val ALLOWED_JOINING_TIME_MS = 2_000L
 private const val MAX_DROPPED_FRAMES_TO_NOTIFY = 50
+
+/** Close enough to every video transfer curve to dim an HDR clip as much as an SDR one. */
+private const val LINEAR_LIGHT_GAMMA = 2.2f
 
 /** Builds the engine's player. Tests swap it so they can drive the engine without a decoder. */
 internal var videoWallpaperPlayerFactory: (Context) -> ExoPlayer = ::buildVideoWallpaperPlayer
@@ -66,6 +75,45 @@ internal fun buildVideoWallpaperPlayer(context: Context): ExoPlayer {
             videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
         }
 }
+
+/**
+ * A decoder draws straight onto the wallpaper's surface, where no canvas can put a dim layer over
+ * it, so a dimmed video takes a GL pass on the way there. The pass ignores the player's scaling
+ * mode, so the crop happens in it too. It asks [dimming] about every frame, which is how a
+ * double-tap brings the full picture back without touching the player.
+ */
+@OptIn(UnstableApi::class)
+internal fun videoDimEffects(
+    width: Int,
+    height: Int,
+    scaleMode: String,
+    dimming: LiveWallpaperDimming,
+): List<Effect> = listOf(
+    Presentation.createForWidthAndHeight(
+        width,
+        height,
+        if (scaleMode == VIDEO_WALLPAPER_SCALE_MODE_FIT) {
+            Presentation.LAYOUT_SCALE_TO_FIT
+        } else {
+            Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+        },
+    ),
+    RgbMatrix { _, useHdr -> videoDimMatrix(dimming.brightness(), useHdr) },
+)
+
+/** SDR frames keep their gamma through the pass, and HDR ones are linear light by then. */
+internal fun videoDimMatrix(brightness: Float, useHdr: Boolean): FloatArray {
+    val scale = if (useHdr) brightness.pow(LINEAR_LIGHT_GAMMA) else brightness
+    return FloatArray(16).also {
+        Matrix.setIdentityM(it, 0)
+        Matrix.scaleM(it, 0, scale, scale, scale)
+    }
+}
+
+/** True when the dim pass is what broke, rather than the clip or its decoder. */
+internal fun PlaybackException.isVideoDimPassFailure(): Boolean =
+    errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED ||
+        errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
 
 /**
  * Every frame the decoder has handed back, however it was used. A slow device can drop

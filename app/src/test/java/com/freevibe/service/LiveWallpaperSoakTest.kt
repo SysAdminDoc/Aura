@@ -120,7 +120,9 @@ class LiveWallpaperSoakTest {
             LiveWallpaperSoakTarget.WEATHER,
             LiveWallpaperSoakTarget.PARALLAX,
             -> file.writeBytes(pngBytes(IMAGE_WIDTH, IMAGE_HEIGHT))
-            LiveWallpaperSoakTarget.VIDEO -> file.writeBytes(ByteArray(64) { it.toByte() })
+            LiveWallpaperSoakTarget.VIDEO,
+            LiveWallpaperSoakTarget.VIDEO_DIMMED,
+            -> file.writeBytes(ByteArray(64) { it.toByte() })
             LiveWallpaperSoakTarget.VIDEO_PLAYLIST -> soakPlaylistClips(file).forEach { clip ->
                 clip.writeBytes(ByteArray(64) { it.toByte() })
             }
@@ -299,6 +301,7 @@ class LiveWallpaperSoakTest {
             LiveWallpaperSoakTarget.VIDEO to listOf("players", "frameCallbacks", "broadcastReceivers"),
             LiveWallpaperSoakTarget.GIF to listOf("frameCallbacks", "broadcastReceivers"),
             LiveWallpaperSoakTarget.VIDEO_PLAYLIST to listOf("players", "frameCallbacks", "broadcastReceivers"),
+            LiveWallpaperSoakTarget.VIDEO_DIMMED to listOf("players", "frameCallbacks", "broadcastReceivers"),
             LiveWallpaperSoakTarget.WEATHER to listOf("frameCallbacks", "loaderThreads"),
             LiveWallpaperSoakTarget.PARALLAX to
                 listOf("frameCallbacks", "sensorListeners", "loaderThreads"),

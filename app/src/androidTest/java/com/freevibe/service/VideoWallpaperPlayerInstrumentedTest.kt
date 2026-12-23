@@ -11,13 +11,16 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
+import android.view.MotionEvent
 import android.view.Surface
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -219,6 +222,63 @@ class VideoWallpaperPlayerInstrumentedTest {
         assertTrue("the picture stood still for " + longest + " ms", longest < LONGEST_GAP_MS)
     }
 
+    /** The dim pass as the engine sets it up, with the surface size handed over the way a holder does. */
+    private fun dimmed(player: ExoPlayer, dimming: LiveWallpaperDimming, width: Int, height: Int) {
+        player.repeatMode = Player.REPEAT_MODE_ONE
+        player.setVideoEffects(videoDimEffects(width, height, VIDEO_WALLPAPER_SCALE_MODE_ZOOM, dimming))
+        player.createMessage { type, payload -> player.getRenderer(0).handleMessage(type, payload) }
+            .setType(Renderer.MSG_SET_VIDEO_OUTPUT_RESOLUTION)
+            .setPayload(Size(width, height))
+            .send()
+    }
+
+    @Test
+    fun aDimmedVideoIsDarkerEveryFrameAndLoopsAsCleanly() {
+        val plain = play(clip(LOOP_CLIP), 320, 180, playMs = CLIP_MS + STARTUP_MS)
+        val dimmed = play(listOf(clip(LOOP_CLIP)), 320, 180, playMs = LOOPS * CLIP_MS + STARTUP_MS) {
+            dimmed(it, LiveWallpaperDimming(), 320, 180)
+        }
+
+        assertNull(plain.error)
+        assertNull("the dim pass must play: " + dimmed.error, dimmed.error)
+        assertTrue("only " + dimmed.frames.size + " frames", dimmed.frames.size > LOOPS * CLIP_FRAMES / 2)
+        val ratio = dimmed.frames.map { it.brightness }.average() / plain.frames.map { it.brightness }.average()
+        val longest = dimmed.frames.zipWithNext { a, b -> b.atMs - a.atMs }.max()
+        Log.i(TAG, "dimmed frames=" + dimmed.frames.size + " ratio=" + ratio + " longestGapMs=" + longest)
+        assertTrue("expected about 0.75 of the brightness, got $ratio", ratio in 0.68..0.82)
+        assertTrue("the picture stood still for $longest ms", longest < LONGEST_GAP_MS)
+        assertTrue("the watchdog's count must keep moving", dimmed.decoded > 0)
+    }
+
+    @Test
+    fun aDoubleTapShowsADimmedVideoAtFullBrightness() {
+        val dimming = LiveWallpaperDimming()
+        val reveal = Handler(instrumentation.targetContext.mainLooper)
+        reveal.postDelayed({
+            repeat(2) {
+                val tap = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 10f, 10f, 0)
+                dimming.onTouchEvent(tap)
+                tap.recycle()
+            }
+        }, REVEAL_AFTER_MS)
+
+        val playback = play(
+            listOf(clip(LOOP_CLIP)),
+            320,
+            180,
+            playMs = REVEAL_AFTER_MS + LiveWallpaperDimming.REVEAL_DURATION_MS + CLIP_MS,
+        ) { dimmed(it, dimming, 320, 180) }
+
+        assertNull(playback.error)
+        val start = playback.frames.first().atMs
+        val before = playback.frames.filter { it.atMs - start < REVEAL_AFTER_MS / 2 }.map { it.brightness }.average()
+        val brightest = playback.frames.maxOf { it.brightness }
+        val end = playback.frames.takeLast(10).map { it.brightness }.average()
+        Log.i(TAG, "reveal before=$before brightest=$brightest end=$end")
+        assertTrue("the reveal never showed: $before then $brightest", brightest > before * 1.15)
+        assertTrue("the picture stayed bright: $end", end < brightest * 0.9)
+    }
+
     @Test
     fun aClipsAudioIsNeverSelected() {
         val playback = play(clip(LOOP_CLIP), 320, 180, playMs = 1_000L)
@@ -266,6 +326,7 @@ class VideoWallpaperPlayerInstrumentedTest {
         const val SAMPLE_STEP = 8
         const val DARK_BELOW = 30.0
         const val LONGEST_GAP_MS = 250L
+        const val REVEAL_AFTER_MS = 2_500L
     }
 
     /**

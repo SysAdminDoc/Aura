@@ -94,7 +94,9 @@ class LiveWallpaperSoakInstrumentedTest {
     private fun writeMedia(file: File, target: LiveWallpaperSoakTarget, generation: Int) {
         when (target) {
             LiveWallpaperSoakTarget.GIF -> file.writeBytes(GIF_BYTES)
-            LiveWallpaperSoakTarget.VIDEO ->
+            LiveWallpaperSoakTarget.VIDEO,
+            LiveWallpaperSoakTarget.VIDEO_DIMMED,
+            ->
                 if (generation % 2 == 0) {
                     instrumentation.context.assets.open(REAL_CLIP_ASSET).use { input ->
                         file.outputStream().use { input.copyTo(it) }
