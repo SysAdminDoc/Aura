@@ -453,6 +453,10 @@ class PreferencesManager @Inject constructor(
     val soundProfileLastAppliedId: Flow<String> = get(Keys.SOUND_PROFILE_LAST_APPLIED_ID, "")
     suspend fun setSoundProfileLastAppliedId(id: String) = set(Keys.SOUND_PROFILE_LAST_APPLIED_ID, id)
 
+    /** Notes [id] as the profile last applied while [stillCurrent] holds for the stored profiles; see [setWhile]. */
+    suspend fun markSoundProfileApplied(id: String, stillCurrent: (String) -> Boolean): Boolean =
+        setWhile(Keys.SOUND_PROFILES_JSON, stillCurrent, Keys.SOUND_PROFILE_LAST_APPLIED_ID, id)
+
     /** The sounds a profile replaced, kept so it can give them back; see PreProfileSound. Blank when none is replaced. */
     val soundProfilePreviousSoundsJson: Flow<String> = get(Keys.SOUND_PROFILE_PREVIOUS_SOUNDS_JSON, "")
     suspend fun setSoundProfilePreviousSoundsJson(json: String) = set(Keys.SOUND_PROFILE_PREVIOUS_SOUNDS_JSON, json)
@@ -490,6 +494,10 @@ class PreferencesManager @Inject constructor(
     suspend fun setWallpaperPackJson(json: String) = set(Keys.WALLPAPER_PACK_JSON, json)
     val wallpaperPackLastAppliedDaypart: Flow<String> = get(Keys.WALLPAPER_PACK_LAST_DAYPART, "")
     suspend fun setWallpaperPackLastAppliedDaypart(daypart: String) = set(Keys.WALLPAPER_PACK_LAST_DAYPART, daypart)
+
+    /** Notes [daypart] as what the pack last applied while [stillCurrent] holds for the stored pack; see [setWhile]. */
+    suspend fun markWallpaperPackApplied(daypart: String, stillCurrent: (String) -> Boolean): Boolean =
+        setWhile(Keys.WALLPAPER_PACK_JSON, stillCurrent, Keys.WALLPAPER_PACK_LAST_DAYPART, daypart)
 
     /**
      * Stores every key a theme-pack import changes in one edit. A null value leaves that key alone, and
@@ -1069,6 +1077,24 @@ class PreferencesManager @Inject constructor(
 
     private suspend fun <T> set(key: Preferences.Key<T>, value: T) {
         dataStore.edit { it[key] = value }
+    }
+
+    /**
+     * Stores [value] only while what is stored under [source] passes [stillCurrent], and says whether
+     * it did. The look and the write are one edit, so a save can't slip in between them.
+     */
+    private suspend fun setWhile(
+        source: Preferences.Key<String>,
+        stillCurrent: (String) -> Boolean,
+        key: Preferences.Key<String>,
+        value: String,
+    ): Boolean {
+        var stored = false
+        dataStore.edit { values ->
+            stored = stillCurrent(values[source].orEmpty())
+            if (stored) values[key] = value
+        }
+        return stored
     }
 
     internal fun providerCredential(

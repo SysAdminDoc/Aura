@@ -20,10 +20,13 @@ import com.freevibe.ui.screens.settings.SettingsMediaDelegate
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -253,6 +256,43 @@ class SoundProfileHandBackTest {
     }
 
     @Test
+    fun `a profile edited while its sounds are being set is heard in the same run`() = runBlocking {
+        useProfiles(night.copy(notificationUri = quietChime))
+        val edited = night.copy(ringtoneUri = pickedByHand, notificationUri = pickedByHand)
+        store.onNextSet { runBlocking { saveInSettings(edited) } }
+
+        runWorker()
+
+        assertEquals(pickedByHand, store.current(SoundShuffleTarget.RINGTONE))
+        assertEquals(pickedByHand, store.current(SoundShuffleTarget.NOTIFICATION))
+        assertEquals(night.id, prefs.soundProfileLastAppliedId.first())
+        val replaced = parsePreProfileSounds(prefs.soundProfilePreviousSoundsJson.first())
+        assertEquals("what comes back is still the first ringtone", stock, replaced[SoundShuffleTarget.RINGTONE]?.previous)
+        assertEquals(stockChime, replaced[SoundShuffleTarget.NOTIFICATION]?.previous)
+    }
+
+    @Test
+    fun `the run an edit asks for waits for the one already going`() = runBlocking {
+        useProfiles(night.copy(notificationUri = quietChime))
+        val edited = night.copy(ringtoneUri = pickedByHand, notificationUri = pickedByHand)
+        var second: Job? = null
+        store.onNextSet {
+            runBlocking {
+                saveInSettings(edited)
+                second = CoroutineScope(Dispatchers.Default).launch { runWorker() }
+                // Long enough for a run that doesn't wait to finish in the middle of this one.
+                withTimeoutOrNull(1_000L) { second?.join() }
+            }
+        }
+
+        runWorker()
+        second!!.join()
+
+        assertEquals(pickedByHand, store.current(SoundShuffleTarget.RINGTONE))
+        assertEquals("the first run must not have the last word", pickedByHand, store.current(SoundShuffleTarget.NOTIFICATION))
+    }
+
+    @Test
     fun `turning the switch off in Settings stops the schedule and asks for the last run`() = runBlocking {
         useProfiles(night)
         enqueueWaiting()
@@ -270,6 +310,12 @@ class SoundProfileHandBackTest {
 
     private suspend fun useProfiles(vararg profiles: SoundProfile) =
         prefs.setSoundProfilesJson(serializeProfiles(profiles.toList()))
+
+    /** The two writes that saving a profile in Settings makes. */
+    private suspend fun saveInSettings(profile: SoundProfile) {
+        useProfiles(profile)
+        prefs.setSoundProfileLastAppliedId("")
+    }
 
     /** The same profile with a window that starts two hours from now, so it isn't on. */
     private fun offNow(profile: SoundProfile): SoundProfile {
@@ -321,10 +367,18 @@ class SoundProfileHandBackTest {
             .doWork()
 
     private class FakeSoundStore(val sounds: MutableMap<SoundShuffleTarget, String?>) : SystemSoundStore {
+        private var onNextSet: (() -> Unit)? = null
+
+        /** Runs [action] once, right after the next sound is set. */
+        fun onNextSet(action: () -> Unit) {
+            onNextSet = action
+        }
+
         override fun current(target: SoundShuffleTarget): String? = sounds[target]
 
         override fun set(target: SoundShuffleTarget, uri: String?) {
             sounds[target] = uri
+            onNextSet.also { onNextSet = null }?.invoke()
         }
 
         override fun isReadable(uri: String): Boolean = true

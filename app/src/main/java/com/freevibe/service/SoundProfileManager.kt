@@ -17,6 +17,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -94,50 +96,13 @@ class SoundProfileWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         return try {
-            val profiles = parseProfiles(prefs.soundProfilesJson.first())
-            if (!soundProfilesNeedWorker(prefs.soundProfilesEnabled.first(), profiles)) {
-                // Nothing here can change a sound any more. Give back what a profile changed, then
-                // stop waking up every 15 minutes. The marker goes too, so switching profiles back
-                // on inside the same window applies the profile again.
-                if (Settings.System.canWrite(applicationContext)) {
-                    handBackAll()
-                    clearLastAppliedId()
-                }
-                stopUnlessNeededAgain()
-                return Result.success()
+            // The run an edit asks for can start while the 15 minute one is still setting sounds. One
+            // at a time, so the older one can't put its sounds over the newer one's.
+            runs.withLock {
+                var result = applyActiveProfile()
+                while (result == null) result = applyActiveProfile()
+                result
             }
-
-            if (!Settings.System.canWrite(applicationContext)) {
-                receiptStore.recordFailure(
-                    uniqueWorkName = WORK_NAME,
-                    errorClass = "MissingPermission",
-                    deferralReason = "WRITE_SETTINGS not granted",
-                )
-                return Result.failure()
-            }
-
-            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            val active = activeProfileForHour(profiles, hour)
-            if (active == null) {
-                // The window is over, so the sounds go back to what they were. Clearing the dedup
-                // marker lets a single profile (e.g. night-only) apply again when its window comes
-                // around tomorrow.
-                handBackAll()
-                clearLastAppliedId()
-                receiptStore.recordSuccess(WORK_NAME)
-                return Result.success()
-            }
-
-            val lastAppliedId = prefs.soundProfileLastAppliedId.first()
-            if (lastAppliedId == active.id) {
-                receiptStore.recordSuccess(WORK_NAME)
-                return Result.success()
-            }
-
-            applyProfile(active)
-            prefs.setSoundProfileLastAppliedId(active.id)
-            receiptStore.recordSuccess(WORK_NAME)
-            Result.success()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             receiptStore.recordFailure(
@@ -147,6 +112,60 @@ class SoundProfileWorker @AssistedInject constructor(
             )
             Result.retry()
         }
+    }
+
+    /**
+     * Applies the profile for this hour unless that's already done. Null when that profile was changed
+     * meanwhile, so another look is due right away.
+     */
+    private suspend fun applyActiveProfile(): Result? {
+        val profiles = parseProfiles(prefs.soundProfilesJson.first())
+        if (!soundProfilesNeedWorker(prefs.soundProfilesEnabled.first(), profiles)) {
+            // Nothing here can change a sound any more. Give back what a profile changed, then
+            // stop waking up every 15 minutes. The marker goes too, so switching profiles back
+            // on inside the same window applies the profile again.
+            if (Settings.System.canWrite(applicationContext)) {
+                handBackAll()
+                clearLastAppliedId()
+            }
+            stopUnlessNeededAgain()
+            return Result.success()
+        }
+
+        if (!Settings.System.canWrite(applicationContext)) {
+            receiptStore.recordFailure(
+                uniqueWorkName = WORK_NAME,
+                errorClass = "MissingPermission",
+                deferralReason = "WRITE_SETTINGS not granted",
+            )
+            return Result.failure()
+        }
+
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val active = activeProfileForHour(profiles, hour)
+        if (active == null) {
+            // The window is over, so the sounds go back to what they were. Clearing the dedup
+            // marker lets a single profile (e.g. night-only) apply again when its window comes
+            // around tomorrow.
+            handBackAll()
+            clearLastAppliedId()
+            receiptStore.recordSuccess(WORK_NAME)
+            return Result.success()
+        }
+
+        val lastAppliedId = prefs.soundProfileLastAppliedId.first()
+        if (lastAppliedId == active.id) {
+            receiptStore.recordSuccess(WORK_NAME)
+            return Result.success()
+        }
+
+        applyProfile(active)
+        val marked = prefs.markSoundProfileApplied(active.id) { stored ->
+            activeProfileForHour(parseProfiles(stored), hour) == active
+        }
+        if (!marked) return null
+        receiptStore.recordSuccess(WORK_NAME)
+        return Result.success()
     }
 
     /**
@@ -236,6 +255,8 @@ class SoundProfileWorker @AssistedInject constructor(
     companion object {
         const val WORK_NAME = "sound_profile"
         private const val RUN_NOW_WORK_NAME = "sound_profile_now"
+
+        private val runs = Mutex()
 
         /**
          * Schedules the worker when a profile can change a sound, and cancels it when none can. The

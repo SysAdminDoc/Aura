@@ -24,12 +24,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * A wallpaper picked for the 24H pack is saved by the settings view model's scope, which outlives
@@ -104,11 +107,45 @@ class WallpaperPackSlotSaveTest {
         assertEquals("beach.jpg", parsePack(prefs.wallpaperPackJson.first())!!.slotFor(Daypart.DAY)?.label)
     }
 
+    @Test
+    fun `leaving Settings while the file's name is read still saves the pick`() = runBlocking {
+        // The read access was taken before the pick got here. Dropping the pick would keep it for good.
+        Robolectric.setupContentProvider(SlowNames::class.java, SLOW_AUTHORITY)
+
+        val pick = delegate().setWallpaperPackSlot(Daypart.DAY, Uri.parse("content://$SLOW_AUTHORITY/1"), "Wallpaper")
+        assertTrue(SlowNames.asked.await(10, TimeUnit.SECONDS))
+        settingsScope.cancel()
+        SlowNames.answer.countDown()
+        pick.join()
+
+        assertEquals("beach.jpg", parsePack(prefs.wallpaperPackJson.first())?.slotFor(Daypart.DAY)?.label)
+    }
+
     private fun delegate() =
         SettingsMediaDelegate(context, prefs, settingsScope, mockk<PickedFileGrants>(relaxed = true))
 
+    /** One that takes its time, like a cloud drive with a poor connection. */
+    class SlowNames : NamedFiles() {
+        override fun query(
+            uri: Uri,
+            projection: Array<out String>?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+            sortOrder: String?,
+        ): Cursor {
+            asked.countDown()
+            answer.await(10, TimeUnit.SECONDS)
+            return super.query(uri, projection, selection, selectionArgs, sortOrder)
+        }
+
+        companion object {
+            val asked = CountDownLatch(1)
+            val answer = CountDownLatch(1)
+        }
+    }
+
     /** A document provider that answers the one question the editor asks: what is this file called. */
-    class NamedFiles : ContentProvider() {
+    open class NamedFiles : ContentProvider() {
         override fun onCreate() = true
 
         override fun query(
@@ -127,5 +164,6 @@ class WallpaperPackSlotSaveTest {
 
     private companion object {
         const val NAMED_AUTHORITY = "com.freevibe.test.named"
+        const val SLOW_AUTHORITY = "com.freevibe.test.slow"
     }
 }

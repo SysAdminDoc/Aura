@@ -20,6 +20,7 @@ import com.freevibe.service.WallpaperClockOverlayMode
 import com.freevibe.service.WallpaperClockOverlayPosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -186,11 +187,14 @@ internal class SettingsMediaDelegate(
 
     /**
      * Puts a picked wallpaper in the pack. This runs here and not in the editor, so closing the
-     * editor right after a pick can't drop the wallpaper while its name is still being read.
+     * editor right after a pick can't drop the wallpaper while its name is still being read. Leaving
+     * Settings can't either: a dropped pick would keep its read access with nothing left to use it.
      */
     fun setWallpaperPackSlot(daypart: Daypart, uri: Uri, unnamedLabel: String) = scope.launch {
-        val label = withContext(Dispatchers.IO) { displayNameOf(context, uri) } ?: unnamedLabel
-        changePack { it.withSlot(daypart, uri.toString(), label) }
+        withContext(NonCancellable) {
+            val label = withContext(Dispatchers.IO) { displayNameOf(context, uri) } ?: unnamedLabel
+            changePack { it.withSlot(daypart, uri.toString(), label) }
+        }
     }
 
     private suspend fun changePack(edit: (WallpaperPack) -> WallpaperPack) = packChanges.withLock {

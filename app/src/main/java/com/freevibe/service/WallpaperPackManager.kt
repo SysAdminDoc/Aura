@@ -16,6 +16,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -153,104 +155,13 @@ class WallpaperPackWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         return try {
-            val packJson = prefs.wallpaperPackJson.first()
-            if (!shouldSchedulePack(prefs.wallpaperPackEnabled.first(), packJson)) {
-                // No slot can be applied, so stop waking up every 15 minutes for it.
-                stopUnlessNeededAgain()
-                return Result.success()
-            }
-            val pack = parsePack(packJson) ?: return Result.success()
-
-            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            val slot = activeSlotForHour(pack, hour)
-            if (slot == null || slot.wallpaperUri.isBlank()) {
-                // Clear the dedup marker so a partial pack (e.g. morning-only) is
-                // re-applied when its daypart comes around again tomorrow.
-                if (prefs.wallpaperPackLastAppliedDaypart.first().isNotBlank()) {
-                    prefs.setWallpaperPackLastAppliedDaypart("")
-                }
-                receiptStore.recordSuccess(WORK_NAME)
-                return Result.success()
-            }
-
-            val lastAppliedDaypart = prefs.wallpaperPackLastAppliedDaypart.first()
-            if (lastAppliedDaypart == slot.daypart.name) {
-                receiptStore.recordSuccess(WORK_NAME)
-                return Result.success()
-            }
-            if (lastAppliedDaypart == needsRepickMarker(slot.daypart)) {
-                // Already reported. Picking the picture again clears the marker, and until then the
-                // receipt keeps saying why nothing changed.
-                return Result.success()
-            }
-
-            val target = slotTarget(pack, slot)
-
-            if (rotationExclusions.isExcluded(rotationIdentityForLocator(slot.wallpaperUri, slot.label))) {
-                receiptStore.recordFailure(
-                    uniqueWorkName = WORK_NAME,
-                    errorClass = "RotationItemExcluded",
-                    deferralReason = "The ${slot.daypart.displayName.lowercase()} wallpaper is excluded. Restore it in Settings, Rotation exclusions.",
-                )
-                return Result.success()
-            }
-
-            if (isWebLocator(slot.wallpaperUri)) {
-                if (!isImportedProviderMediaUrl(slot.wallpaperUri)) {
-                    // A web address is fetched with nobody looking, so it has to be on a provider's own
-                    // host. Asking again can't change where this one points, so this time of day is
-                    // left alone until the picture is picked again, the way a lost grant is.
-                    prefs.setWallpaperPackLastAppliedDaypart(needsRepickMarker(slot.daypart))
-                    receiptStore.recordFailure(
-                        uniqueWorkName = WORK_NAME,
-                        errorClass = "WallpaperAddressRefused",
-                        deferralReason = "The ${slot.daypart.displayName.lowercase()} wallpaper is at a web address " +
-                            "that isn't one of Aura's sources. Pick it again in Settings, Edit 24H pack.",
-                    )
-                    return Result.success()
-                }
-                // The work carries no network constraint, so a picture on the phone applies offline.
-                // A picture that has to be fetched asks here first, which is also where Wi-Fi only holds.
-                val access = network.access(wifiOnly = prefs.autoWallpaperRequiresWiFiOnly.first())
-                if (access != RotationNetworkAccess.ALLOWED) {
-                    // Neither a failure nor an apply. The marker stays as it is, so the next run asks again.
-                    receiptStore.recordDeferred(WORK_NAME, packHoldReason(slot.daypart, access))
-                    return Result.success()
+            // Two runs can overlap when a restore replaces the schedule. One at a time, so the older
+            // one can't put its picture over the newer one's.
+            runs.withLock {
+                while (applyActiveSlot()) {
+                    // The pack was changed while its picture was being applied, so look again.
                 }
             }
-
-            applySlot(slot, target)
-                .onSuccess {
-                    prefs.setWallpaperPackLastAppliedDaypart(slot.daypart.name)
-                    receiptStore.recordSuccess(WORK_NAME)
-                }
-                .onFailure { e ->
-                    val lostAccess = isLostAccess(e)
-                    if (lostAccess && !stillInPack(slot)) {
-                        // The picture was replaced or removed while this run was opening it, and its
-                        // grant went with it. That save cleared the marker, so the next run applies
-                        // what the pack holds now and there is nothing to report.
-                        return@onFailure
-                    }
-                    if (lostAccess) {
-                        // A restored pack, or access the user took away. The grant won't come back by
-                        // itself, so this time of day is left alone until the picture is picked again.
-                        prefs.setWallpaperPackLastAppliedDaypart(needsRepickMarker(slot.daypart))
-                        receiptStore.recordFailure(
-                            uniqueWorkName = WORK_NAME,
-                            errorClass = "SecurityException",
-                            deferralReason = "Aura can no longer open the ${slot.daypart.displayName.lowercase()} " +
-                                "wallpaper. Pick it again in Settings, Edit 24H pack.",
-                        )
-                    } else {
-                        receiptStore.recordFailure(
-                            uniqueWorkName = WORK_NAME,
-                            errorClass = e.javaClass.simpleName,
-                            deferralReason = e.message ?: "apply failed",
-                        )
-                    }
-                }
-
             Result.success()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -262,6 +173,112 @@ class WallpaperPackWorker @AssistedInject constructor(
             Result.retry()
         }
     }
+
+    /**
+     * Applies the picture for this time of day unless that's already done. True when the pack was
+     * changed meanwhile and no longer has that picture there, so another look is due right away.
+     */
+    private suspend fun applyActiveSlot(): Boolean {
+        val packJson = prefs.wallpaperPackJson.first()
+        if (!shouldSchedulePack(prefs.wallpaperPackEnabled.first(), packJson)) {
+            // No slot can be applied, so stop waking up every 15 minutes for it.
+            stopUnlessNeededAgain()
+            return false
+        }
+        val pack = parsePack(packJson) ?: return false
+
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val slot = activeSlotForHour(pack, hour)
+        if (slot == null || slot.wallpaperUri.isBlank()) {
+            // Clear the dedup marker so a partial pack (e.g. morning-only) is
+            // re-applied when its daypart comes around again tomorrow.
+            if (prefs.wallpaperPackLastAppliedDaypart.first().isNotBlank()) {
+                prefs.setWallpaperPackLastAppliedDaypart("")
+            }
+            receiptStore.recordSuccess(WORK_NAME)
+            return false
+        }
+
+        val lastAppliedDaypart = prefs.wallpaperPackLastAppliedDaypart.first()
+        if (lastAppliedDaypart == slot.daypart.name) {
+            receiptStore.recordSuccess(WORK_NAME)
+            return false
+        }
+        if (lastAppliedDaypart == needsRepickMarker(slot.daypart)) {
+            // Already reported. Picking the picture again clears the marker, and until then the
+            // receipt keeps saying why nothing changed.
+            return false
+        }
+
+        val target = slotTarget(pack, slot)
+
+        if (rotationExclusions.isExcluded(rotationIdentityForLocator(slot.wallpaperUri, slot.label))) {
+            receiptStore.recordFailure(
+                uniqueWorkName = WORK_NAME,
+                errorClass = "RotationItemExcluded",
+                deferralReason = "The ${slot.daypart.displayName.lowercase()} wallpaper is excluded. Restore it in Settings, Rotation exclusions.",
+            )
+            return false
+        }
+
+        if (isWebLocator(slot.wallpaperUri)) {
+            if (!isImportedProviderMediaUrl(slot.wallpaperUri)) {
+                // A web address is fetched with nobody looking, so it has to be on a provider's own
+                // host. Asking again can't change where this one points, so this time of day is
+                // left alone until the picture is picked again, the way a lost grant is.
+                if (!markUnlessChanged(needsRepickMarker(slot.daypart), slot, target)) return true
+                receiptStore.recordFailure(
+                    uniqueWorkName = WORK_NAME,
+                    errorClass = "WallpaperAddressRefused",
+                    deferralReason = "The ${slot.daypart.displayName.lowercase()} wallpaper is at a web address " +
+                        "that isn't one of Aura's sources. Pick it again in Settings, Edit 24H pack.",
+                )
+                return false
+            }
+            // The work carries no network constraint, so a picture on the phone applies offline.
+            // A picture that has to be fetched asks here first, which is also where Wi-Fi only holds.
+            val access = network.access(wifiOnly = prefs.autoWallpaperRequiresWiFiOnly.first())
+            if (access != RotationNetworkAccess.ALLOWED) {
+                // Neither a failure nor an apply. The marker stays as it is, so the next run asks again.
+                receiptStore.recordDeferred(WORK_NAME, packHoldReason(slot.daypart, access))
+                return false
+            }
+        }
+
+        val error = applySlot(slot, target).exceptionOrNull()
+        when {
+            error == null -> {
+                if (!markUnlessChanged(slot.daypart.name, slot, target)) return true
+                receiptStore.recordSuccess(WORK_NAME)
+            }
+            isLostAccess(error) -> {
+                // A restored pack, or access the user took away. The grant won't come back by itself,
+                // so this time of day is left alone until the picture is picked again. A picture that
+                // was swapped out while this run was opening it lost its grant too, and that is
+                // nothing to report.
+                if (!markUnlessChanged(needsRepickMarker(slot.daypart), slot, target)) return true
+                receiptStore.recordFailure(
+                    uniqueWorkName = WORK_NAME,
+                    errorClass = "SecurityException",
+                    deferralReason = "Aura can no longer open the ${slot.daypart.displayName.lowercase()} " +
+                        "wallpaper. Pick it again in Settings, Edit 24H pack.",
+                )
+            }
+            else -> {
+                if (!stillInPack(prefs.wallpaperPackJson.first(), slot, target)) return true
+                receiptStore.recordFailure(
+                    uniqueWorkName = WORK_NAME,
+                    errorClass = error.javaClass.simpleName,
+                    deferralReason = error.message ?: "apply failed",
+                )
+            }
+        }
+        return false
+    }
+
+    /** Stores the dedup marker, unless the pack changed since [slot] was read. A marker then would hide the change. */
+    private suspend fun markUnlessChanged(marker: String, slot: DaypartSlot, target: WallpaperTarget): Boolean =
+        prefs.markWallpaperPackApplied(marker) { stored -> stillInPack(stored, slot, target) }
 
     /**
      * Applies the slot's picture. One on the phone is applied where it is. A web address is saved to
@@ -285,10 +302,13 @@ class WallpaperPackWorker @AssistedInject constructor(
         }
     }
 
-    /** True while the stored pack still names this picture for this time of day. */
-    private suspend fun stillInPack(slot: DaypartSlot): Boolean =
-        parsePack(prefs.wallpaperPackJson.first())?.slots.orEmpty()
-            .any { it.daypart == slot.daypart && it.wallpaperUri == slot.wallpaperUri }
+    /** True while [packJson] still puts this picture on this screen for this time of day. */
+    private fun stillInPack(packJson: String, slot: DaypartSlot, target: WallpaperTarget): Boolean {
+        val pack = parsePack(packJson) ?: return false
+        return pack.slots.any {
+            it.daypart == slot.daypart && it.wallpaperUri == slot.wallpaperUri && slotTarget(pack, it) == target
+        }
+    }
 
     /**
      * Cancels this schedule, then looks at the pack once more. A pack saved after the look that
@@ -305,6 +325,8 @@ class WallpaperPackWorker @AssistedInject constructor(
 
     companion object {
         const val WORK_NAME = "wallpaper_pack"
+
+        private val runs = Mutex()
 
         /** Where a slot fetched from a provider is held between the download and the apply. */
         internal const val STAGED_SLOT_FILE = "wallpaper_pack_slot.img"

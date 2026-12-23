@@ -10,6 +10,7 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.freevibe.data.local.PreferencesManager
+import com.freevibe.data.model.WallpaperTarget
 import com.freevibe.data.repository.RotationExclusionRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -127,17 +128,49 @@ class WallpaperPackWorkerTest {
     fun `a picture swapped out while the run was opening it isn't reported as lost`() = runBlocking {
         // The editor replaced every picture after this run had read the pack, and the old pictures
         // gave their grants back. The save had already cleared the marker.
-        val swapped = pack.copy(slots = pack.slots.map { it.copy(wallpaperUri = it.wallpaperUri + "-new") })
         coEvery { exclusions.isExcluded(any()) } coAnswers {
-            prefs.setWallpaperPackJson(serializePack(swapped))
+            prefs.setWallpaperPackJson(serializePack(repicked))
             false
         }
-        applyFailsWith(SecurityException("Permission Denial: opening provider"))
+        val opened = appliesWhile { locator ->
+            if (locator.endsWith("-new")) Result.success(Unit) else Result.failure(SecurityException("Permission Denial"))
+        }
 
         runWorker()
 
-        assertEquals("the next run should apply the new picture", "", prefs.wallpaperPackLastAppliedDaypart.first())
+        assertEquals("the new picture shows right away", listOf(false, true), opened.map { it.endsWith("-new") })
+        assertTrue(prefs.wallpaperPackLastAppliedDaypart.first() in Daypart.entries.map { it.name })
         verify(exactly = 0) { receipts.recordFailure(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a picture picked while the old one is being applied shows in the same run`() = runBlocking {
+        val opened = appliesWhile { locator ->
+            if (!locator.endsWith("-new")) {
+                // What saving a pick in the editor does.
+                prefs.setWallpaperPackJson(serializePack(repicked))
+                prefs.setWallpaperPackLastAppliedDaypart("")
+            }
+            Result.success(Unit)
+        }
+
+        runWorker()
+        runWorker()
+
+        assertEquals("the old one, then the pick, then nothing more", listOf(false, true), opened.map { it.endsWith("-new") })
+        assertTrue(prefs.wallpaperPackLastAppliedDaypart.first() in Daypart.entries.map { it.name })
+    }
+
+    @Test
+    fun `a screen picked while its picture is being applied counts as a change too`() = runBlocking {
+        val opened = appliesWhile {
+            prefs.setWallpaperPackJson(serializePack(pack.copy(target = WallpaperTarget.LOCK.name)))
+            Result.success(Unit)
+        }
+
+        runWorker()
+
+        assertEquals(2, opened.size)
     }
 
     @Test
@@ -288,6 +321,22 @@ class WallpaperPackWorkerTest {
         coEvery {
             applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns Result.success(Unit)
+    }
+
+    /** The pack after every picture in it was picked again. */
+    private val repicked = pack.copy(slots = pack.slots.map { it.copy(wallpaperUri = it.wallpaperUri + "-new") })
+
+    /** Lets a test do something in the middle of an apply. Returns the addresses the worker asked for, in order. */
+    private fun appliesWhile(answer: suspend (String) -> Result<Unit>): List<String> {
+        val opened = mutableListOf<String>()
+        coEvery {
+            applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } coAnswers {
+            val locator = firstArg<String>()
+            opened += locator
+            answer(locator)
+        }
+        return opened
     }
 
     private fun stagedFile(): File = File(context.cacheDir, WallpaperPackWorker.STAGED_SLOT_FILE)
