@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.freevibe.R
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
+import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
 import com.freevibe.data.model.WallpaperTarget
 import com.freevibe.data.repository.CommunityBlockedUser
 import com.freevibe.service.CommunityIdentitySummary
@@ -396,6 +397,7 @@ internal fun SourcePickerDialog(
         "discover" to stringResource(R.string.settings_dialogs_source_discover),
         "favorites" to stringResource(R.string.settings_dialogs_source_favorites),
         WALLPAPER_SOURCE_LOCAL_FOLDER to if (localFolderReady) stringResource(R.string.settings_dialogs_source_local_folder) else stringResource(R.string.settings_dialogs_source_local_folder_choose),
+        WALLPAPER_SOURCE_PATTERNS to stringResource(R.string.settings_dialogs_source_patterns),
         "wallhaven" to stringResource(R.string.settings_dialogs_source_wallhaven),
         "pixabay" to stringResource(R.string.settings_dialogs_source_pixabay),
         "bing" to stringResource(R.string.settings_dialogs_source_bing),
@@ -890,6 +892,7 @@ internal fun wallpaperRotationSourceLabel(
 internal fun wallpaperRotationSourceNameRes(source: String): Int? = when (source.normalizeWallpaperRotationSource()) {
     "discover" -> R.string.settings_dialogs_source_discover
     "favorites" -> R.string.settings_dialogs_source_favorites
+    WALLPAPER_SOURCE_PATTERNS -> R.string.settings_dialogs_source_patterns
     "wallhaven" -> R.string.settings_dialogs_source_wallhaven
     "pixabay" -> R.string.settings_dialogs_source_pixabay
     "bing" -> R.string.settings_dialogs_source_bing

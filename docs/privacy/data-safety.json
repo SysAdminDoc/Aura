@@ -595,6 +595,7 @@
       "storageLocation": "files/ai_wallpapers/",
       "sourcePaths": [
         "app/src/main/java/com/freevibe/data/repository/AiWallpaperRepository.kt",
+        "app/src/main/java/com/freevibe/data/repository/PatternWallpaperRepository.kt",
         "app/src/main/res/xml/backup_rules.xml",
         "app/src/main/res/xml/data_extraction_rules.xml",
         "docs/privacy/ai-generation.md"
@@ -603,7 +604,7 @@
       "collectionStatus": "localOnly",
       "sharingStatus": "userDirectedShare",
       "userControl": "Generated wallpaper disclosure, generated source switch, favorite removal cleanup, and Android clear-app-data.",
-      "retention": "Generated PNG files are capped to the most recent 50 outputs and saved generated favorites delete their app-private PNG after removal.",
+      "retention": "Generated PNG files are capped to the most recent 50 outputs and saved generated favorites delete their app-private PNG after removal. Patterns drawn on the phone keep the newest 10 plus those still in use.",
       "deletionPath": "Remove generated favorites, clear app data, or uninstall.",
       "backupExclusions": [
         {"domain": "file", "path": "ai_wallpapers/"}

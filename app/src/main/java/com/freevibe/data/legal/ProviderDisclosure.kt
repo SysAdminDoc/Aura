@@ -280,6 +280,18 @@ val providerDisclosures = listOf(
         userActions = "Preview, favorite, edit, apply, download, and share.",
         storeDisclosure = "First-party synthesized audio included under CC0 1.0.",
     ),
+    ProviderDisclosure(
+        source = ContentSource.PROCEDURAL,
+        displayName = "Aura patterns",
+        content = "Pattern wallpapers drawn on the phone",
+        status = ProviderStatus.LOCAL,
+        termsUrl = "https://github.com/SysAdminDoc/Aura/blob/main/LICENSE",
+        licenseSummary = "Made on the phone by Aura's own code; the picture is the user's",
+        attribution = "None needed. No provider, artist or AI model has a part in the picture.",
+        cachePolicy = "Kept in app-private storage while a favorite, collection, history entry or setting uses it.",
+        userActions = "Generate, preview, favorite, edit, apply, download, and share.",
+        storeDisclosure = "Drawn on the device from a pattern, colors and a number; nothing is sent or fetched.",
+    ),
     generatedWallpaperProviderDisclosure(),
     ProviderDisclosure(
         source = ContentSource.OPEN_METEO,
@@ -469,6 +481,14 @@ val providerRuntimeControls = listOf(
         status = ProviderRuntimeControlStatus.COVERED,
         currentControl = "Ships with app assets and curated metadata.",
         disabledBehavior = "No remote provider is contacted; removal requires changing bundled content metadata or assets.",
+        followUp = "None.",
+    ),
+    ProviderRuntimeControl(
+        source = ContentSource.PROCEDURAL,
+        surfaces = "Make a pattern screen and the Patterns rotation source.",
+        status = ProviderRuntimeControlStatus.NOT_APPLICABLE,
+        currentControl = "Nothing is drawn until the user opens the screen or picks the rotation source.",
+        disabledBehavior = "No remote provider is contacted; saved patterns stay on the phone.",
         followUp = "None.",
     ),
     ProviderRuntimeControl(

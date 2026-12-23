@@ -2,6 +2,7 @@ package com.freevibe.service
 
 import androidx.work.NetworkType
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
+import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -85,8 +86,9 @@ class AutoWallpaperConstraintsTest {
     }
 
     @Test
-    fun `sourceRequiresNetwork treats local folder as offline capable`() {
+    fun `sourceRequiresNetwork treats the local folder and patterns as offline capable`() {
         assertFalse(sourceRequiresNetwork(WALLPAPER_SOURCE_LOCAL_FOLDER))
+        assertFalse(sourceRequiresNetwork(WALLPAPER_SOURCE_PATTERNS))
         assertTrue(sourceRequiresNetwork("wallhaven"))
     }
 

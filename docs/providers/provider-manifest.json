@@ -285,6 +285,25 @@
       "endpointIds": []
     },
     {
+      "id": "PROCEDURAL",
+      "displayName": "Aura patterns",
+      "publicUrl": "https://github.com/SysAdminDoc/Aura/blob/main/LICENSE",
+      "publicSummary": "Pattern wallpapers drawn on the phone from a pattern and colors the user picks, with no network and no AI.",
+      "mediaTypes": ["WALLPAPER"],
+      "lifecycle": "LOCAL",
+      "defaultPriority": {"WALLPAPER": 95},
+      "credentialNeed": "NONE",
+      "buildFlavors": ["FULL", "FOSS"],
+      "releaseChannels": ["GITHUB", "PLAY"],
+      "permittedActions": ["GENERATE", "PREVIEW", "FAVORITE", "DOWNLOAD", "APPLY", "EDIT", "SHARE", "REMOVE_SAVED"],
+      "permission": "NONE",
+      "health": "OFFLINE",
+      "requiresAttribution": false,
+      "enabledByDefault": true,
+      "killSwitchKey": null,
+      "endpointIds": []
+    },
+    {
       "id": "AI_GENERATED",
       "displayName": "AI-generated",
       "publicUrl": "https://platform.stability.ai/legal",

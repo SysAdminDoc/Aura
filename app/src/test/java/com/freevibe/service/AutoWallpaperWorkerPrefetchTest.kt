@@ -31,9 +31,11 @@ import com.freevibe.data.model.presetsOf
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
+import com.freevibe.data.repository.PatternWallpaperRepository
 import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RotationCandidateSet
 import com.freevibe.data.repository.RotationExclusionRepository
+import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
 import com.freevibe.data.repository.WallpaperRepository
 import com.squareup.moshi.Moshi
 import io.mockk.coEvery
@@ -87,6 +89,7 @@ class AutoWallpaperWorkerPrefetchTest {
     private val favorites = mockk<FavoritesRepository>(relaxed = true)
     private val downloads = mockk<DownloadDao>()
     private val redditRepo = mockk<RedditRepository>()
+    private val patterns = mockk<PatternWallpaperRepository>()
 
     @Before
     fun setUp(): Unit = runBlocking {
@@ -427,6 +430,24 @@ class AutoWallpaperWorkerPrefetchTest {
             applier.applyByLocator(offlineCopy, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any())
         }
         coVerify(exactly = 1) { history.record(match { it.remoteFullUrl == downloaded.fullUrl }, WallpaperTarget.BOTH) }
+    }
+
+    @Test
+    fun `patterns rotate with no connection, no source and nothing saved ahead`() = runBlocking {
+        val drawn = wallpaper("pattern-1").copy(source = ContentSource.PROCEDURAL, fullUrl = localPicture("pattern-1"))
+        coEvery { patterns.next() } returns drawn
+        prefs.setSchedulerSource(WALLPAPER_SOURCE_PATTERNS)
+        networkState = RotationNetworkState(connected = false, metered = true)
+
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+
+        coVerify(exactly = 1) {
+            applier.applyByLocator(drawn.fullUrl, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 1) { history.record(match { it.source == ContentSource.PROCEDURAL }, WallpaperTarget.BOTH) }
+        coVerify(exactly = 1) { patterns.next() }
+        coVerify(exactly = 0) { applier.downloadToFile(any(), any()) }
+        assertTrue("nothing waits for a connection", waitingCatchUp().isEmpty())
     }
 
     @Test
@@ -915,6 +936,7 @@ class AutoWallpaperWorkerPrefetchTest {
                         network = RotationNetworkGate { networkState },
                         downloadDao = downloads,
                         redditRepo = redditRepo,
+                        patterns = patterns,
                     )
                 },
             )

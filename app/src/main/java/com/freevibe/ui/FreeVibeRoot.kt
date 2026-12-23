@@ -66,6 +66,7 @@ import com.freevibe.ui.screens.downloads.DownloadsScreen
 import com.freevibe.ui.screens.editor.SoundEditorScreen
 import com.freevibe.ui.screens.editor.WallpaperCropScreen
 import com.freevibe.ui.screens.editor.WallpaperEditorScreen
+import com.freevibe.ui.screens.patterns.PatternScreen
 import com.freevibe.ui.screens.favorites.FavoritesScreen
 import com.freevibe.ui.screens.licenses.LicensesScreen
 import com.freevibe.ui.screens.library.LibraryScreen
@@ -403,6 +404,7 @@ fun FreeVibeRoot(
                     onGenerateClick = {
                         navController.navigate(Screen.AiWallpaper.route) { launchSingleTop = true }
                     },
+                    onPatternsClick = { navController.navigate(Screen.Patterns.route) { launchSingleTop = true } },
                     onCategoriesClick = {
                         navController.navigate(Screen.Categories.route) { launchSingleTop = true }
                     },
@@ -552,6 +554,14 @@ fun FreeVibeRoot(
             }
 
             generatedWallpaperRoute(navController)
+            composable(Screen.Patterns.route) {
+                PatternScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpen = { wallpaper ->
+                        navController.navigate(Screen.WallpaperDetail.createRoute(wallpaper)) { launchSingleTop = true }
+                    },
+                )
+            }
 
             // ── Detail screens ────────────────────────────────────
             composable(

@@ -8,7 +8,7 @@
     "manifestPath": "docs/providers/provider-manifest.json",
     "buildFlavor": "FULL",
     "releaseChannel": "PLAY",
-    "wallpaper": ["REDDIT", "WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "AI_GENERATED", "OPEN_METEO"],
+    "wallpaper": ["REDDIT", "WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "AI_GENERATED", "OPEN_METEO"],
     "video": ["REDDIT", "PEXELS", "PIXABAY", "LOCAL"],
     "sound": ["BUNDLED", "COMMUNITY", "LOCAL"],
     "legacyAttributionOnly": ["PICSUM", "INTERNET_ARCHIVE", "FREESOUND", "JAMENDO", "AUDIUS", "CCMIXTER", "KLIPY", "SOUNDCLOUD"]

@@ -541,11 +541,14 @@ class ReleasePolishContractTest {
     }
 
     @Test
-    fun `wallpaper toolbar hides the overflow menu when it has no actions`() {
+    fun `wallpaper toolbar menu always offers patterns, which need no source`() {
         val source = File("src/main/java/com/freevibe/ui/screens/wallpapers/WallpapersScreen.kt").readText()
 
-        assertTrue(source.contains("val hasQuickActionsMenu = showGeneratedContentEntry ||"))
-        assertTrue(source.contains("if (hasQuickActionsMenu) {"))
+        val menu = source.substringAfter("expanded = showQuickActionsMenu").substringBefore("if (showGeneratedContentEntry)")
+
+        assertTrue(menu.contains("""
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.nav_patterns)) },""".trimEnd()))
     }
 
     @Test

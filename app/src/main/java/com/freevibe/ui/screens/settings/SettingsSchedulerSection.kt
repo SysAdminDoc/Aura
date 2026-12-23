@@ -30,6 +30,7 @@ import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_CLOCK
 import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_SINGLE
 import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_SYSTEM_THEME
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
+import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
 
 @Composable
 internal fun SchedulerSettingsSection(
@@ -232,6 +233,7 @@ internal fun SchedulerSettingsSection(
             add("discover" to context.getString(R.string.settings_sched_source_discover))
             add("favorites" to context.getString(R.string.settings_sched_source_favorites))
             add(WALLPAPER_SOURCE_LOCAL_FOLDER to context.getString(R.string.settings_sched_source_local))
+            add(WALLPAPER_SOURCE_PATTERNS to context.getString(R.string.settings_dialogs_source_patterns))
             add("wallhaven" to context.getString(R.string.settings_sched_source_wallhaven))
             add("pixabay" to context.getString(R.string.settings_sched_source_pixabay))
             add("bing" to context.getString(R.string.settings_sched_source_bing))

@@ -586,6 +586,31 @@ val providerCapabilities: List<ProviderCapability> = listOf(
         killSwitchKey = null,
         endpointIds = setOf("lemmy-wallpapers"),
     ),
+    ProviderCapability(
+        source = ContentSource.PROCEDURAL,
+        mediaTypes = setOf(ProviderMediaType.WALLPAPER),
+        defaultPriority = mapOf(ProviderMediaType.WALLPAPER to 95),
+        permittedActions = setOf(
+            ProviderAction.GENERATE,
+            ProviderAction.PREVIEW,
+            ProviderAction.FAVORITE,
+            ProviderAction.DOWNLOAD,
+            ProviderAction.APPLY,
+            ProviderAction.EDIT,
+            ProviderAction.SHARE,
+            ProviderAction.REMOVE_SAVED,
+        ),
+        lifecycle = ProviderLifecycle.LOCAL,
+        builds = ALL_BUILDS,
+        channels = ALL_CHANNELS,
+        configuration = ProviderConfiguration.NONE,
+        permission = ProviderPermission.NONE,
+        health = ProviderHealth.OFFLINE,
+        requiresAttribution = false,
+        enabledByDefault = true,
+        killSwitchKey = null,
+        endpointIds = emptySet(),
+    ),
 )
 
 /**

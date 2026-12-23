@@ -28,10 +28,10 @@
       "id": "ai_wallpapers",
       "path": "filesDir/ai_wallpapers",
       "type": "Managed file directory",
-      "budget": "50-image cap",
+      "budget": "50-image cap for generated wallpapers; patterns/ keeps the newest 10 plus those a favorite, collection, history entry or setting uses",
       "retention": "Oldest pruned when cap exceeded; stale .tmp files cleaned",
       "backupExcluded": true,
-      "userCleanup": "Delete individual generated wallpapers from favorites",
+      "userCleanup": "Delete individual generated wallpapers from favorites; remove the favorite, collection or history entry that uses a pattern",
       "uninstallBehavior": "Removed with app",
       "sourceFile": "AiWallpaperRepository.kt"
     },

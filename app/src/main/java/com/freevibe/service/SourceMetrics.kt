@@ -71,7 +71,8 @@ class SourceMetrics private constructor(
         val fallbackStatus: SourceFallbackStatus
             get() = when {
                 providerPolicy?.source == com.freevibe.data.model.ContentSource.LOCAL ||
-                    providerPolicy?.source == com.freevibe.data.model.ContentSource.BUNDLED ->
+                    providerPolicy?.source == com.freevibe.data.model.ContentSource.BUNDLED ||
+                    providerPolicy?.source == com.freevibe.data.model.ContentSource.PROCEDURAL ->
                     SourceFallbackStatus.LOCAL_ONLY
                 isPersistentlyFailing -> SourceFallbackStatus.AUTO_FALLBACK_ACTIVE
                 disabledCount > 0L && activeRequests == 0L -> SourceFallbackStatus.DISABLED_LOCAL_AVAILABLE

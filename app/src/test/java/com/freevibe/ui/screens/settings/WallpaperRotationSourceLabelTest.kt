@@ -13,6 +13,7 @@ class WallpaperRotationSourceLabelTest {
         assertEquals(R.string.settings_dialogs_source_wallhaven, wallpaperRotationSourceNameRes("wallhaven"))
         assertEquals(R.string.settings_dialogs_source_pixabay, wallpaperRotationSourceNameRes("pixabay"))
         assertEquals(R.string.settings_dialogs_source_bing, wallpaperRotationSourceNameRes("bing"))
+        assertEquals(R.string.settings_dialogs_source_patterns, wallpaperRotationSourceNameRes("patterns"))
     }
 
     @Test

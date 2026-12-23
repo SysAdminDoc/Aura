@@ -76,6 +76,7 @@
     <string name="nav_collections">收藏集</string>
     <string name="nav_wallpaper_history">壁纸历史</string>
     <string name="nav_ai_generate">AI 生成</string>
+    <string name="nav_patterns">生成图案</string>
     <string name="favorites_batch_downloading">正在下载 %1$d/%2$d</string>
     <string name="favorites_batch_downloading_with_outcomes">正在下载 %1$d/%2$d（%3$d 个失败，%4$d 个已屏蔽）</string>
     <string name="a11y_download_complete">下载完成</string>
@@ -668,6 +669,28 @@
 
     <!-- Wallpaper feed -->
     <string name="feed_generate">生成</string>
+    <string name="patterns_subtitle">在本机上按屏幕尺寸绘制，无需联网。</string>
+    <string name="patterns_preview_cd">图案预览：%1$s</string>
+    <string name="patterns_draw_another">再画一张</string>
+    <string name="patterns_use">使用这张</string>
+    <string name="patterns_failed">无法生成这张图案，请再试一张。</string>
+    <string name="patterns_style_label">图案</string>
+    <string name="patterns_colors_label">颜色</string>
+    <string name="patterns_mix">混合</string>
+    <string name="patterns_style_glow">光晕</string>
+    <string name="patterns_style_waves">波浪</string>
+    <string name="patterns_style_facets">切面</string>
+    <string name="patterns_style_bubbles">气泡</string>
+    <string name="patterns_style_stripes">条纹</string>
+    <string name="patterns_style_rings">圆环</string>
+    <string name="patterns_palette_phone">本机配色</string>
+    <string name="patterns_palette_midnight">午夜</string>
+    <string name="patterns_palette_ember">余烬</string>
+    <string name="patterns_palette_forest">森林</string>
+    <string name="patterns_palette_dusk">暮色</string>
+    <string name="patterns_palette_sand">沙色</string>
+    <string name="patterns_palette_black">黑色</string>
+    <string name="patterns_rotation_hint">壁纸轮换可以每次画一张新的。在设置中将来源设为“本机生成的图案”，就会使用你在这里选择的图案和颜色。</string>
     <string name="feed_refine_title">优化信息流</string>
     <string name="feed_reset_filters">重置筛选</string>
     <string name="feed_wotd">每日壁纸</string>
@@ -866,6 +889,7 @@
     <string name="settings_dialogs_source_local_folder">本地文件夹</string>
     <string name="settings_dialogs_source_local_folder_choose">本地文件夹（选择文件夹）</string>
     <string name="settings_dialogs_source_local_folder_permission">本地文件夹（需要权限）</string>
+    <string name="settings_dialogs_source_patterns">本机生成的图案</string>
     <string name="settings_dialogs_source_wallhaven">Wallhaven</string>
     <string name="settings_dialogs_source_pixabay">Pixabay</string>
     <string name="settings_dialogs_source_bing">Bing 每日</string>

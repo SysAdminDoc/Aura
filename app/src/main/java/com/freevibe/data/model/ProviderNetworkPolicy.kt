@@ -292,6 +292,15 @@ val providerNetworkPolicies = listOf(
         quotaSummary = "Bundled assets ship with the APK; no network quota applies.",
     ),
     ProviderNetworkPolicy(
+        source = ContentSource.PROCEDURAL,
+        maxBatchDownloadPerUserAction = Int.MAX_VALUE,
+        timeoutPolicy = "not applicable",
+        backoffPolicy = "none",
+        cacheFallbackPolicy = "pictures are drawn and kept on the phone",
+        disabledBehavior = "never disabled by provider health",
+        quotaSummary = "Drawn on the phone; no provider quota applies.",
+    ),
+    ProviderNetworkPolicy(
         source = ContentSource.AI_GENERATED,
         sourceKey = "ai_generated",
         maxBatchDownloadPerUserAction = Int.MAX_VALUE,

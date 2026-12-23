@@ -78,6 +78,7 @@
     <string name="nav_collections">Collections</string>
     <string name="nav_wallpaper_history">Wallpaper History</string>
     <string name="nav_ai_generate">AI Generate</string>
+    <string name="nav_patterns">Make a pattern</string>
     <string name="external_media_too_large">That file is too large. Choose a file smaller than 64 MB.</string>
     <string name="external_media_unsupported">Aura accepts one image or audio file at a time.</string>
     <string name="external_media_open_failed">Aura couldn\'t open that file.</string>
@@ -718,6 +719,28 @@
 
     <!-- Wallpaper feed -->
     <string name="feed_generate">Generate</string>
+    <string name="patterns_subtitle">Drawn on this phone at your screen\'s size. No internet needed.</string>
+    <string name="patterns_preview_cd">Pattern preview: %1$s</string>
+    <string name="patterns_draw_another">Draw another</string>
+    <string name="patterns_use">Use this one</string>
+    <string name="patterns_failed">That pattern couldn\'t be made. Try another one.</string>
+    <string name="patterns_style_label">Pattern</string>
+    <string name="patterns_colors_label">Colors</string>
+    <string name="patterns_mix">Mix</string>
+    <string name="patterns_style_glow">Glow</string>
+    <string name="patterns_style_waves">Waves</string>
+    <string name="patterns_style_facets">Facets</string>
+    <string name="patterns_style_bubbles">Bubbles</string>
+    <string name="patterns_style_stripes">Stripes</string>
+    <string name="patterns_style_rings">Rings</string>
+    <string name="patterns_palette_phone">This phone\'s colors</string>
+    <string name="patterns_palette_midnight">Midnight</string>
+    <string name="patterns_palette_ember">Ember</string>
+    <string name="patterns_palette_forest">Forest</string>
+    <string name="patterns_palette_dusk">Dusk</string>
+    <string name="patterns_palette_sand">Sand</string>
+    <string name="patterns_palette_black">Black</string>
+    <string name="patterns_rotation_hint">Wallpaper rotation can draw a new one each time. Set its source to Patterns in Settings, and it uses the pattern and colors you pick here.</string>
     <string name="feed_refine_title">Refine feed</string>
     <string name="feed_reset_filters">Reset filters</string>
     <string name="feed_wotd">Wallpaper of the Day</string>
@@ -961,6 +984,7 @@
     <string name="settings_dialogs_source_local_folder">Local folder</string>
     <string name="settings_dialogs_source_local_folder_choose">Local folder (choose folder)</string>
     <string name="settings_dialogs_source_local_folder_permission">Local folder (permission needed)</string>
+    <string name="settings_dialogs_source_patterns">Patterns made on this phone</string>
     <string name="settings_dialogs_source_wallhaven">Wallhaven</string>
     <string name="settings_dialogs_source_pixabay">Pixabay</string>
     <string name="settings_dialogs_source_bing">Bing Daily</string>

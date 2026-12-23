@@ -27,8 +27,10 @@ import com.freevibe.data.model.webUrl
 import com.freevibe.data.remote.toWallpaper
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
+import com.freevibe.data.repository.PatternWallpaperRepository
 import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RotationExclusionRepository
+import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
 import com.freevibe.data.repository.WallpaperRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -59,6 +61,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private val network: RotationNetworkGate,
     private val downloadDao: DownloadDao,
     private val redditRepo: RedditRepository,
+    private val patterns: PatternWallpaperRepository,
 ) : CoroutineWorker(appContext, workerParams) {
 
     /** The screens this run changed. */
@@ -502,7 +505,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     /**
      * The work itself no longer waits for a network, so this is asked before every source call and
      * every download. False means [source] needs a connection this run may not use: there is none,
-     * or it is metered and Wi-Fi only is on. A local folder never asks.
+     * or it is metered and Wi-Fi only is on. A local folder and patterns never ask.
      */
     private suspend fun mayReachSource(source: String): Boolean {
         if (!sourceRequiresNetwork(source)) return true
@@ -696,6 +699,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
                 localWallpaperCatalog.migrateLegacyFolder(prefs.localWallpaperFolderUri.first())
                 localWallpaperCatalog.rotationWallpapers(target)
             }
+            WALLPAPER_SOURCE_PATTERNS -> listOf(patterns.next())
             "discover" -> wallpaperRepo.getDiscover(page = (1..3).random()).items
             else -> wallpaperRepo.getDiscover(page = 1).items
         }
@@ -1074,7 +1078,7 @@ internal fun String.normalizeWallpaperRotationSource(): String = when (lowercase
 }
 
 internal fun sourceRequiresNetwork(source: String): Boolean =
-    source.normalizeWallpaperRotationSource() != WALLPAPER_SOURCE_LOCAL_FOLDER
+    source.normalizeWallpaperRotationSource() !in setOf(WALLPAPER_SOURCE_LOCAL_FOLDER, WALLPAPER_SOURCE_PATTERNS)
 
 internal fun resolveScheduledWallpaperSource(
     defaultSource: String,

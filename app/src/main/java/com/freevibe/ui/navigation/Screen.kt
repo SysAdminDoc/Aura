@@ -369,6 +369,14 @@ sealed class Screen(
         selectedIcon = Icons.Filled.MonitorHeart,
     )
 
+    // ── Patterns drawn on the phone ─────────────────────────────
+    data object Patterns : Screen(
+        route = "patterns",
+        titleRes = R.string.nav_patterns,
+        icon = Icons.Filled.Texture,
+        selectedIcon = Icons.Filled.Texture,
+    )
+
     // ── AI Wallpaper Generator ──────────────────────────────────
     data object AiWallpaper : Screen(
         route = "ai_wallpaper",

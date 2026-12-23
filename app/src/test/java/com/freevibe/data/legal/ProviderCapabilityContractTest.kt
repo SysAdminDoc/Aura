@@ -355,9 +355,9 @@ class ProviderCapabilityContractTest {
     }
 
     @Test
-    fun `attribution is required for every source that is not the user's own files`() {
+    fun `attribution is required for every source but the user's own files and patterns made on the phone`() {
         providerCapabilities.forEach { capability ->
-            if (capability.source == ContentSource.LOCAL) {
+            if (capability.source == ContentSource.LOCAL || capability.source == ContentSource.PROCEDURAL) {
                 assertFalse(capability.requiresAttribution)
             } else {
                 assertTrue(

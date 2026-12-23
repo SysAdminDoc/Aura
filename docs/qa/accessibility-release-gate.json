@@ -259,6 +259,9 @@
     "Onboarding": {
       "reason": "Shows once on first launch and writes to DataStore, so exercising it needs a cleared install rather than a seeded route."
     },
+    "Patterns": {
+      "reason": "One picture above the chip and button components the wallpapers-grid surface already asserts; PatternScreenTest checks its labels and states."
+    },
     "RotationHealth": {
       "reason": "Reads live WorkManager state and battery-optimisation status, neither of which a JVM or seeded scenario can supply."
     },
