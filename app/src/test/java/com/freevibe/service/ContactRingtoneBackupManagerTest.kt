@@ -152,6 +152,34 @@ class ContactRingtoneBackupManagerTest {
     }
 
     @Test
+    fun `a contact restored by name on a new phone is forgotten once it's back on the default`() = runTest {
+        val contact = writer.add("key-new", "Ada Lovelace")
+        sounds.onPhone["fs_100"] = SAVED_URI
+
+        val result = manager.restore(listOf(contactRingtone(lookupKey = "key-old"))).single()
+        assertEquals(ContactRingtoneMatch.DISPLAY_NAME, result.matchedBy)
+        assertEquals(SAVED_URI, contact.ringtone)
+        assertEquals("the old phone's key means nothing here", "", manager.exportEntries().single().contactLookupKey)
+
+        manager.forget(ada.copy(lookupKey = "key-new"))
+
+        assertTrue(manager.exportEntries().isEmpty())
+    }
+
+    @Test
+    fun `a row still under the old phone's key is dropped with its contact, and a namesake's own row stays`() = runTest {
+        // What Aura 6.47 stored for a contact it had found by name.
+        manager.record(ada.copy(lookupKey = "key-old"), bell, SAVED_URI)
+        manager.record(ada.copy(id = 9L, lookupKey = "key-namesake"), bell, SAVED_URI)
+        writer.add("key-new", "Ada Lovelace")
+        writer.add("key-namesake", "Ada Lovelace")
+
+        manager.forget(ada.copy(lookupKey = "key-new"))
+
+        assertEquals(listOf("key-namesake"), manager.exportEntries().map { it.contactLookupKey })
+    }
+
+    @Test
     fun `a restore without contacts access changes nothing`() = runTest {
         writer.allowed = false
         writer.add("key-ada", "Ada Lovelace")

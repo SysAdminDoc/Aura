@@ -467,21 +467,34 @@ class ContactRingtoneBackupManager @Inject constructor(
     /** Drops [contact]'s row once it's back on the default ringtone, so a restore won't bring the sound back. */
     suspend fun forget(contact: ContactInfo) {
         try {
-            val gone = ContactRingtoneExportEntry(
-                contactLookupKey = contact.lookupKey,
-                contactDisplayName = contact.name.takeUnless { it == UNNAMED_CONTACT }.orEmpty(),
-            )
+            val isAboutContact = rowsAbout(contact)
             prefs.updateContactRingtoneLedgerJson { raw ->
                 val current = parseContactRingtoneLedger(moshi, raw)
                 encodeContactRingtoneLedger(
                     moshi,
-                    ContactRingtoneLedger(assignments = current.assignments.filterNot { it.sameContactAs(gone) }),
+                    ContactRingtoneLedger(assignments = current.assignments.filterNot(isAboutContact)),
                 )
             }
         } catch (e: Exception) {
             e.rethrowIfCancelled()
             Log.w(TAG, "Couldn't drop the contact ringtone from the backup: ${e.javaClass.simpleName}")
         }
+    }
+
+    /**
+     * Picks out the rows a restore would put on [contact]: those with its key, and those with its name
+     * whose key finds nobody here. Aura 6.47 kept such old-phone keys when it restored a contact by name.
+     */
+    private suspend fun rowsAbout(contact: ContactInfo): (ContactRingtoneExportEntry) -> Boolean {
+        val about = ContactRingtoneExportEntry(
+            contactLookupKey = contact.lookupKey,
+            contactDisplayName = contact.name.takeUnless { it == UNNAMED_CONTACT }.orEmpty(),
+        )
+        val byNameOnly = exportEntries()
+            .filter { !it.sameContactAs(about) && it.copy(contactLookupKey = "").sameContactAs(about) }
+            .filter { row -> probeQuietly { writer.probeByLookupKey(row.contactLookupKey) } == ContactRingtoneProbe.NOBODY }
+            .map { it.contactLookupKey }
+        return { row -> row.sameContactAs(about) || row.contactLookupKey in byNameOnly }
     }
 
     /** The rows a backup carries. Read from Aura's own ledger, so no contacts permission is involved. */
@@ -508,7 +521,9 @@ class ContactRingtoneBackupManager @Inject constructor(
             val restored = results.filter { it.restored }.map { result ->
                 // The file may have a new name on this phone, and the next restore looks for that one.
                 val fileName = result.ringtoneUri?.let { sounds.fileNameOf(it) }.orEmpty()
-                if (fileName.isBlank()) result.entry else result.entry.copy(soundFileName = fileName)
+                val entry = if (fileName.isBlank()) result.entry else result.entry.copy(soundFileName = fileName)
+                // A contact found by name has another key here, which a write never tells, so the name stands alone.
+                if (result.matchedBy == ContactRingtoneMatch.DISPLAY_NAME) entry.copy(contactLookupKey = "") else entry
             }
             if (restored.isNotEmpty()) remember(restored)
         } catch (e: Exception) {
