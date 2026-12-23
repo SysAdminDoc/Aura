@@ -222,6 +222,7 @@ Evidence:
 | `android.permission.ACCESS_COARSE_LOCATION` | Optional weather wallpaper effects. |
 | `android.permission.WRITE_CONTACTS` | Local write of selected ringtone URI to a chosen contact, or to a contact named in a library or scheduled backup the user restores. |
 | `android.permission.ACCESS_NOTIFICATION_POLICY` | Local inspection of Do Not Disturb priority-caller rules so Aura can explain per-contact ringtone behavior. |
+| `android.permission.ACCESS_LOCAL_NETWORK` | Android 17 and later: reach a picture server on the home network that the user typed in. No local network discovery. |
 | `android.permission.WRITE_EXTERNAL_STORAGE` | Legacy API 28-and-below user-directed downloads and exports. |
 
 Use `docs/privacy/data-safety.md` for the complete permission ledger, denial

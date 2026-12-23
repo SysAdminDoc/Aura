@@ -76,6 +76,9 @@ visible key with the Settings key dialog's Clear action or by saving a blank
 value. Android clear-app-data or uninstall removes the encrypted store and its
 app-owned key.
 
+The password for a picture server you add under Your own sources is kept in the
+same encrypted store. Removing the server removes its password.
+
 Provider credentials are not included in library backups, collection or
 theme-pack exports, generated wallpaper reports, source diagnostics, or support
 bundles. Diagnostics can report the credential storage state but never the key
@@ -130,6 +133,11 @@ Pexels, Pixabay, Reddit, YouTube tooling, Open-Meteo, Firebase, and optional
 Stability image generation. Provider usage depends on enabled features,
 provider switches, and user actions. When you search for wallpapers, the words
 you type go to each wallpaper source you have on, Reddit included.
+
+If you add a picture server of your own, Aura asks the https address you typed
+and sends the login you entered to that server and nowhere else. Android 17 and
+later asks before Aura can reach a server on your home network. Aura doesn't
+search that network for other devices.
 
 The full build's smart crop and parallax use Google's ML Kit through Google Play
 services. The image stays on the phone, but the library sends its own diagnostic

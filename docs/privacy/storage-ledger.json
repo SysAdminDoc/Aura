@@ -138,10 +138,10 @@
       "id": "provider_credentials",
       "path": "shared_prefs/aura_provider_credentials.xml",
       "type": "Android Keystore encrypted SharedPreferences",
-      "budget": "Small (optional provider keys only)",
+      "budget": "Small (optional provider keys and passwords for picture servers the user adds)",
       "retention": "Persistent until Settings Clear, saving blank, or Android clear-app-data",
       "backupExcluded": true,
-      "userCleanup": "Settings > API Keys > Clear or save blank",
+      "userCleanup": "Settings > API Keys > Clear or save blank, or remove the address under Your own sources",
       "uninstallBehavior": "Removed with app",
       "sourceFile": "ProviderCredentialStore.kt"
     },

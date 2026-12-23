@@ -1854,6 +1854,36 @@
     <string name="settings_services_pixabay_off_subtitle">Hides Pixabay browsing and skips Pixabay API calls</string>
     <string name="settings_services_pixabay_key_title">Pixabay API Key</string>
     <string name="settings_services_pixabay_key_subtitle">Free key for photos + videos (pixabay.com/api/docs)</string>
+    <string name="own_sources_title">Your own sources</string>
+    <string name="own_sources_subtitle">Take pictures from your own server or any https address</string>
+    <string name="own_sources_description">Add an https address that answers with a picture, a list of pictures or a web server\'s folder page. They show up under Wallpapers and can be a rotation source.</string>
+    <string name="own_sources_switch">Use these sources</string>
+    <string name="own_sources_checking">Checking…</string>
+    <string name="own_sources_not_checked">Not checked while this is off</string>
+    <string name="own_sources_check">Check again</string>
+    <string name="own_sources_allow">Allow</string>
+    <string name="own_sources_remove">Remove %1$s</string>
+    <string name="own_sources_removed">Removed %1$s</string>
+    <string name="own_sources_address">Address</string>
+    <string name="own_sources_user_name">User name (optional)</string>
+    <string name="own_sources_password">Password (optional)</string>
+    <string name="own_sources_show_password">Show password</string>
+    <string name="own_sources_hide_password">Hide password</string>
+    <string name="own_sources_add">Add</string>
+    <string name="own_sources_save_failed">Your phone couldn\'t store the password safely, so the address wasn\'t added. Try again.</string>
+    <string name="own_sources_address_cleartext">Aura only uses https addresses, so nobody on the way can read your login or pictures.</string>
+    <string name="own_sources_address_invalid">That isn\'t a web address. It should look like https://example.com/wallpapers/</string>
+    <string name="own_sources_problem_local_network">This server is on your home network. Android needs you to allow Aura to reach it.</string>
+    <string name="own_sources_problem_unreachable">Can\'t reach this address. Check it and your connection.</string>
+    <string name="own_sources_problem_certificate">The server\'s https certificate isn\'t trusted by Android, so Aura stopped there.</string>
+    <string name="own_sources_problem_cleartext">The server sent Aura on to an address without https, so it stopped there.</string>
+    <string name="own_sources_problem_sign_in">The server refused the login. Add the address again with the right user name and password.</string>
+    <string name="own_sources_problem_server">The server answered with an error. Try again later.</string>
+    <string name="own_sources_problem_no_pictures">This address answered, but not with a picture or a list of pictures.</string>
+    <plurals name="own_sources_ready">
+        <item quantity="one">%1$d picture</item>
+        <item quantity="other">%1$d pictures</item>
+    </plurals>
     <string name="settings_services_pixabay_dialog_title">Pixabay API Key</string>
     <string name="settings_services_pixabay_dialog_desc">Get a free key at pixabay.com/api/docs</string>
     <string name="settings_services_pixabay_dialog_placeholder">Paste API key here</string>
@@ -2247,6 +2277,7 @@
     <string name="wallpapers_subtitle_pixabay">Free-use imagery with a broad catalog once your source is configured.</string>
     <string name="wallpapers_subtitle_reddit">Fresh public posts, cached for speed and rate-limit safety.</string>
     <string name="wallpapers_subtitle_community">User-uploaded phone-ready wallpapers with tags, colors, and community voting.</string>
+    <string name="wallpapers_subtitle_own">Pictures from the addresses you added in Settings.</string>
     <string name="wallpapers_tab_discover">Discover</string>
     <string name="wallpapers_tab_pexels">Pexels</string>
     <string name="wallpapers_tab_pixabay">Pixabay</string>
@@ -2681,6 +2712,9 @@
     <string name="sound_set_as_sound">Set as sound</string>
     <string name="sound_download_started">Download started</string>
     <string name="wallpaper_source_disabled">%1$s source is disabled in Settings</string>
+    <string name="wallpapers_own_off">Your own sources are switched off in Settings</string>
+    <!-- 1: the address that failed, 2: what went wrong -->
+    <string name="wallpaper_own_failed">%1$s: %2$s</string>
     <string name="wallpaper_reddit_disabled">Reddit is disabled in Settings. Cached and saved wallpapers remain available.</string>
     <string name="wallpaper_search_needs_source">None of your sources can search for this. Wallhaven can search for anything, and you can turn it off again in Settings under Advanced external services.</string>
     <string name="wallpaper_search_turn_on_wallhaven">Turn on Wallhaven</string>

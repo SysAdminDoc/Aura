@@ -22,6 +22,7 @@ import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.DownloadEntity
 import com.freevibe.data.model.FavoriteEntity
+import com.freevibe.data.model.OwnSource
 import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
@@ -31,13 +32,16 @@ import com.freevibe.data.model.presetsOf
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
+import com.freevibe.data.repository.OwnSourceRepository
 import com.freevibe.data.repository.PatternWallpaperRepository
 import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RotationCandidateSet
 import com.freevibe.data.repository.RotationExclusionRepository
+import com.freevibe.data.repository.WALLPAPER_SOURCE_OWN
 import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
 import com.freevibe.data.repository.WallpaperRepository
 import com.squareup.moshi.Moshi
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -90,6 +94,7 @@ class AutoWallpaperWorkerPrefetchTest {
     private val downloads = mockk<DownloadDao>()
     private val redditRepo = mockk<RedditRepository>()
     private val patterns = mockk<PatternWallpaperRepository>()
+    private val ownSources = mockk<OwnSourceRepository>()
 
     @Before
     fun setUp(): Unit = runBlocking {
@@ -448,6 +453,28 @@ class AutoWallpaperWorkerPrefetchTest {
         coVerify(exactly = 1) { patterns.next() }
         coVerify(exactly = 0) { applier.downloadToFile(any(), any()) }
         assertTrue("nothing waits for a connection", waitingCatchUp().isEmpty())
+    }
+
+    @Test
+    fun `the user's own sources rotate while they're on and ask nothing once paused`() = runBlocking {
+        val mine = wallpaper("own-1").copy(source = ContentSource.SELF_HOSTED)
+        coEvery { ownSources.getWallpapers() } returns
+            SearchResult(items = listOf(mine), totalCount = 1, currentPage = 1, hasMore = false)
+        prefs.saveOwnSource(OwnSource("a", "https://nas.example.test/walls/"), password = "")
+        prefs.setOwnSourcesSwitchedOn(true)
+        prefs.setSchedulerSource(WALLPAPER_SOURCE_OWN)
+        try {
+            assertEquals(ListenableWorker.Result.success(), runWorker())
+            coVerify(exactly = 1) { history.record(match { it.source == ContentSource.SELF_HOSTED }, WallpaperTarget.BOTH) }
+
+            clearMocks(ownSources, history, answers = false)
+            prefs.setOwnSourcesSwitchedOn(false)
+            assertEquals(ListenableWorker.Result.success(), runWorker())
+            coVerify(exactly = 0) { ownSources.getWallpapers() }
+            coVerify(exactly = 0) { history.record(any(), any()) }
+        } finally {
+            prefs.removeOwnSource("a")
+        }
     }
 
     @Test
@@ -937,6 +964,7 @@ class AutoWallpaperWorkerPrefetchTest {
                         downloadDao = downloads,
                         redditRepo = redditRepo,
                         patterns = patterns,
+                        ownSources = ownSources,
                     )
                 },
             )

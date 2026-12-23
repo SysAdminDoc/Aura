@@ -20,6 +20,7 @@ import com.freevibe.data.repository.AiWallpaperRepository
 import com.freevibe.data.repository.CommunityBlockRepository
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
+import com.freevibe.data.repository.OwnSourceRepository
 import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.SearchHistoryRepository
 import com.freevibe.data.repository.VoteRepository
@@ -71,6 +72,7 @@ class WallpapersViewModel @Inject constructor(
     private val wallpaperUploadRepo: WallpaperUploadRepository,
     private val sourceMetrics: SourceMetrics,
     private val contentFingerprints: WallpaperContentFingerprints,
+    ownSources: OwnSourceRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(WallpapersUiState())
@@ -123,6 +125,7 @@ class WallpapersViewModel @Inject constructor(
         cacheManager = cacheManager,
         voteRepo = voteRepo,
         wallpaperUploadRepo = wallpaperUploadRepo,
+        ownSources = ownSources,
         sourceMetrics = sourceMetrics,
         wallhavenProviderEnabled = wallhavenProviderEnabled,
         redditProviderEnabled = redditProviderEnabled,

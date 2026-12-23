@@ -192,7 +192,12 @@ fun WallpapersScreen(
 
     // Vote counts for visible wallpapers — use derivedStateOf to avoid recomputing on referential inequality
     val wallpaperIds = remember(feedWallpapers, communityProviderEnabled, communityGuidelinesAccepted) {
-        if (communityProviderEnabled && communityGuidelinesAccepted) feedWallpapers.map { it.stableKey() } else emptyList()
+        if (communityProviderEnabled && communityGuidelinesAccepted) {
+            // Votes are for pictures other people can see.
+            feedWallpapers.filter { it.source != ContentSource.SELF_HOSTED }.map { it.stableKey() }
+        } else {
+            emptyList()
+        }
     }
     val voteCountsFlow = remember(wallpaperIds) {
         if (wallpaperIds.isNotEmpty()) {
@@ -232,6 +237,7 @@ fun WallpapersScreen(
             WallpaperTab.PEXELS -> !pexelsProviderEnabled
             WallpaperTab.PIXABAY -> !pixabayProviderEnabled
             WallpaperTab.COMMUNITY -> !communityProviderEnabled
+            WallpaperTab.OWN -> providerSetup.blockFor(ContentSource.SELF_HOSTED) != null
             else -> false
         }
         if (disabledTab) {
@@ -908,7 +914,7 @@ fun WallpapersScreen(
                                 },
                                 favoriteIdentities = favoriteIdentities,
                                 hiddenIds = hiddenIds,
-                                onUpvote = if (communityProviderEnabled) ({ id ->
+                                onUpvote = if (communityProviderEnabled && state.selectedTab != WallpaperTab.OWN) ({ id ->
                                     if (communityGuidelinesAccepted) viewModel.upvote(id) else showCommunityGuidelines = true
                                 }) else null,
                                 onDownvote = { wallpaper ->
@@ -1794,6 +1800,7 @@ private fun wallpaperHeaderSubtitle(
     WallpaperTab.PIXABAY -> stringResource(R.string.wallpapers_subtitle_pixabay)
     WallpaperTab.REDDIT -> stringResource(R.string.wallpapers_subtitle_reddit)
     WallpaperTab.COMMUNITY -> stringResource(R.string.wallpapers_subtitle_community)
+    WallpaperTab.OWN -> stringResource(R.string.wallpapers_subtitle_own)
 }
 
 private fun wallpaperTabIcon(tab: WallpaperTab): androidx.compose.ui.graphics.vector.ImageVector = when (tab) {
@@ -1804,6 +1811,7 @@ private fun wallpaperTabIcon(tab: WallpaperTab): androidx.compose.ui.graphics.ve
     WallpaperTab.REDDIT -> Icons.Default.Public
     WallpaperTab.WALLHAVEN -> Icons.Default.ImageSearch
     WallpaperTab.COMMUNITY -> Icons.Default.Groups
+    WallpaperTab.OWN -> Icons.Default.Dns
     WallpaperTab.COLOR -> Icons.Default.Palette
     WallpaperTab.SEARCH -> Icons.Default.Search
 }
@@ -1818,6 +1826,7 @@ private fun wallpaperTabLabel(tab: WallpaperTab): String =
         WallpaperTab.REDDIT -> stringResource(R.string.wallpapers_tab_reddit)
         WallpaperTab.WALLHAVEN -> stringResource(R.string.wallpapers_tab_wallhaven)
         WallpaperTab.COMMUNITY -> stringResource(R.string.wallpapers_tab_community)
+        WallpaperTab.OWN -> stringResource(R.string.own_sources_title)
         WallpaperTab.COLOR -> stringResource(R.string.wallpapers_tab_color)
         WallpaperTab.SEARCH -> stringResource(R.string.wallpapers_tab_search)
     }
@@ -1901,6 +1910,7 @@ internal fun wallpaperSourceMenu(
         WallpaperTab.PEXELS -> ContentSource.PEXELS
         WallpaperTab.PIXABAY -> ContentSource.PIXABAY
         WallpaperTab.COMMUNITY -> ContentSource.COMMUNITY
+        WallpaperTab.OWN -> ContentSource.SELF_HOSTED
     }
     when (setup.blockFor(source, build, channel)) {
         null -> WallpaperSourceEntry(tab, needsKey = false)

@@ -10,9 +10,9 @@
     "networkSecurityConfigPath": "app/src/main/res/xml/network_security_config.xml"
   },
   "localNetwork": {
-    "decision": "Aura does not request ACCESS_LOCAL_NETWORK and does not use local discovery APIs in current flows.",
+    "decision": "Aura requests ACCESS_LOCAL_NETWORK only from the Allow button of an address the user added under Your own sources, and only when that address is on the local network. It uses no local discovery APIs.",
     "forbiddenPermissions": [
-      "android.permission.ACCESS_LOCAL_NETWORK"
+      "android.permission.NEARBY_WIFI_DEVICES"
     ],
     "forbiddenTerms": [
       "ServerSocket(",

@@ -14,11 +14,14 @@ import com.freevibe.data.model.ContentType
 import com.freevibe.data.model.FitCanvasMode
 import com.freevibe.data.model.FitCanvasPreferences
 import com.freevibe.data.model.FitCanvasStyle
+import com.freevibe.data.model.OwnSource
 import com.freevibe.data.model.RedditFeedPresetStore
 import com.freevibe.data.model.WALLPAPER_PRESENTATION_FILL
 import com.freevibe.data.model.decodeRedditFeedPresetStore
 import com.freevibe.data.model.defaultRedditFeedPresetStore
 import com.freevibe.data.model.normalizeWallpaperPresentation
+import com.freevibe.data.model.parseOwnSources
+import com.freevibe.data.model.toOwnSourcesJson
 import com.freevibe.data.model.normalized
 import com.freevibe.data.model.hasAcceptedCommunityGuidelinesVersion
 import com.freevibe.service.ADAPTIVE_TINT_ENABLED_PREF
@@ -234,6 +237,9 @@ class PreferencesManager @Inject constructor(
 
         const val DEFAULT_GENERATED_CONTENT_PROVIDER_ENABLED = false
         const val DEFAULT_COMMUNITY_PROVIDER_ENABLED = false
+
+        /** An added address keeps its password under this and its own id. */
+        const val OWN_SOURCE_CREDENTIAL_PREFIX = "own_source_"
     }
 
     private val dataStore = context.dataStore
@@ -773,6 +779,59 @@ class PreferencesManager @Inject constructor(
     }
     val youtubePoTokenProviderUrl: Flow<String> = get(Keys.YOUTUBE_PO_TOKEN_PROVIDER_URL, "")
 
+    // ── Your own sources ──────────────────────────────────────────
+
+    /** The addresses the user added. Their passwords are kept apart, encrypted. */
+    val ownSources: Flow<List<OwnSource>> = get(Keys.OWN_SOURCES, "").distinctUntilChanged().map(::parseOwnSources)
+    val ownSourcesSwitchedOn: Flow<Boolean> =
+        get(Keys.OWN_SOURCES_ENABLED, providerCapability(ContentSource.SELF_HOSTED).enabledByDefault)
+
+    /** True once an address is there and the switch is on. */
+    val ownSourcesEnabled: Flow<Boolean> =
+        combine(ownSources, ownSourcesSwitchedOn) { sources, on -> on && sources.isNotEmpty() }.distinctUntilChanged()
+
+    suspend fun setOwnSourcesSwitchedOn(on: Boolean) = set(Keys.OWN_SOURCES_ENABLED, on)
+
+    fun ownSourcePassword(id: String): String = readProviderCredentialValue(ownSourceCredentialKey(id)).orEmpty()
+
+    /**
+     * Adds [source], or replaces the one with its id. False when the phone couldn't keep the
+     * password, and then nothing changed.
+     */
+    suspend fun saveOwnSource(source: OwnSource, password: String): Boolean {
+        val credentialKey = ownSourceCredentialKey(source.id)
+        if (password.isEmpty()) {
+            clearOwnSourcePassword(credentialKey)
+        } else if (!writeProviderCredentialValue(credentialKey, password)) {
+            return false
+        }
+        dataStore.edit { stored ->
+            val sources = parseOwnSources(stored[Keys.OWN_SOURCES].orEmpty())
+            stored[Keys.OWN_SOURCES] = if (sources.any { it.id == source.id }) {
+                sources.map { if (it.id == source.id) source else it }
+            } else {
+                sources + source
+            }.toOwnSourcesJson()
+        }
+        return true
+    }
+
+    /** Forgets an address and its password. */
+    suspend fun removeOwnSource(id: String) {
+        dataStore.edit { stored ->
+            stored[Keys.OWN_SOURCES] =
+                parseOwnSources(stored[Keys.OWN_SOURCES].orEmpty()).filterNot { it.id == id }.toOwnSourcesJson()
+        }
+        clearOwnSourcePassword(ownSourceCredentialKey(id))
+    }
+
+    private fun clearOwnSourcePassword(credentialKey: ProviderCredentialKey) {
+        providerCredentialStore.clear(credentialKey)
+        recordProviderCredentialSuccess(credentialKey)
+    }
+
+    private fun ownSourceCredentialKey(id: String) = ProviderCredentialKey(OWN_SOURCE_CREDENTIAL_PREFIX + id)
+
     /** Provider switches and saved keys as one value, for the search and source menus. */
     val providerSetup: Flow<ProviderSetup> = combine(
         combine(
@@ -809,7 +868,10 @@ class PreferencesManager @Inject constructor(
                 },
             )
         },
-    ) { switches, keyedSources -> keyedSources.copy(enabled = switches + keyedSources.enabled) }.distinctUntilChanged()
+        ownSourcesEnabled,
+    ) { switches, keyedSources, own ->
+        keyedSources.copy(enabled = switches + keyedSources.enabled + (ContentSource.SELF_HOSTED to own))
+    }.distinctUntilChanged()
 
     suspend fun setYtSoundQueryRingtones(q: String) = set(Keys.YT_SOUND_RINGTONES, q)
     suspend fun setYtSoundQueryNotifications(q: String) = set(Keys.YT_SOUND_NOTIFICATIONS, q)
@@ -1241,6 +1303,8 @@ class PreferencesManager @Inject constructor(
         val YT_SOUND_BLOCKED = stringPreferencesKey("yt_sound_blocked")
         val YOUTUBE_PROVIDER_ENABLED = booleanPreferencesKey("youtube_provider_enabled")
         val YOUTUBE_PO_TOKEN_PROVIDER_URL = stringPreferencesKey("youtube_po_token_provider_url")
+        val OWN_SOURCES = stringPreferencesKey("own_sources")
+        val OWN_SOURCES_ENABLED = booleanPreferencesKey("own_sources_enabled")
         // Scheduler
         val SCHEDULER_ENABLED = booleanPreferencesKey("scheduler_enabled")
         val SCHEDULER_INTERVAL = longPreferencesKey("scheduler_interval_min")

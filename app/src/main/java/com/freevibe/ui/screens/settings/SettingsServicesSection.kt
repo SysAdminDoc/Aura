@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Key
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.freevibe.R
+import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.ProviderCredentialKey
 import com.freevibe.data.local.generatedWallpaperCredentialNeedsReentryForFlavor
 import com.freevibe.data.repository.CommunityBlockedUser
@@ -87,6 +89,7 @@ internal fun ServicesCommunitySettingsSection(
     var showWallhavenKey by remember { mutableStateOf(false) }
     var showPexelsKey by remember { mutableStateOf(false) }
     var showPixabayKey by remember { mutableStateOf(false) }
+    var showOwnSources by remember { mutableStateOf(false) }
     val retryProviderKeysMessage = stringResource(R.string.settings_services_provider_key_retrying)
     val openFirstBlankProviderKey = {
         when {
@@ -96,6 +99,8 @@ internal fun ServicesCommunitySettingsSection(
             generatedWallpaperCredentialNeedsReentryForFlavor(providerCredentialReentryKeys) -> {
                 onGeneratedWallpapersClick()
             }
+            providerCredentialReentryKeys.any { it.startsWith(PreferencesManager.OWN_SOURCE_CREDENTIAL_PREFIX) } ->
+                showOwnSources = true
             wallhavenApiKey.isBlank() -> showWallhavenKey = true
             pexelsApiKey.isBlank() -> showPexelsKey = true
             pixabayApiKey.isBlank() -> showPixabayKey = true
@@ -291,6 +296,13 @@ internal fun ServicesCommunitySettingsSection(
             subtitle = stringResource(R.string.settings_services_pixabay_key_subtitle),
             onClick = { showPixabayKey = true },
         )
+        SettingsItem(
+            icon = Icons.Default.Dns,
+            title = stringResource(R.string.own_sources_title),
+            subtitle = stringResource(R.string.own_sources_subtitle),
+            onClick = { showOwnSources = true },
+            searchAliases = setOf("server", "url", "nas", "self hosted", "home assistant"),
+        )
         GeneratedWallpaperProviderSettings(
             viewModel = viewModel,
             providerKey = generatedWallpaperProviderKey,
@@ -339,6 +351,9 @@ internal fun ServicesCommunitySettingsSection(
             },
             onDismiss = { showCommunityGuidelines = false },
         )
+    }
+    if (showOwnSources) {
+        OwnSourcesDialog(onDismiss = { showOwnSources = false })
     }
     if (showWallhavenKey) {
         ProviderApiKeyDialog(

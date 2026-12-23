@@ -10,6 +10,7 @@ import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.DEFAULT_FIT_CANVAS_COLOR
 import com.freevibe.data.model.FavoriteIdentity
 import com.freevibe.data.model.FitCanvasMode
+import com.freevibe.data.model.OwnSource
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.SearchHistoryEntity
 import com.freevibe.data.model.WALLPAPER_PRESENTATION_FILL
@@ -22,6 +23,9 @@ import com.freevibe.data.repository.AiWallpaperRepository
 import com.freevibe.data.repository.CommunityBlockRepository
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
+import com.freevibe.data.repository.OwnSourceException
+import com.freevibe.data.repository.OwnSourceProblem
+import com.freevibe.data.repository.OwnSourceRepository
 import com.freevibe.data.repository.RedditHttpException
 import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RedditSearchPage
@@ -75,6 +79,7 @@ import org.junit.Test
 class WallpapersViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
+    private val ownSources = mockk<OwnSourceRepository>()
 
     @Before
     fun setUp() {
@@ -1033,6 +1038,47 @@ class WallpapersViewModelTest {
     }
 
     @Test
+    fun `the user's own sources keep their order, and one that fails says which and why`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo, redditRepo)
+        val mine = listOf("b", "a").map { wallpaper(id = it, color = "#223344", source = ContentSource.SELF_HOSTED) }
+        val nas = OwnSource("nas", "https://nas.example.test/walls/")
+        coEvery { ownSources.getWallpapers() } returns SearchResult(mine, totalCount = 2, currentPage = 1, hasMore = false) andThenThrows
+            OwnSourceException(nas, OwnSourceProblem.SIGN_IN)
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            ownSourcesEnabled = true,
+        )
+        advanceUntilIdle()
+
+        viewModel.selectTab(WallpaperTab.OWN)
+        advanceUntilIdle()
+        assertEquals(mine, viewModel.state.value.wallpapers)
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals("nas.example.test/walls: refused", viewModel.state.value.error)
+        assertEquals(WallpaperTab.OWN.name, viewModel.state.value.errorSource)
+    }
+
+    @Test
+    fun `the own sources tab opens nothing while they're off`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo, redditRepo)
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        advanceUntilIdle()
+
+        viewModel.selectTab(WallpaperTab.OWN)
+        advanceUntilIdle()
+
+        assertEquals(WallpaperTab.DISCOVER, viewModel.state.value.selectedTab)
+        coVerify(exactly = 0) { ownSources.getWallpapers() }
+    }
+
+    @Test
     fun `reportWallpaper submits report metadata`() = runTest(dispatcher) {
         val wallpaperRepo = mockk<WallpaperRepository>()
         val redditRepo = mockk<RedditRepository>()
@@ -1502,6 +1548,7 @@ class WallpapersViewModelTest {
         pixabayProviderEnabled: Boolean = true,
         communityProviderEnabled: Boolean = true,
         generatedContentProviderEnabled: Boolean = true,
+        ownSourcesEnabled: Boolean = false,
         keyed: Set<ContentSource> = setOf(ContentSource.PEXELS, ContentSource.PIXABAY),
         onWallhavenSwitched: (Boolean) -> Unit = {},
     ): WallpapersViewModel {
@@ -1537,6 +1584,7 @@ class WallpapersViewModelTest {
         every { prefs.providerSetup } returns flowOf(
             com.freevibe.data.legal.ProviderSetup(
                 enabled = mapOf(
+                    ContentSource.SELF_HOSTED to ownSourcesEnabled,
                     com.freevibe.data.model.ContentSource.WALLHAVEN to wallhavenProviderEnabled,
                     com.freevibe.data.model.ContentSource.WIKIMEDIA to wikimediaProviderEnabled,
                     com.freevibe.data.model.ContentSource.REDDIT to redditProviderEnabled,
@@ -1599,6 +1647,7 @@ class WallpapersViewModelTest {
             wallpaperUploadRepo = wallpaperUploadRepoOverride ?: mockk(relaxed = true),
             sourceMetrics = com.freevibe.service.SourceMetrics(),
             contentFingerprints = com.freevibe.service.WallpaperContentFingerprints { null },
+            ownSources = ownSources,
         )
     }
 
@@ -1678,6 +1727,9 @@ class WallpapersViewModelTest {
         every { context.getString(com.freevibe.R.string.wallpaper_search_failed, any(), any()) } answers {
             val (names, reason) = secondArg<Array<Any>>()
             "No answer from $names. $reason"
+        every { context.getString(com.freevibe.R.string.own_sources_problem_sign_in) } returns "refused"
+        every { context.getString(com.freevibe.R.string.wallpaper_own_failed, *anyVararg()) } answers {
+            secondArg<Array<Any>>().joinToString(": ")
         }
     }
 

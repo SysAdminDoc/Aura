@@ -338,6 +338,14 @@ val providerNetworkPolicies = listOf(
         disabledBehavior = "hidden from active source lists",
         quotaSummary = "Public API with rate limiting at ~1 req/s. Fetches community wallpaper posts with vote counts.",
     ),
+    ProviderNetworkPolicy(
+        source = ContentSource.SELF_HOSTED,
+        timeoutPolicy = "30 second limit per address",
+        backoffPolicy = "none; asked when the user opens it or rotation is due",
+        cacheFallbackPolicy = "an address that fails is skipped; saved items remain",
+        disabledBehavior = "hidden from active source lists",
+        quotaSummary = "The user's own server; no provider quota applies.",
+    ),
 )
 
 private fun legacyProviderNetworkPolicy(

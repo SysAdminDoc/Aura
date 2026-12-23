@@ -8,7 +8,7 @@
     "manifestPath": "docs/providers/provider-manifest.json",
     "buildFlavor": "FULL",
     "releaseChannel": "GITHUB",
-    "wallpaper": ["REDDIT", "WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "AI_GENERATED", "OPEN_METEO"],
+    "wallpaper": ["REDDIT", "WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "SELF_HOSTED", "AI_GENERATED", "OPEN_METEO"],
     "video": ["REDDIT", "YOUTUBE", "PEXELS", "PIXABAY", "LOCAL"],
     "sound": ["YOUTUBE", "TIKTOK", "BUNDLED", "COMMUNITY", "LOCAL"],
     "legacyAttributionOnly": ["PICSUM", "INTERNET_ARCHIVE", "FREESOUND", "JAMENDO", "AUDIUS", "CCMIXTER", "KLIPY", "SOUNDCLOUD"]
@@ -201,6 +201,11 @@
       "disclosure": "Used to avoid poor network behavior and report source state."
     },
     {
+      "name": "android.permission.ACCESS_LOCAL_NETWORK",
+      "purpose": "Reach a picture server on the home network that the user adds, on Android 17 and later.",
+      "disclosure": "Asked only when the user taps Allow for that address; Aura doesn't scan the network."
+    },
+    {
       "name": "android.permission.WRITE_EXTERNAL_STORAGE",
       "purpose": "Legacy Android storage compatibility for saving media on older OS versions.",
       "disclosure": "Scoped by platform version; modern flows use scoped storage."
@@ -301,6 +306,10 @@
     {
       "id": "youtube-pot-provider",
       "disclosure": "Optional user-selected HTTPS proof-of-origin token server for yt-dlp; disabled until the user configures a URL."
+    },
+    {
+      "id": "user-wallpaper-source",
+      "disclosure": "Optional https addresses the user adds as wallpaper sources; nothing is asked until one is added, and a login goes only to its own server."
     },
     {
       "id": "aura-collection-links",

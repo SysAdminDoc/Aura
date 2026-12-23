@@ -267,6 +267,24 @@
       ]
     },
     {
+      "id": "user-wallpaper-source",
+      "hosts": ["user-configured wallpaper host"],
+      "schemes": ["https"],
+      "surface": "Pictures and picture lists at addresses the user adds under Your own sources",
+      "authLocation": "optional HTTP Basic login the user enters, sent only to the scheme, host and port it was entered for",
+      "dataSent": "the address the user entered and, when they entered one, its login",
+      "mediaCached": "opened pictures use the wallpaper image cache; lists are not kept",
+      "rateLimitCachePolicy": "asked when the user opens the tab or the settings dialog, or when a rotation is due; 30 second limit per address",
+      "fallbackBehavior": "an address that fails shows its reason in Settings and the other addresses still work; cleartext addresses and redirects to them are refused",
+      "killSwitch": "own_sources_enabled",
+      "releaseOwner": "user-configured",
+      "sourceFiles": [
+        "app/src/main/java/com/freevibe/data/repository/OwnSourceRepository.kt",
+        "app/src/main/java/com/freevibe/data/remote/OwnSourceAuthInterceptor.kt",
+        "app/src/main/java/com/freevibe/ui/screens/settings/OwnSourcesDialog.kt"
+      ]
+    },
+    {
       "id": "aura-collection-links",
       "hosts": ["aura.app"],
       "schemes": ["https"],

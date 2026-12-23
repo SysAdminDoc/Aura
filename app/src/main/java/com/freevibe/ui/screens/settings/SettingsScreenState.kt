@@ -161,6 +161,9 @@ internal data class SettingsScreenState(
     /** Pixabay can be queried right now: in this build, switched on and keyed. */
     val pixabayUsable: Boolean get() = providerSetup.blockFor(ContentSource.PIXABAY) == null
 
+    /** The user added a source of their own and has it switched on. */
+    val ownSourcesUsable: Boolean get() = providerSetup.blockFor(ContentSource.SELF_HOSTED) == null
+
     /** A wallpaper search reaches at least one source, which the category browser runs on. */
     val wallpaperSearchReachable: Boolean
         get() = providerSetup.searchReach(ProviderMediaType.WALLPAPER).block == null

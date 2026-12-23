@@ -197,6 +197,7 @@ class AutoWallpaperWorkerRunTest {
                         downloadDao = mockk(),
                         redditRepo = mockk(),
                         patterns = mockk(),
+                        ownSources = mockk(),
                     )
                 },
             )

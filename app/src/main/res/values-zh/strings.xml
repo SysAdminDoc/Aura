@@ -1691,6 +1691,35 @@
     <string name="settings_services_pixabay_off_subtitle">隐藏 Pixabay 浏览并跳过 Pixabay API 调用</string>
     <string name="settings_services_pixabay_key_title">Pixabay API 密钥</string>
     <string name="settings_services_pixabay_key_subtitle">用于照片 + 视频的免费密钥（pixabay.com/api/docs）</string>
+    <string name="own_sources_title">自定义图源</string>
+    <string name="own_sources_subtitle">从你自己的服务器或任意 https 地址获取图片</string>
+    <string name="own_sources_description">添加一个 https 地址，它可以返回一张图片、一份图片列表，或网页服务器的文件夹页面。这些图片会显示在“壁纸”中，也可用作轮换来源。</string>
+    <string name="own_sources_switch">使用这些图源</string>
+    <string name="own_sources_checking">正在检查…</string>
+    <string name="own_sources_not_checked">关闭时不检查</string>
+    <string name="own_sources_check">重新检查</string>
+    <string name="own_sources_allow">允许</string>
+    <string name="own_sources_remove">移除 %1$s</string>
+    <string name="own_sources_removed">已移除 %1$s</string>
+    <string name="own_sources_address">地址</string>
+    <string name="own_sources_user_name">用户名（可选）</string>
+    <string name="own_sources_password">密码（可选）</string>
+    <string name="own_sources_show_password">显示密码</string>
+    <string name="own_sources_hide_password">隐藏密码</string>
+    <string name="own_sources_add">添加</string>
+    <string name="own_sources_save_failed">手机无法安全保存密码，因此未添加该地址。请重试。</string>
+    <string name="own_sources_address_cleartext">Aura 只使用 https 地址，这样途中没有人能看到你的登录信息或图片。</string>
+    <string name="own_sources_address_invalid">这不是网址。格式应类似 https://example.com/wallpapers/</string>
+    <string name="own_sources_problem_local_network">此服务器在你的家庭网络中。Android 需要你允许 Aura 访问它。</string>
+    <string name="own_sources_problem_unreachable">无法连接此地址。请检查地址和网络连接。</string>
+    <string name="own_sources_problem_certificate">Android 不信任该服务器的 https 证书，因此 Aura 已停止连接。</string>
+    <string name="own_sources_problem_cleartext">服务器将 Aura 转到了没有 https 的地址，因此 Aura 已停止连接。</string>
+    <string name="own_sources_problem_sign_in">服务器拒绝了登录。请用正确的用户名和密码重新添加该地址。</string>
+    <string name="own_sources_problem_server">服务器返回了错误。请稍后再试。</string>
+    <string name="own_sources_problem_no_pictures">此地址有响应，但返回的不是图片或图片列表。</string>
+    <plurals name="own_sources_ready">
+        <item quantity="other">%1$d 张图片</item>
+    </plurals>
     <string name="settings_services_pixabay_dialog_title">Pixabay API 密钥</string>
     <string name="settings_services_pixabay_dialog_desc">在 pixabay.com/api/docs 获取免费密钥</string>
     <string name="settings_services_pixabay_dialog_placeholder">在此粘贴 API 密钥</string>
@@ -2075,6 +2104,7 @@
     <string name="wallpapers_subtitle_pixabay">配置好数据源后，即可免费使用内容丰富的图库。</string>
     <string name="wallpapers_subtitle_reddit">最新的公开帖子，已缓存以保证速度和频率限制安全。</string>
     <string name="wallpapers_subtitle_community">用户上传的适配手机的壁纸，带有标签、颜色和社区投票。</string>
+    <string name="wallpapers_subtitle_own">来自你在设置中添加的地址的图片。</string>
     <string name="wallpapers_tab_discover">发现</string>
     <string name="wallpapers_tab_pexels">Pexels</string>
     <string name="wallpapers_tab_pixabay">Pixabay</string>
@@ -2459,6 +2489,9 @@
     <string name="sound_set_as_sound">设为声音</string>
     <string name="sound_download_started">已开始下载</string>
     <string name="wallpaper_source_disabled">%1$s 数据源已在设置中停用</string>
+    <string name="wallpapers_own_off">自定义图源已在设置中关闭</string>
+    <!-- 1: the address that failed, 2: what went wrong -->
+    <string name="wallpaper_own_failed">%1$s：%2$s</string>
     <string name="wallpaper_reddit_disabled">Reddit 已在设置中停用，已缓存和已保存的壁纸仍可使用。</string>
     <string name="wallpaper_search_needs_source">已启用的来源都无法搜索这个内容。Wallhaven 可以搜索任意内容，之后可在设置的“高级外部服务”中关闭。</string>
     <string name="wallpaper_search_turn_on_wallhaven">启用 Wallhaven</string>

@@ -27,9 +27,11 @@ import com.freevibe.data.model.webUrl
 import com.freevibe.data.remote.toWallpaper
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
+import com.freevibe.data.repository.OwnSourceRepository
 import com.freevibe.data.repository.PatternWallpaperRepository
 import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RotationExclusionRepository
+import com.freevibe.data.repository.WALLPAPER_SOURCE_OWN
 import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
 import com.freevibe.data.repository.WallpaperRepository
 import dagger.assisted.Assisted
@@ -62,6 +64,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private val downloadDao: DownloadDao,
     private val redditRepo: RedditRepository,
     private val patterns: PatternWallpaperRepository,
+    private val ownSources: OwnSourceRepository,
 ) : CoroutineWorker(appContext, workerParams) {
 
     /** The screens this run changed. */
@@ -305,6 +308,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
         "wallhaven" -> !prefs.wallhavenProviderEnabled.first()
         "pixabay" -> !prefs.pixabayProviderEnabled.first()
         "bing" -> !prefs.bingProviderEnabled.first()
+        WALLPAPER_SOURCE_OWN -> !prefs.ownSourcesEnabled.first()
         else -> false
     }
 
@@ -487,6 +491,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
         ContentSource.BING -> prefs.bingProviderEnabled.first()
         ContentSource.PIXABAY -> prefs.pixabayProviderEnabled.first()
         ContentSource.PEXELS -> prefs.pexelsProviderEnabled.first()
+        ContentSource.SELF_HOSTED -> prefs.ownSourcesEnabled.first()
         else -> true
     }
 
@@ -700,6 +705,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
                 localWallpaperCatalog.rotationWallpapers(target)
             }
             WALLPAPER_SOURCE_PATTERNS -> listOf(patterns.next())
+            WALLPAPER_SOURCE_OWN -> ownSources.getWallpapers().items
             "discover" -> wallpaperRepo.getDiscover(page = (1..3).random()).items
             else -> wallpaperRepo.getDiscover(page = 1).items
         }

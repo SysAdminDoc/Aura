@@ -106,6 +106,19 @@
       "playDeclaration": "Normal network support permission."
     },
     {
+      "name": "android.permission.ACCESS_LOCAL_NETWORK",
+      "category": "network",
+      "purpose": "Reach a picture server on the home network that the user added under Your own sources. Android 17 and later only.",
+      "userAction": "User adds an address on the local network and taps Allow on its row.",
+      "dataTypes": ["Server address", "Optional login for that server"],
+      "collectionStatus": "localOnly",
+      "sharingStatus": "notShared",
+      "retention": "Aura asks only the addresses the user added; it doesn't look for or record other devices.",
+      "deletionPath": "Remove the address, revoke the permission in Android settings, or clear app data.",
+      "denialBehavior": "The address's row says Android is blocking it and offers Allow; every other source keeps working.",
+      "playDeclaration": "User-requested connection to a server the user typed in; no local network discovery."
+    },
+    {
       "name": "android.permission.WRITE_EXTERNAL_STORAGE",
       "maxSdkVersion": 28,
       "category": "legacyStorage",
@@ -348,6 +361,15 @@
       "deletionPath": "Clear the provider URL, disable YouTube features, or clear app data; use the selected provider's controls for server-side records."
     },
     {
+      "endpointId": "user-wallpaper-source",
+      "dataTypes": ["Server address", "Optional login for that server"],
+      "collectionStatus": "featureDependentCollection",
+      "sharingStatus": "sharedWithSelectedProviders",
+      "userControl": "User must add an https address in Settings and can pause all of them or remove each one at any time.",
+      "retention": "Addresses stay in Aura's settings and passwords in its encrypted credential store until removed; the server the user picked controls its own records.",
+      "deletionPath": "Remove the address under Your own sources, or clear app data; use the server's own controls for its records."
+    },
+    {
       "endpointId": "aura-collection-links",
       "dataTypes": ["Collection import links"],
       "collectionStatus": "notCollected",
@@ -387,7 +409,7 @@
         "app/src/main/res/xml/backup_rules.xml",
         "app/src/main/res/xml/data_extraction_rules.xml"
       ],
-      "dataTypes": ["App settings", "Wallpaper presentation choices", "Generated content disclosure", "Provider source switches", "Scheduler preferences", "Legacy provider-key migration inputs", "Contact names and lookup keys for ringtones set through Aura"],
+      "dataTypes": ["App settings", "Wallpaper presentation choices", "Generated content disclosure", "Provider source switches", "Picture server addresses and user names the user adds", "Scheduler preferences", "Legacy provider-key migration inputs", "Contact names and lookup keys for ringtones set through Aura"],
       "collectionStatus": "localOnly",
       "sharingStatus": "notShared",
       "userControl": "Settings feature switches, wallpaper preview controls, explicit library export/import, generated-content disclosure reset, or Android clear-app-data. The contact ringtone record leaves the device only inside a library backup file the user saves.",
@@ -407,12 +429,12 @@
         "app/src/main/res/xml/backup_rules.xml",
         "app/src/main/res/xml/data_extraction_rules.xml"
       ],
-      "dataTypes": ["Provider API keys"],
+      "dataTypes": ["Provider API keys", "Passwords for picture servers the user adds"],
       "collectionStatus": "localOnly",
       "sharingStatus": "notShared",
       "userControl": "Settings provider-key Clear actions, saving blank, re-entry after key loss, or Android clear-app-data.",
       "retention": "Readable values remain in Android Keystore-backed encrypted SharedPreferences until cleared. Unreadable ciphertext is removed and replaced by a non-secret re-entry marker.",
-      "deletionPath": "Use Settings > API Keys > Clear or save blank, or clear Aura app data.",
+      "deletionPath": "Use Settings > API Keys > Clear or save blank, remove the address under Your own sources, or clear Aura app data.",
       "backupExclusions": [
         {"domain": "sharedpref", "path": "aura_provider_credentials.xml"}
       ],

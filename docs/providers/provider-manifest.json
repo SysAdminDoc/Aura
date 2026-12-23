@@ -304,6 +304,25 @@
       "endpointIds": []
     },
     {
+      "id": "SELF_HOSTED",
+      "displayName": "Your own sources",
+      "publicUrl": "https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/privacy-policy.md",
+      "publicSummary": "Pictures at https addresses the user adds, such as a home server or a web folder. Off until an address is added.",
+      "mediaTypes": ["WALLPAPER"],
+      "lifecycle": "ACTIVE",
+      "defaultPriority": {"WALLPAPER": 97},
+      "credentialNeed": "NONE",
+      "buildFlavors": ["FULL", "FOSS"],
+      "releaseChannels": ["GITHUB", "PLAY"],
+      "permittedActions": ["BROWSE", "FAVORITE", "DOWNLOAD", "APPLY", "EDIT", "SHARE"],
+      "permission": "NONE",
+      "health": "NETWORKED",
+      "requiresAttribution": true,
+      "enabledByDefault": false,
+      "killSwitchKey": "own_sources_enabled",
+      "endpointIds": ["user-wallpaper-source"]
+    },
+    {
       "id": "AI_GENERATED",
       "displayName": "AI-generated",
       "publicUrl": "https://platform.stability.ai/legal",

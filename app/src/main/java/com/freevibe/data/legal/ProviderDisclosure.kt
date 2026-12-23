@@ -317,6 +317,18 @@ val providerDisclosures = listOf(
         userActions = "Browse community wallpapers, view source pages, favorite or apply under user control.",
         storeDisclosure = "Third-party federated content aggregator providing crowd-voted wallpaper images.",
     ),
+    ProviderDisclosure(
+        source = ContentSource.SELF_HOSTED,
+        displayName = "Your own sources",
+        content = "Pictures at https addresses the user added",
+        status = ProviderStatus.ACTIVE,
+        termsUrl = "https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/privacy-policy.md",
+        licenseSummary = "Set by whoever owns the pictures at that address.",
+        attribution = "The address's host is recorded with each picture and shown as its uploader.",
+        cachePolicy = "Addresses stay in Aura's settings and passwords in its encrypted credential store; pictures use the image cache.",
+        userActions = "Add, check, pause and remove addresses, and browse, favorite, edit, apply, download, and share their pictures.",
+        storeDisclosure = "Off until the user adds an https address, and then only that server is asked. A login is sent only to it.",
+    ),
 )
 
 val providerDisclosuresBySource: Map<ContentSource, ProviderDisclosure> =
@@ -513,6 +525,14 @@ val providerRuntimeControls = listOf(
         status = ProviderRuntimeControlStatus.COVERED,
         currentControl = "Lemmy wallpapers appear in the Discover feed as a secondary source alongside NASA APOD, Wikipedia POTD, and Bing Daily.",
         disabledBehavior = "Not fetched when the Discover feed excludes secondary sources or when the Lemmy API is unreachable.",
+        followUp = "None.",
+    ),
+    ProviderRuntimeControl(
+        source = ContentSource.SELF_HOSTED,
+        surfaces = "Your own sources tab and rotation source.",
+        status = ProviderRuntimeControlStatus.COVERED,
+        currentControl = "Settings holds the addresses, a switch for all of them, and each one's last answer.",
+        disabledBehavior = "Nothing is asked while the switch is off or no address is added; the tab and rotation source are hidden.",
         followUp = "None.",
     ),
 )

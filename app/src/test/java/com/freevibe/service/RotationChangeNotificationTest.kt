@@ -93,6 +93,7 @@ class RotationChangeNotificationTest {
             downloadDao = downloads,
             redditRepo = mockk(),
             patterns = mockk(),
+            ownSources = mockk(),
         )
     }
 

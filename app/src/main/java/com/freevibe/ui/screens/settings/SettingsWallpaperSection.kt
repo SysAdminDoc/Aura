@@ -109,6 +109,7 @@ internal fun WallpaperRotationSettingsSection(
     wallhavenProviderEnabled: Boolean,
     /** Switched on and keyed; a switched-on Pixabay without a key loads nothing. */
     pixabayUsable: Boolean,
+    ownSourcesUsable: Boolean,
     /** Categories run a wallpaper search, which Pexels with a key can also answer. */
     wallpaperSearchReachable: Boolean,
     wallpaperHistoryCount: Int,
@@ -532,6 +533,7 @@ internal fun WallpaperRotationSettingsSection(
             wallhavenProviderEnabled = wallhavenProviderEnabled,
             bingProviderEnabled = bingProviderEnabled,
             pixabayUsable = pixabayUsable,
+            ownSourcesUsable = ownSourcesUsable,
             localFolderUri = localWallpaperFolderUri,
             localFolderPermissionActive = localFolderPermissionActive,
             localCatalogReady = localCatalogReady,

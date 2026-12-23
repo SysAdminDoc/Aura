@@ -2,12 +2,15 @@ package com.freevibe.ui.screens.wallpapers
 
 import com.freevibe.data.legal.ProviderSetup
 import com.freevibe.data.legal.providerDisplayName
+import com.freevibe.data.legal.blockFor
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.WallpaperCacheManager
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.stableKey
+import com.freevibe.data.repository.OwnSourceException
+import com.freevibe.data.repository.OwnSourceRepository
 import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RedditSearchPage
 import com.freevibe.data.repository.VoteRepository
@@ -63,6 +66,7 @@ internal class WallpaperBrowseViewModel(
     private val cacheManager: WallpaperCacheManager,
     private val voteRepo: VoteRepository,
     private val wallpaperUploadRepo: WallpaperUploadRepository,
+    private val ownSources: OwnSourceRepository,
     private val sourceMetrics: SourceMetrics,
     private val wallhavenProviderEnabled: StateFlow<Boolean>,
     private val redditProviderEnabled: StateFlow<Boolean>,
@@ -254,6 +258,7 @@ internal class WallpaperBrowseViewModel(
                     WallpaperTab.REDDIT -> redditRepo.getMultiSubreddit(page = currentPage)
                     WallpaperTab.WALLHAVEN -> wallpaperRepo.getWallhaven(page = currentPage, topRange = state.value.topRange)
                     WallpaperTab.COMMUNITY -> wallpaperUploadRepo.getCommunityWallpapers()
+                    WallpaperTab.OWN -> ownSources.getWallpapers()
                     WallpaperTab.SEARCH -> loadSearch(state.value.query, currentPage).also { searchWaiting = it.waiting }.result
                     WallpaperTab.COLOR -> wallpaperRepo.searchByColor(state.value.selectedColor ?: "", currentPage)
                 }
@@ -271,7 +276,7 @@ internal class WallpaperBrowseViewModel(
                     WallpaperDiscoverFilter.FOR_YOU
                 }
                 val combined = if (loadMore) state.value.wallpapers + result.items else result.items
-                val rankedWallpapers = if (currentTab == WallpaperTab.COMMUNITY) {
+                val rankedWallpapers = if (currentTab == WallpaperTab.COMMUNITY || currentTab == WallpaperTab.OWN) {
                     combined.distinctBy { it.stableKey() }
                 } else {
                     rankWallpapers(
@@ -452,6 +457,7 @@ internal class WallpaperBrowseViewModel(
         WallpaperTab.PEXELS -> !pexelsProviderEnabled.value
         WallpaperTab.PIXABAY -> !pixabayProviderEnabled.value
         WallpaperTab.COMMUNITY -> !communityProviderEnabled.value || !communityGuidelinesAccepted.value
+        WallpaperTab.OWN -> providerSetup.value.blockFor(ContentSource.SELF_HOSTED) != null
         else -> false
     }
 
@@ -488,6 +494,11 @@ internal class WallpaperBrowseViewModel(
             e.code in 500..599 -> context.getString(com.freevibe.R.string.wallpaper_error_server)
             else -> context.getString(com.freevibe.R.string.wallpaper_error_service_unavailable)
         }
+        is OwnSourceException -> context.getString(
+            com.freevibe.R.string.wallpaper_own_failed,
+            e.source.label,
+            context.getString(e.problem.message),
+        )
         else -> e.message ?: context.getString(com.freevibe.R.string.wallpaper_error_load_failed)
     }
 
@@ -511,6 +522,7 @@ internal class WallpaperBrowseViewModel(
             WallpaperTab.PEXELS -> "pexels"
             WallpaperTab.PIXABAY -> "pixabay"
             WallpaperTab.COMMUNITY -> SOURCE_COMMUNITY
+            WallpaperTab.OWN -> OwnSourceRepository.METRICS_NAME
             else -> return
         }
         sourceMetrics.recordDisabled(source)
@@ -521,6 +533,7 @@ internal class WallpaperBrowseViewModel(
         WallpaperTab.PEXELS -> context.getString(com.freevibe.R.string.wallpaper_source_disabled, "Pexels")
         WallpaperTab.PIXABAY -> context.getString(com.freevibe.R.string.wallpaper_source_disabled, "Pixabay")
         WallpaperTab.COMMUNITY -> communityDisabledMessage()
+        WallpaperTab.OWN -> context.getString(com.freevibe.R.string.wallpapers_own_off)
         else -> redditDisabledMessage()
     }
 

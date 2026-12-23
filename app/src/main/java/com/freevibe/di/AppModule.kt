@@ -12,11 +12,13 @@ import com.freevibe.data.local.FavoriteDao
 import com.freevibe.data.local.FreeVibeDatabase
 import com.freevibe.data.local.LocalWallpaperDao
 import com.freevibe.data.local.LocalWallpaperFolderDao
+import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.RotationExclusionDao
 import com.freevibe.data.local.SearchHistoryDao
 import com.freevibe.data.local.WallpaperCacheDao
 import com.freevibe.data.local.WallpaperHistoryDao
 import com.freevibe.data.model.providerRetryAfterHostSuffixes
+import com.freevibe.data.remote.OwnSourceAuthInterceptor
 import com.freevibe.data.remote.ProviderAvailabilityInterceptor
 import com.freevibe.data.remote.AURA_USER_AGENT
 import com.freevibe.data.remote.RateLimitInterceptor
@@ -64,7 +66,10 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(requestPurposeMetrics: RequestPurposeMetrics): OkHttpClient = OkHttpClient.Builder()
+    fun provideOkHttpClient(
+        requestPurposeMetrics: RequestPurposeMetrics,
+        prefs: PreferencesManager,
+    ): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
@@ -77,6 +82,7 @@ object AppModule {
         }
         .addInterceptor(ProviderAvailabilityInterceptor())
         .addInterceptor(RequestPurposeInterceptor(requestPurposeMetrics))
+        .addInterceptor(OwnSourceAuthInterceptor(prefs))
         .addInterceptor { chain ->
             val original = chain.request()
             val request = if (original.header("User-Agent") == null) {

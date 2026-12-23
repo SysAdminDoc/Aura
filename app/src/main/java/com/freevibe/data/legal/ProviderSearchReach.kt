@@ -4,7 +4,7 @@ import com.freevibe.data.model.ContentSource
 
 /** Provider switches and API keys from Settings, read live by the search and source menus. */
 data class ProviderSetup(
-    /** A source missing from this map has no switch and counts as on. */
+    /** A source missing from this map has no switch and counts as on. Only the user's own sources count as off. */
     val enabled: Map<ContentSource, Boolean> = emptyMap(),
     /** Sources with a user API key saved. */
     val keyed: Set<ContentSource> = emptySet(),
@@ -22,7 +22,7 @@ fun ProviderSetup.blockFor(
     val capability = providerCapability(source)
     return when {
         !capability.availableIn(build, channel) -> ProviderBlock.NOT_IN_BUILD
-        enabled[source] == false -> ProviderBlock.TURNED_OFF
+        !(enabled[source] ?: (source != ContentSource.SELF_HOSTED)) -> ProviderBlock.TURNED_OFF
         capability.configuration == ProviderConfiguration.REQUIRED_KEY && source !in keyed -> ProviderBlock.NEEDS_KEY
         else -> null
     }

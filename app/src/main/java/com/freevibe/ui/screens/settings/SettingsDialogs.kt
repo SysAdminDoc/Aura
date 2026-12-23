@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.freevibe.R
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
+import com.freevibe.data.repository.WALLPAPER_SOURCE_OWN
 import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
 import com.freevibe.data.model.WallpaperTarget
 import com.freevibe.data.repository.CommunityBlockedUser
@@ -385,6 +386,7 @@ internal fun SourcePickerDialog(
     wallhavenProviderEnabled: Boolean,
     bingProviderEnabled: Boolean,
     pixabayUsable: Boolean,
+    ownSourcesUsable: Boolean,
     localFolderUri: String,
     localFolderPermissionActive: Boolean,
     localCatalogReady: Boolean = false,
@@ -398,6 +400,7 @@ internal fun SourcePickerDialog(
         "favorites" to stringResource(R.string.settings_dialogs_source_favorites),
         WALLPAPER_SOURCE_LOCAL_FOLDER to if (localFolderReady) stringResource(R.string.settings_dialogs_source_local_folder) else stringResource(R.string.settings_dialogs_source_local_folder_choose),
         WALLPAPER_SOURCE_PATTERNS to stringResource(R.string.settings_dialogs_source_patterns),
+        WALLPAPER_SOURCE_OWN to stringResource(R.string.own_sources_title),
         "wallhaven" to stringResource(R.string.settings_dialogs_source_wallhaven),
         "pixabay" to stringResource(R.string.settings_dialogs_source_pixabay),
         "bing" to stringResource(R.string.settings_dialogs_source_bing),
@@ -406,6 +409,7 @@ internal fun SourcePickerDialog(
             "wallhaven" -> wallhavenProviderEnabled || currentSource == "wallhaven"
             "pixabay" -> pixabayUsable || currentSource == "pixabay"
             "bing" -> bingProviderEnabled || currentSource == "bing"
+            WALLPAPER_SOURCE_OWN -> ownSourcesUsable || currentSource == WALLPAPER_SOURCE_OWN
             else -> true
         }
     }
@@ -893,6 +897,7 @@ internal fun wallpaperRotationSourceNameRes(source: String): Int? = when (source
     "discover" -> R.string.settings_dialogs_source_discover
     "favorites" -> R.string.settings_dialogs_source_favorites
     WALLPAPER_SOURCE_PATTERNS -> R.string.settings_dialogs_source_patterns
+    WALLPAPER_SOURCE_OWN -> R.string.own_sources_title
     "wallhaven" -> R.string.settings_dialogs_source_wallhaven
     "pixabay" -> R.string.settings_dialogs_source_pixabay
     "bing" -> R.string.settings_dialogs_source_bing

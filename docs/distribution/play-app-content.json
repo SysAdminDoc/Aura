@@ -8,7 +8,7 @@
     "manifestPath": "docs/providers/provider-manifest.json",
     "buildFlavor": "FULL",
     "releaseChannel": "PLAY",
-    "wallpaper": ["REDDIT", "WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "AI_GENERATED", "OPEN_METEO"],
+    "wallpaper": ["REDDIT", "WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "SELF_HOSTED", "AI_GENERATED", "OPEN_METEO"],
     "video": ["REDDIT", "PEXELS", "PIXABAY", "LOCAL"],
     "sound": ["BUNDLED", "COMMUNITY", "LOCAL"],
     "legacyAttributionOnly": ["PICSUM", "INTERNET_ARCHIVE", "FREESOUND", "JAMENDO", "AUDIUS", "CCMIXTER", "KLIPY", "SOUNDCLOUD"]
@@ -202,6 +202,11 @@
       {
         "name": "android.permission.ACCESS_NOTIFICATION_POLICY",
         "declaration": "Used locally to inspect Do Not Disturb priority-caller rules and explain per-contact ringtone behavior; Aura does not change the policy silently.",
+        "evidenceRefs": ["docs/privacy/data-safety.md", "app/src/main/AndroidManifest.xml"]
+      },
+      {
+        "name": "android.permission.ACCESS_LOCAL_NETWORK",
+        "declaration": "Used on Android 17 and later to reach a picture server on the home network that the user typed in; Aura does no local network discovery.",
         "evidenceRefs": ["docs/privacy/data-safety.md", "app/src/main/AndroidManifest.xml"]
       },
       {

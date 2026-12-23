@@ -611,6 +611,29 @@ val providerCapabilities: List<ProviderCapability> = listOf(
         killSwitchKey = null,
         endpointIds = emptySet(),
     ),
+    ProviderCapability(
+        source = ContentSource.SELF_HOSTED,
+        mediaTypes = setOf(ProviderMediaType.WALLPAPER),
+        defaultPriority = mapOf(ProviderMediaType.WALLPAPER to 97),
+        permittedActions = setOf(
+            ProviderAction.BROWSE,
+            ProviderAction.FAVORITE,
+            ProviderAction.DOWNLOAD,
+            ProviderAction.APPLY,
+            ProviderAction.EDIT,
+            ProviderAction.SHARE,
+        ),
+        lifecycle = ProviderLifecycle.ACTIVE,
+        builds = ALL_BUILDS,
+        channels = ALL_CHANNELS,
+        configuration = ProviderConfiguration.NONE,
+        permission = ProviderPermission.NONE,
+        health = ProviderHealth.NETWORKED,
+        requiresAttribution = true,
+        enabledByDefault = false,
+        killSwitchKey = "own_sources_enabled",
+        endpointIds = setOf("user-wallpaper-source"),
+    ),
 )
 
 /**

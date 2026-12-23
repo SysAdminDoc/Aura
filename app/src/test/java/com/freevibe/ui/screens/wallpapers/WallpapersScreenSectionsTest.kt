@@ -72,6 +72,11 @@ class WallpapersScreenSectionsTest {
             wallpaperSourceMenu(WallpaperTab.DISCOVER, setup.copy(keyed = setOf(ContentSource.PEXELS)), ProviderBuild.FULL, ProviderChannel.GITHUB)
                 .single { it.tab == WallpaperTab.PEXELS }.needsKey,
         )
+        val withOwn = setup.copy(enabled = setup.enabled + (ContentSource.SELF_HOSTED to true))
+        assertTrue(
+            "the user's own sources are listed once one is added",
+            WallpaperTab.OWN in wallpaperSourceMenu(WallpaperTab.DISCOVER, withOwn, ProviderBuild.FOSS, ProviderChannel.GITHUB).map { it.tab },
+        )
     }
 
     @Test

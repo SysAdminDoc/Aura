@@ -30,6 +30,7 @@ import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_CLOCK
 import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_SINGLE
 import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_SYSTEM_THEME
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
+import com.freevibe.data.repository.WALLPAPER_SOURCE_OWN
 import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
 
 @Composable
@@ -52,6 +53,7 @@ internal fun SchedulerSettingsSection(
     localCatalogReady: Boolean,
     wallhavenProviderEnabled: Boolean,
     pixabayUsable: Boolean,
+    ownSourcesUsable: Boolean,
     bingProviderEnabled: Boolean,
     onChooseLocalWallpaperFolder: (String?) -> Unit,
 ) {
@@ -234,6 +236,7 @@ internal fun SchedulerSettingsSection(
             add("favorites" to context.getString(R.string.settings_sched_source_favorites))
             add(WALLPAPER_SOURCE_LOCAL_FOLDER to context.getString(R.string.settings_sched_source_local))
             add(WALLPAPER_SOURCE_PATTERNS to context.getString(R.string.settings_dialogs_source_patterns))
+            add(WALLPAPER_SOURCE_OWN to context.getString(R.string.own_sources_title))
             add("wallhaven" to context.getString(R.string.settings_sched_source_wallhaven))
             add("pixabay" to context.getString(R.string.settings_sched_source_pixabay))
             add("bing" to context.getString(R.string.settings_sched_source_bing))
@@ -243,6 +246,7 @@ internal fun SchedulerSettingsSection(
                 "wallhaven" -> wallhavenProviderEnabled || selectedSource == "wallhaven"
                 "pixabay" -> pixabayUsable || selectedSource == "pixabay"
                 "bing" -> bingProviderEnabled || selectedSource == "bing"
+                WALLPAPER_SOURCE_OWN -> ownSourcesUsable || selectedSource == WALLPAPER_SOURCE_OWN
                 else -> true
             }
         }

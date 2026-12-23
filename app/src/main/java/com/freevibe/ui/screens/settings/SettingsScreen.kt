@@ -307,6 +307,7 @@ fun SettingsScreen(
                 redditProviderEnabled = redditProviderEnabled,
                 wallhavenProviderEnabled = wallhavenProviderEnabled,
                 pixabayUsable = pixabayUsable,
+                ownSourcesUsable = ownSourcesUsable,
                 wallpaperSearchReachable = wallpaperSearchReachable,
                 wallpaperHistoryCount = wallpaperHistory.size,
                 rotationExclusionCount = rotationExclusionControls.exclusionCount,
@@ -354,6 +355,7 @@ fun SettingsScreen(
                 localCatalogReady = localWallpaperCatalogReady,
                 wallhavenProviderEnabled = wallhavenProviderEnabled,
                 pixabayUsable = pixabayUsable,
+                ownSourcesUsable = ownSourcesUsable,
                 bingProviderEnabled = bingProviderEnabled,
                 onChooseLocalWallpaperFolder = chooseLocalWallpaperFolder,
             )

@@ -41,6 +41,7 @@ enum class WallpaperTab {
     PEXELS,
     PIXABAY,
     COMMUNITY,
+    OWN,
     COLOR,
     SEARCH,
 }
