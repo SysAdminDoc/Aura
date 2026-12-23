@@ -25,13 +25,19 @@
         <exclude domain="sharedpref" path="aura_votes.xml" />
         <exclude domain="sharedpref" path="background_work_receipts.xml" />
         <exclude domain="sharedpref" path="freevibe_dark_mode.xml" />
+        <exclude domain="sharedpref" path="freevibe_external_automation.xml" />
         <exclude domain="sharedpref" path="freevibe_live_wp.xml" />
         <exclude domain="sharedpref" path="freevibe_parallax.xml" />
         <exclude domain="sharedpref" path="freevibe_pixabay_video_cache.xml" />
+        <exclude domain="sharedpref" path="freevibe_prefs.xml" />
         <exclude domain="sharedpref" path="freevibe_selected_content.xml" />
         <exclude domain="sharedpref" path="freevibe_video_stats.xml" />
+        <exclude domain="sharedpref" path="freevibe_wallpaper_clock_overlay.xml" />
+        <exclude domain="sharedpref" path="freevibe_wallpaper_position.xml" />
         <exclude domain="sharedpref" path="freevibe_weather_wp.xml" />
         <exclude domain="sharedpref" path="freevibe_widget.xml" />
+        <exclude domain="sharedpref" path="freevibe_ytdlp_update.xml" />
+        <exclude domain="sharedpref" path="youtubedl-android.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="freevibe.db" />
@@ -58,12 +64,18 @@
         <exclude domain="sharedpref" path="aura_votes.xml" />
         <exclude domain="sharedpref" path="background_work_receipts.xml" />
         <exclude domain="sharedpref" path="freevibe_dark_mode.xml" />
+        <exclude domain="sharedpref" path="freevibe_external_automation.xml" />
         <exclude domain="sharedpref" path="freevibe_live_wp.xml" />
         <exclude domain="sharedpref" path="freevibe_parallax.xml" />
         <exclude domain="sharedpref" path="freevibe_pixabay_video_cache.xml" />
+        <exclude domain="sharedpref" path="freevibe_prefs.xml" />
         <exclude domain="sharedpref" path="freevibe_selected_content.xml" />
         <exclude domain="sharedpref" path="freevibe_video_stats.xml" />
+        <exclude domain="sharedpref" path="freevibe_wallpaper_clock_overlay.xml" />
+        <exclude domain="sharedpref" path="freevibe_wallpaper_position.xml" />
         <exclude domain="sharedpref" path="freevibe_weather_wp.xml" />
         <exclude domain="sharedpref" path="freevibe_widget.xml" />
+        <exclude domain="sharedpref" path="freevibe_ytdlp_update.xml" />
+        <exclude domain="sharedpref" path="youtubedl-android.xml" />
     </device-transfer>
 </data-extraction-rules>

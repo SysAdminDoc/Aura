@@ -69,4 +69,13 @@ private val requiredBackupExclusions = listOf(
     BackupExclusion("sharedpref", "freevibe_selected_content.xml"),
     BackupExclusion("sharedpref", "freevibe_video_stats.xml"),
     BackupExclusion("sharedpref", "freevibe_widget.xml"),
+    // Copies of settings whose own store isn't restored, so a restored copy would disagree with Settings.
+    BackupExclusion("sharedpref", "freevibe_prefs.xml"),
+    BackupExclusion("sharedpref", "freevibe_wallpaper_clock_overlay.xml"),
+    BackupExclusion("sharedpref", "freevibe_wallpaper_position.xml"),
+    // Letting other apps change the wallpaper is allowed one phone at a time.
+    BackupExclusion("sharedpref", "freevibe_external_automation.xml"),
+    // These describe the yt-dlp file in this phone's no-backup folder.
+    BackupExclusion("sharedpref", "freevibe_ytdlp_update.xml"),
+    BackupExclusion("sharedpref", "youtubedl-android.xml"),
 )

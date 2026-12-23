@@ -206,6 +206,9 @@
     "live_wallpaper_receipts.xml",
     "source_metrics_degradation.xml",
     "freevibe_ytdlp_update.xml",
-    "youtubedl-android.xml"
+    "youtubedl-android.xml",
+    "freevibe_prefs.xml",
+    "freevibe_wallpaper_clock_overlay.xml",
+    "freevibe_wallpaper_position.xml"
   ]
 }

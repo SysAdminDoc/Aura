@@ -512,7 +512,7 @@
     },
     {
       "surfaceId": "live-wallpaper-prefs-and-media",
-      "storageLocation": "shared_prefs/freevibe_live_wp.xml, shared_prefs/freevibe_weather_wp.xml, shared_prefs/freevibe_parallax.xml, files/live_wallpaper.*, files/fit_canvas_background.png, and files/parallax/",
+      "storageLocation": "shared_prefs/freevibe_live_wp.xml, shared_prefs/freevibe_weather_wp.xml, shared_prefs/freevibe_parallax.xml, shared_prefs/freevibe_prefs.xml, shared_prefs/freevibe_wallpaper_clock_overlay.xml, shared_prefs/freevibe_wallpaper_position.xml, files/live_wallpaper.*, files/fit_canvas_background.png, and files/parallax/",
       "sourcePaths": [
         "app/src/main/java/com/freevibe/data/local/PreferencesManager.kt",
         "app/src/main/java/com/freevibe/service/VideoWallpaperStorage.kt",
@@ -541,7 +541,10 @@
         {"domain": "sharedpref", "path": "freevibe_live_wp.xml"},
         {"domain": "sharedpref", "path": "freevibe_parallax.xml"},
         {"domain": "sharedpref", "path": "freevibe_pixabay_video_cache.xml"},
+        {"domain": "sharedpref", "path": "freevibe_prefs.xml"},
         {"domain": "sharedpref", "path": "freevibe_video_stats.xml"},
+        {"domain": "sharedpref", "path": "freevibe_wallpaper_clock_overlay.xml"},
+        {"domain": "sharedpref", "path": "freevibe_wallpaper_position.xml"},
         {"domain": "sharedpref", "path": "freevibe_weather_wp.xml"}
       ],
       "backupStatus": "excludedFromBackupAndTransfer"
@@ -583,6 +586,45 @@
       "deletionPath": "Clear Aura app data or uninstall.",
       "backupExclusions": [
         {"domain": "sharedpref", "path": "background_work_receipts.xml"}
+      ],
+      "backupStatus": "excludedFromBackupAndTransfer"
+    },
+    {
+      "surfaceId": "external-automation-prefs",
+      "storageLocation": "shared_prefs/freevibe_external_automation.xml",
+      "sourcePaths": [
+        "app/src/main/java/com/freevibe/service/ExternalAutomationGate.kt",
+        "app/src/main/res/xml/backup_rules.xml",
+        "app/src/main/res/xml/data_extraction_rules.xml"
+      ],
+      "dataTypes": ["Automation switch", "Recent automation calls with the package name each caller gave"],
+      "collectionStatus": "localOnly",
+      "sharingStatus": "notShared",
+      "userControl": "Settings external automation switch, off by default, with the recent calls listed under it.",
+      "retention": "The last 20 calls are kept and older ones are dropped.",
+      "deletionPath": "Clear Aura app data or uninstall.",
+      "backupExclusions": [
+        {"domain": "sharedpref", "path": "freevibe_external_automation.xml"}
+      ],
+      "backupStatus": "excludedFromBackupAndTransfer"
+    },
+    {
+      "surfaceId": "ytdlp-update-state",
+      "storageLocation": "shared_prefs/youtubedl-android.xml and shared_prefs/freevibe_ytdlp_update.xml",
+      "sourcePaths": [
+        "app/src/main/java/com/freevibe/service/YtDlpUpdateManager.kt",
+        "app/src/main/res/xml/backup_rules.xml",
+        "app/src/main/res/xml/data_extraction_rules.xml"
+      ],
+      "dataTypes": ["App version", "Diagnostics"],
+      "collectionStatus": "localOnly",
+      "sharingStatus": "userDirectedShare",
+      "userControl": "Settings diagnostics shows the yt-dlp version and the last update result, and runs an update when asked.",
+      "retention": "Only the current version, the one before it, and the last update result are kept.",
+      "deletionPath": "Clear Aura app data or uninstall.",
+      "backupExclusions": [
+        {"domain": "sharedpref", "path": "freevibe_ytdlp_update.xml"},
+        {"domain": "sharedpref", "path": "youtubedl-android.xml"}
       ],
       "backupStatus": "excludedFromBackupAndTransfer"
     },
