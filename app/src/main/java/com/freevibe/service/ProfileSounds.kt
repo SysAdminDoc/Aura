@@ -60,10 +60,20 @@ internal fun SoundProfile.withSoundsFrom(
         }
     }
 
-/** Where the sound that [uri] names is on this phone, or null when it isn't here or can't be told. */
+/**
+ * Where the sound that [uri] names is on this phone, or null when it isn't here or can't be told. A
+ * sound Android came with on the other phone is among the added ones here once a pack brought it.
+ */
 private fun ContentResolver.addressHere(uri: String): String? {
     val address = Uri.parse(uri)
     if (address.host != MediaStore.AUTHORITY || address.getQueryParameter(CANONICAL_PARAMETER) != "1") return null
+    return addressInItsVolume(address) ?: address.path
+        ?.takeIf { it.startsWith("/internal/") }
+        ?.let { addressInItsVolume(address.buildUpon().path(it.replaceFirst("/internal/", "/external/")).build()) }
+}
+
+/** Android looks a title up only among the sounds of the volume the address names. */
+private fun ContentResolver.addressInItsVolume(address: Uri): String? {
     val found = runCatching { uncanonicalize(address) }.getOrNull() ?: return null
     // A media library that doesn't know this form hands the address back unread.
     if (found.getQueryParameter(CANONICAL_PARAMETER) != null) return null

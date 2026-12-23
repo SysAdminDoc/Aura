@@ -31,6 +31,9 @@ import javax.inject.Singleton
 
 private val SANITIZE_REGEX = Regex("[^a-zA-Z0-9._-]")
 
+/** What Android takes out of a file name on shared storage. */
+private val FILE_NAME_REFUSED_REGEX = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
+
 @Singleton
 class SoundApplier @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -232,10 +235,12 @@ class SoundApplier @Inject constructor(
 
     /**
      * Adds [file] to the phone's own sounds of this [type] without making it the current one. Android
-     * only takes a ringtone from there, never from Aura's private files.
+     * only takes a ringtone from there, never from Aura's private files. It keeps its [title] as given,
+     * because that's what the next import looks for before it adds the sound again.
      */
-    fun addToPhoneSounds(file: File, fileName: String, type: ContentType): Uri =
-        saveLocalFileToMediaStore(fileName.replace(SANITIZE_REGEX, "_"), type, file)
+    fun addToPhoneSounds(file: File, title: String, type: ContentType): Uri =
+        // The dot keeps a title like "Bell 2.0" whole: what follows the last one is replaced by the file's type.
+        saveLocalFileToMediaStore("${title.replace(FILE_NAME_REFUSED_REGEX, "_")}.", type, file, title)
             ?: throw IllegalStateException("Failed to save audio to MediaStore")
 
     private suspend fun persistAppliedUri(type: ContentType, uri: Uri?) {
@@ -251,6 +256,7 @@ class SoundApplier @Inject constructor(
         fileName: String,
         mimeType: String,
         type: ContentType?,
+        title: String,
         writeContent: (OutputStream) -> Unit,
     ): Uri? {
         val relativePath = when (type) {
@@ -259,8 +265,6 @@ class SoundApplier @Inject constructor(
             ContentType.ALARM -> Environment.DIRECTORY_ALARMS
             else -> Environment.DIRECTORY_MUSIC + "/Aura"
         }
-
-        val title = fileName.substringBeforeLast('.')
 
         val contentValues = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
@@ -446,12 +450,14 @@ class SoundApplier @Inject constructor(
         fileName: String,
         type: ContentType?,
         file: File,
+        title: String? = null,
     ): Uri? {
         if (file.length() > MAX_APPLY_BYTES) {
             throw java.io.IOException("Sound file too large: ${file.length()} > $MAX_APPLY_BYTES bytes")
         }
         val sniffed = requireSniffedMediaFile(file, MediaFamily.AUDIO, "Sound")
-        return saveToMediaStore(normalizeMediaFileName(fileName, sniffed), sniffed.mimeType, type) { output ->
+        val savedName = normalizeMediaFileName(fileName, sniffed)
+        return saveToMediaStore(savedName, sniffed.mimeType, type, title ?: savedName.substringBeforeLast('.')) { output ->
             FileInputStream(file).use { input -> copyStreamCapped(input, output, MAX_APPLY_BYTES) }
         }
     }

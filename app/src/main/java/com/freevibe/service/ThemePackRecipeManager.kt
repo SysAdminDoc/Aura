@@ -311,9 +311,8 @@ class ThemePackRecipeManager @Inject constructor(
     private fun addCarriedSound(packed: SoundProfile, withFiles: SoundProfile, target: SoundShuffleTarget): Uri? {
         val file = withFiles.soundFor(target)
         if (file == packed.soundFor(target)) return null
-        val name = soundTitleIn(packed.soundFor(target)) ?: "${packed.name} ${target.name.lowercase(Locale.ROOT)}"
-        // The dot keeps a title like "Bell 2.0" whole: what follows the last one is replaced by the file's type.
-        return runCatching { soundApplier.addToPhoneSounds(File(file), "$name.", target.contentType) }.getOrNull()
+        val title = soundTitleIn(packed.soundFor(target)) ?: "${packed.name} ${target.name.lowercase(Locale.ROOT)}"
+        return runCatching { soundApplier.addToPhoneSounds(File(file), title, target.contentType) }.getOrNull()
     }
 
     /**

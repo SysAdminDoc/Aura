@@ -52,6 +52,16 @@ class ProfileSoundsTest {
     }
 
     @Test
+    fun `a sound Android had on the other phone is found among the added ones here`() {
+        FakeMediaSounds.install(5L to "Horn").added[70L] = "Bell"
+
+        val restored = night(ringtone = "$MEDIA/5?title=Bell&canonical=1").withSoundsFrom(resolver, here = emptyList())
+
+        assertEquals("content://media/external/audio/media/70?title=Bell&canonical=1", restored.ringtoneUri)
+        assertEquals(emptySet<String>(), restored.repick)
+    }
+
+    @Test
     fun `a sound this phone doesn't have is asked for again and the rest stay`() {
         FakeMediaSounds.install(5L to "Horn", 9L to "Rain")
         val profile = night(ringtone = "$MEDIA/5?title=Bell&canonical=1", notification = "$MEDIA/9?title=Rain&canonical=1")

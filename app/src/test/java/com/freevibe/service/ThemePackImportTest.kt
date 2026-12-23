@@ -1,5 +1,6 @@
 package com.freevibe.service
 
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -189,7 +190,7 @@ class ThemePackImportTest {
         val sound = "content://media/external/audio/media/5?title=Night%20Bell&canonical=1"
         val added = Uri.parse("content://media/external/audio/media/70")
         val files = mutableListOf<File>()
-        every { soundApplier.addToPhoneSounds(capture(files), "Night Bell.", ContentType.ALARM) } returns added
+        every { soundApplier.addToPhoneSounds(capture(files), "Night Bell", ContentType.ALARM) } returns added
         val recipe = validRecipe().copy(
             media = listOf(ThemePackMediaReference(role = "sound_profile_night_alarm", label = "Night alarm", locator = sound, assetKey = assetEntry)),
             wallpaperPackJson = "",
@@ -210,6 +211,32 @@ class ThemePackImportTest {
         every { soundApplier.addToPhoneSounds(any(), any(), any()) } throws IOException("not a sound")
         ThemePackRecipeManager(context, prefs, history, grants, soundApplier).importThemePack(writePack(recipe)).getOrThrow()
         assertEquals(setOf("ALARM"), parseProfiles(prefs.soundProfilesJson.first()).single().repick)
+    }
+
+    @Test
+    fun `a pack imported twice adds its sound once`() = runTest {
+        val phone = FakeMediaSounds.install(5L to "Horn")
+        val manager = ThemePackRecipeManager(context, prefs, history, grants, phoneSoundApplier())
+        // A sound the other phone came with, under titles a file name can't hold as they are.
+        listOf("Night Bell", "What? 2.0").forEachIndexed { index, title ->
+            val sound = Uri.parse("content://media/internal/audio/media/5").buildUpon()
+                .appendQueryParameter("title", title).appendQueryParameter("canonical", "1").build().toString()
+            val pack = writePack(
+                validRecipe().copy(
+                    media = listOf(ThemePackMediaReference(role = "sound_profile_night_alarm", label = "Night alarm", locator = sound, assetKey = assetEntry)),
+                    wallpaperPackJson = "",
+                    soundProfilesJson = serializeProfiles(listOf(SoundProfile(id = "night", name = "Night", alarmUri = sound))),
+                ),
+                asset = SOUND_BYTES,
+            )
+
+            repeat(2) { manager.importThemePack(pack).getOrThrow() }
+
+            assertEquals("each title is on the phone once", index + 1, phone.added.size)
+            assertEquals(title, phone.added.values.last())
+            val alarm = Uri.parse(parseProfiles(prefs.soundProfilesJson.first()).single().alarmUri)
+            assertEquals("external" to phone.added.keys.last(), alarm.pathSegments.first() to ContentUris.parseId(alarm))
+        }
     }
 
     @Test
@@ -296,11 +323,14 @@ class ThemePackImportTest {
 
     private fun heldGrants(): List<Uri> = context.contentResolver.persistedUriPermissions.map { it.uri }
 
-    private fun writePack(recipe: ThemePackRecipe): Uri {
+    /** Adds sounds to the phone's library the way the app does. */
+    private fun phoneSoundApplier() = SoundApplier(context, mockk(), prefs, mockk(), mockk(), mockk())
+
+    private fun writePack(recipe: ThemePackRecipe, asset: ByteArray = ASSET_BYTES): Uri {
         val file = File.createTempFile("theme-pack", ".zip", context.cacheDir)
         ZipOutputStream(file.outputStream()).use { zip ->
             zip.putNextEntry(ZipEntry(assetEntry))
-            zip.write(ASSET_BYTES)
+            zip.write(asset)
             zip.closeEntry()
             zip.putNextEntry(ZipEntry("theme-pack.json"))
             zip.write(serializeThemePackRecipe(recipe).toByteArray(Charsets.UTF_8))
@@ -334,5 +364,6 @@ class ThemePackImportTest {
 
     private companion object {
         val ASSET_BYTES = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3, 4)
+        val SOUND_BYTES = "OggS".toByteArray() + ByteArray(60)
     }
 }
