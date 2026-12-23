@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 21,
-    "identityHash": "4ec323755a60099a6b49cdb7398b67cd",
+    "identityHash": "16092ae9f2da4ced7e4ee30c9d860895",
     "entities": [
       {
         "tableName": "favorites",
@@ -574,7 +574,7 @@
       },
       {
         "tableName": "wallpaper_history",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`historyId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `wallpaperId` TEXT NOT NULL, `source` TEXT NOT NULL, `thumbnailUrl` TEXT NOT NULL, `fullUrl` TEXT NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `target` TEXT NOT NULL, `appliedAt` INTEGER NOT NULL, `uploaderName` TEXT NOT NULL, `sourcePageUrl` TEXT NOT NULL, `license` TEXT NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`historyId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `wallpaperId` TEXT NOT NULL, `source` TEXT NOT NULL, `thumbnailUrl` TEXT NOT NULL, `fullUrl` TEXT NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `target` TEXT NOT NULL, `appliedAt` INTEGER NOT NULL, `uploaderName` TEXT NOT NULL, `sourcePageUrl` TEXT NOT NULL, `license` TEXT NOT NULL, `darkenPercent` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "historyId",
@@ -646,6 +646,12 @@
             "fieldPath": "license",
             "columnName": "license",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "darkenPercent",
+            "columnName": "darkenPercent",
+            "affinity": "INTEGER",
             "notNull": true
           }
         ],
@@ -1167,7 +1173,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4ec323755a60099a6b49cdb7398b67cd')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '16092ae9f2da4ced7e4ee30c9d860895')"
     ]
   }
 }
