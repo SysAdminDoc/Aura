@@ -9,7 +9,7 @@ Read this before opening a PR. Anything that conflicts with the charter will be 
 - **Personalization first** — wallpapers, video wallpapers, ringtones, notifications, alarms, parallax, weather, AI art. Adjacent features are fine; tangents (note-taking, gallery management, photo editor) are not.
 - **AMOLED-first** — deep blacks, true zero burn-in. Every new surface ships with a dark theme; light theme is a follow-up, never a launch blocker.
 - **Free by default** — no ads, no subscriptions, no coins, no streaks, no surprise charges. Donations via GitHub Sponsors / Liberapay are the only acceptable monetization vector.
-- **Multi-source aggregation** — Wallhaven, Pexels, Pixabay, Reddit, Bing, YouTube, Firebase-backed community uploads. New sources land behind a `WallpaperRepository` or `SoundRepository` interface; no source-specific code in ViewModels.
+- **Multi-source aggregation** — Wallhaven, Wikimedia Commons, Pexels, Pixabay, Bing, YouTube, Firebase-backed community uploads. New sources land behind a `WallpaperRepository` or `SoundRepository` interface; no source-specific code in ViewModels.
 - **Polite live wallpapers** — pause on invisible, cap FPS on low battery, honor user-toggled effects. Battery dashboard is the live spec.
 - **No tracking, no account required** — all preferences in `DataStore` (local). Firebase voting + uploads use anonymous identity. Optional Google sign-in is opt-in only.
 
