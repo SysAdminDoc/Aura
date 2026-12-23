@@ -339,6 +339,7 @@ object DatabaseMigrations {
             db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `uploaderName` TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `sourcePageUrl` TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `license` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `darkenPercent` INTEGER NOT NULL DEFAULT 0")
             db.execSQL(
                 "CREATE TABLE IF NOT EXISTS `wallpaper_collection_items_new` (" +
                     "`collectionId` INTEGER NOT NULL, " +

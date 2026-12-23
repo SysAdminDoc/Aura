@@ -284,6 +284,8 @@ data class WallpaperHistoryEntity(
     val uploaderName: String = "",
     val sourcePageUrl: String = "",
     val license: String = "",
+    /** How dark a rotation made it. 0 for a wallpaper somebody picked. */
+    val darkenPercent: Int = 0,
 )
 
 // -- Wallpaper collections --

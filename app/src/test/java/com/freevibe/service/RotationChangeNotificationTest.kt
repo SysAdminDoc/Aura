@@ -114,6 +114,8 @@ class RotationChangeNotificationTest {
         val home = prefs.schedulerHomeEnabled.first()
         val lock = prefs.schedulerLockEnabled.first()
         val avoid = prefs.avoidRecentRepeats.first()
+        val darken = prefs.autoWallpaperDarkenPercent.first()
+        val restartOnManual = prefs.autoWallpaperRestartOnManual.first()
         restorePrefs = {
             prefs.setSchedulerEnabled(enabled)
             prefs.setSchedulerSource(source)
@@ -121,6 +123,8 @@ class RotationChangeNotificationTest {
             prefs.setSchedulerHome(home)
             prefs.setSchedulerLock(lock)
             prefs.setAvoidRecentRepeats(avoid)
+            prefs.setAutoWallpaperDarkenPercent(darken)
+            prefs.setAutoWallpaperRestartOnManual(restartOnManual)
             prefs.clearRecentRotationIds()
         }
         prefs.setSchedulerEnabled(true)
@@ -195,6 +199,71 @@ class RotationChangeNotificationTest {
 
         coVerify(exactly = 1) { applied("both", WallpaperTarget.HOME) }
         coVerify(exactly = 0) { applied("both", WallpaperTarget.BOTH) }
+    }
+
+    @Test
+    fun `Undo leaves a wallpaper somebody picked as bright as it was`() = runBlocking {
+        prefs.setAutoWallpaperDarkenPercent(40)
+        history.record(wallpaper("picked"), WallpaperTarget.HOME)
+        rotate()
+
+        tap(R.string.common_undo)
+
+        coVerify(exactly = 1) { darkened("h1", 40) }
+        coVerify(exactly = 1) { darkened("picked", 0) }
+    }
+
+    @Test
+    fun `Undo makes a rotated wallpaper as dark as it was then`() = runBlocking {
+        prefs.setAutoWallpaperDarkenPercent(40)
+        rotate()
+        prefs.setAutoWallpaperDarkenPercent(10)
+        rotate()
+
+        tap(R.string.common_undo)
+
+        coVerify(exactly = 1) { darkened("h2", 10) }
+        coVerify(exactly = 2) { darkened("h1", 40) }
+    }
+
+    @Test
+    fun `Undo keeps the credit and license of what it puts back`() = runBlocking {
+        history.record(
+            wallpaper("credited").copy(
+                uploaderName = "Ann",
+                sourcePageUrl = "https://example.test/credited",
+                license = "CC BY 4.0",
+            ),
+            WallpaperTarget.HOME,
+        )
+        rotate()
+
+        tap(R.string.common_undo)
+
+        val showing = history.showing().getValue(WallpaperTarget.HOME)
+        assertEquals("credited", showing.wallpaperId)
+        assertEquals("Ann", showing.uploaderName)
+        assertEquals("https://example.test/credited", showing.sourcePageUrl)
+        assertEquals("CC BY 4.0", showing.license)
+    }
+
+    @Test
+    fun `a rotation waiting on a connection doesn't change what Undo put back`() = runBlocking {
+        prefs.setAutoWallpaperRestartOnManual(false)
+        rotate()
+        rotate()
+        AutoWallpaperWorker.enqueueCatchUp(
+            context,
+            receiptWorkName = AutoWallpaperWorker.WORK_NAME,
+            triggeredRotation = false,
+            requiresCharging = false,
+            requiresWiFiOnly = false,
+            requiresIdle = false,
+        )
+
+        tap(R.string.common_undo)
+
+        assertEquals(emptyList<WorkInfo>(), work(AutoWallpaperWorker.CATCH_UP_WORK_NAME).filter { !it.state.isFinished })
     }
 
     @Test
@@ -310,6 +379,10 @@ class RotationChangeNotificationTest {
 
     private suspend fun io.mockk.MockKMatcherScope.applied(id: String, target: WallpaperTarget) =
         applier.applyByLocator(wallpaper(id).fullUrl, target, any(), any(), any(), any(), any(), any(), any(), any())
+
+    private suspend fun io.mockk.MockKMatcherScope.darkened(id: String, percent: Int) = applier.applyByLocator(
+        wallpaper(id).fullUrl, WallpaperTarget.HOME, any(), percent, any(), any(), any(), any(), any(), any(),
+    )
 
     private suspend fun rotate() {
         TestListenableWorkerBuilder<AutoWallpaperWorker>(context).setWorkerFactory(workers).build().doWork()

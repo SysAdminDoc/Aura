@@ -75,6 +75,7 @@ class DatabaseMigration20To21Test {
         assertEquals("Pexels License", history.getValue("both").license)
         assertEquals("", history.getValue("gone").license)
         assertEquals(1_700_000_007L, history.getValue("gone").appliedAt)
+        assertEquals("nothing says how dark an old one was, so it goes back as it came", 0, history.getValue("gone").darkenPercent)
     }
 
     @Test

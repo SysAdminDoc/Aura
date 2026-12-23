@@ -21,6 +21,7 @@ import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperHistoryEntity
 import com.freevibe.data.model.WallpaperTarget
 import com.freevibe.data.model.stableKey
+import com.freevibe.data.model.toWallpaper
 import com.freevibe.data.model.webUrl
 import com.freevibe.data.remote.toWallpaper
 import com.freevibe.data.repository.CollectionRepository
@@ -71,6 +72,9 @@ class AutoWallpaperWorker @AssistedInject constructor(
 
     /** What the screens showed when this run started, for the notification's Undo. */
     private var showingBefore: Map<WallpaperTarget, WallpaperHistoryEntity> = emptyMap()
+
+    /** True once the notification for this run's change is up. */
+    private var announced = false
 
     /** Why this run stopped short of its source: nothing was saved ahead and no connection it may use. */
     private var networkHold: RotationNetworkAccess? = null
@@ -140,7 +144,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
                 // success prevents WorkManager from retrying the same empty pool.
                 Result.success()
             }
-            if (appliedWallpaper) RotationChangeNotification.show(applicationContext, changedScreens, showingBefore)
+            announceChange()
             val hold = networkHold
             if (hold != null) {
                 withContext(NonCancellable) { handOffHeldRotation(hold, receiptWorkName, triggeredRotation, catchUp) }
@@ -180,6 +184,16 @@ class AutoWallpaperWorker @AssistedInject constructor(
     }
 
     /**
+     * Leaves the notification for this run's change, once. It goes up before the next wallpaper is
+     * saved: that can take minutes, and until then the last notification's Undo would go back two.
+     */
+    private fun announceChange() {
+        if (announced || !appliedWallpaper) return
+        announced = true
+        RotationChangeNotification.show(applicationContext, changedScreens, showingBefore)
+    }
+
+    /**
      * Puts back what the screens showed before the last rotation. Somebody tapped Undo for this, so
      * every ending says so on screen, and one that failed leaves the notification for another tap.
      */
@@ -202,13 +216,16 @@ class AutoWallpaperWorker @AssistedInject constructor(
         }
         receiptStore.recordSuccess(receiptWorkName)
         RotationChangeNotification.cancel(applicationContext)
+        // A rotation still waiting on a connection would change what was just put back.
+        cancelCatchUp(applicationContext)
         withContext(NonCancellable) { restartCountdownAfterManualChange(applicationContext, prefs) }
         return Result.success()
     }
 
     /** Null once the wallpaper is back, or the message that says why it isn't. */
     private suspend fun restore(historyId: Long, target: WallpaperTarget): Int? {
-        val previous = historyManager.wallpaperFor(historyId) ?: return R.string.rotation_undo_failed
+        val entry = historyManager.entry(historyId) ?: return R.string.rotation_undo_failed
+        val previous = entry.toWallpaper()
         val local = onDevice(listOf(previous)).firstOrNull()
         if (local == null && !isLocalMediaLocator(previous.fullUrl)) {
             when (network.access(wifiOnly = prefs.autoWallpaperRequiresWiFiOnly.first())) {
@@ -217,7 +234,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
                 RotationNetworkAccess.ALLOWED -> Unit
             }
         }
-        applyAndRecord(local ?: previous, target)
+        applyAndRecord(local ?: previous, target, darkenPercent = entry.darkenPercent)
         return if (changedScreens.containsAll(target.screens())) null else R.string.rotation_undo_failed
     }
 
@@ -579,6 +596,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
         candidates: List<Wallpaper>?,
         shuffle: Boolean,
     ) {
+        announceChange()
         if (!sourceRequiresNetwork(source)) return
         try {
             // A run that applied a saved wallpaper offline, or on mobile data with Wi-Fi only on,
@@ -702,6 +720,14 @@ class AutoWallpaperWorker @AssistedInject constructor(
     }
 
     /**
+     * Whether history may download the small copy it takes the widget's colors from. A wallpaper
+     * saved ahead applies on mobile data with Wi-Fi only on, and its thumbnail isn't saved with it.
+     */
+    private suspend fun mayLoadThumbnail(wallpaper: Wallpaper): Boolean =
+        isLocalMediaLocator(wallpaper.thumbnailUrl.ifBlank { wallpaper.fullUrl }) ||
+            network.access(wifiOnly = prefs.autoWallpaperRequiresWiFiOnly.first()) == RotationNetworkAccess.ALLOWED
+
+    /**
      * Runs to the end even when a newer tap replaces this work, so a started apply always lands in
      * history. The newer run waits on [rotationRunLock] and applies after it.
      */
@@ -710,8 +736,10 @@ class AutoWallpaperWorker @AssistedInject constructor(
         target: WallpaperTarget,
         /** Where the picture is read from: its own address, or the file saved ahead of time. */
         locator: String = wallpaper.fullUrl,
+        /** How dark an Undo puts it back. A rotation uses the setting. */
+        darkenPercent: Int? = null,
     ): Result = withContext(NonCancellable) {
-        val darkenPercent = prefs.autoWallpaperDarkenPercent.first()
+        val darken = darkenPercent ?: prefs.autoWallpaperDarkenPercent.first()
         val nightVariant = shouldUseNightWallpaperVariant(
             enabled = prefs.autoWallpaperNightVariantEnabled.first(),
             schedulerEnabled = prefs.schedulerEnabled.first(),
@@ -725,14 +753,14 @@ class AutoWallpaperWorker @AssistedInject constructor(
         wallpaperApplier.applyByLocator(
             locator,
             target,
-            darkenPercent = darkenPercent,
+            darkenPercent = darken,
             nightVariant = nightVariant,
             imageFlow = MediaIngestionImageFlow.AUTO_ROTATION,
         ).fold(
             onSuccess = {
                 changedScreens += target.screens()
-                historyManager.record(wallpaper, target)
-                prefs.setLastNightVariantWallpaper(wallpaper.fullUrl, target.name, darkenPercent)
+                historyManager.record(wallpaper, target, darken, allowNetwork = mayLoadThumbnail(wallpaper))
+                prefs.setLastNightVariantWallpaper(wallpaper.fullUrl, target.name, darken)
                 if (prefs.avoidRecentRepeats.first()) {
                     prefs.addRecentRotationId(wallpaper.stableKey())
                 }

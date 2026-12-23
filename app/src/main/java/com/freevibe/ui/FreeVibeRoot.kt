@@ -191,8 +191,14 @@ fun FreeVibeRoot(
                     val target = runCatching {
                         com.freevibe.data.model.WallpaperTarget.valueOf(entry.target)
                     }.getOrDefault(com.freevibe.data.model.WallpaperTarget.BOTH)
-                    entryPoint.wallpaperApplier().applyFromUrl(entry.fullUrl, target)
+                    entryPoint.wallpaperApplier()
+                        .applyByLocator(entry.fullUrl, target, darkenPercent = entry.darkenPercent)
                         .onSuccess {
+                            preferencesManager.setLastNightVariantWallpaper(
+                                entry.fullUrl,
+                                target.name,
+                                entry.darkenPercent,
+                            )
                             // Re-record the restored wallpaper so that the next apply's
                             // previousSnapshot() correctly reflects what is now on-screen.
                             entryPoint.wallpaperHistoryManager().recordRestore(entry)

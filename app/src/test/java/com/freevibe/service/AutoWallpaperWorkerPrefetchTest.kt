@@ -1,5 +1,6 @@
 package com.freevibe.service
 
+import android.app.NotificationManager
 import android.content.Context
 import android.net.Uri
 import android.os.Looper
@@ -343,8 +344,25 @@ class AutoWallpaperWorkerPrefetchTest {
         }
         coVerify(exactly = 1) { repo.getWallhaven(any(), any(), any(), any()) }
         coVerify(exactly = 1) { applier.downloadToFile(any(), any()) }
+        // Its thumbnail isn't saved with it, so the widget's colors have to do without.
+        coVerify(exactly = 1) { history.record(second, WallpaperTarget.BOTH, any(), allowNetwork = false) }
         assertNull(cache.peek(slot))
         assertEquals(RotationPrefetchOutcome.DEFERRED_METERED, cache.diagnostics().lastOutcome)
+    }
+
+    @Test
+    fun `the change is announced before the next wallpaper downloads`() = runBlocking {
+        val notifications = shadowOf(context.getSystemService(NotificationManager::class.java))
+        val shownDuringDownload = mutableListOf<Boolean>()
+        coEvery { applier.downloadToFile(any(), any()) } coAnswers {
+            shownDuringDownload += notifications.getNotification(RotationChangeNotification.NOTIFICATION_ID) != null
+            secondArg<File>().writeBytes(ByteArray(64))
+            Result.success(64L)
+        }
+
+        runWorker()
+
+        assertEquals(listOf(true), shownDuringDownload)
     }
 
     @Test
@@ -430,7 +448,14 @@ class AutoWallpaperWorkerPrefetchTest {
         coVerify(exactly = 2) {
             applier.applyByLocator(offlineCopy, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any())
         }
-        coVerify(exactly = 1) { history.record(match { it.remoteFullUrl == downloaded.fullUrl }, WallpaperTarget.BOTH) }
+        coVerify(exactly = 1) {
+            history.record(
+                match { it.remoteFullUrl == downloaded.fullUrl },
+                WallpaperTarget.BOTH,
+                any(),
+                allowNetwork = false,
+            )
+        }
     }
 
     @Test
@@ -467,7 +492,7 @@ class AutoWallpaperWorkerPrefetchTest {
             prefs.setOwnSourcesSwitchedOn(false)
             assertEquals(ListenableWorker.Result.success(), runWorker())
             coVerify(exactly = 0) { ownSources.getWallpapers() }
-            coVerify(exactly = 0) { history.record(any(), any()) }
+            coVerify(exactly = 0) { history.record(any(), any(), any(), any()) }
         } finally {
             prefs.removeOwnSource("a")
         }
@@ -539,7 +564,7 @@ class AutoWallpaperWorkerPrefetchTest {
                 saved.file.absolutePath, any(), any(), any(), any(), any(), any(), any(), any(), any(),
             )
         }
-        coVerify(exactly = 0) { history.record(match { it.id == "a2" }, any()) }
+        coVerify(exactly = 0) { history.record(match { it.id == "a2" }, any(), any(), any()) }
         coVerify(exactly = 1) {
             applier.applyByLocator(
                 chosen[0].fullUrl, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any(),
@@ -568,7 +593,7 @@ class AutoWallpaperWorkerPrefetchTest {
                 saved.file.absolutePath, any(), any(), any(), any(), any(), any(), any(), any(), any(),
             )
         }
-        coVerify(exactly = 0) { history.record(match { it.id == "a2" }, any()) }
+        coVerify(exactly = 0) { history.record(match { it.id == "a2" }, any(), any(), any()) }
         coVerify(exactly = 1) {
             applier.applyByLocator(
                 pictures[2].fullUrl, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any(),
@@ -615,7 +640,7 @@ class AutoWallpaperWorkerPrefetchTest {
                 saved.file.absolutePath, any(), any(), any(), any(), any(), any(), any(), any(), any(),
             )
         }
-        coVerify(exactly = 0) { history.record(match { it.id == "f2" }, any()) }
+        coVerify(exactly = 0) { history.record(match { it.id == "f2" }, any(), any(), any()) }
         coVerify(exactly = 1) {
             applier.applyByLocator(
                 pictures[2].fullUrl, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any(),
@@ -659,7 +684,7 @@ class AutoWallpaperWorkerPrefetchTest {
             applier.applyByLocator(video.fullUrl, any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
         coVerify(exactly = 0) { applier.downloadToFile(video.fullUrl, any()) }
-        coVerify(exactly = 0) { history.record(match { it.id == video.id }, any()) }
+        coVerify(exactly = 0) { history.record(match { it.id == video.id }, any(), any(), any()) }
     }
 
     @Test
@@ -738,7 +763,7 @@ class AutoWallpaperWorkerPrefetchTest {
                 saved.file.absolutePath, any(), any(), any(), any(), any(), any(), any(), any(), any(),
             )
         }
-        coVerify(exactly = 0) { history.record(match { it.id == "p1" }, any()) }
+        coVerify(exactly = 0) { history.record(match { it.id == "p1" }, any(), any(), any()) }
         coVerify(exactly = 1) {
             applier.applyByLocator(
                 next.fullUrl, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any(),

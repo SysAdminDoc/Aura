@@ -6,6 +6,7 @@ import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperHistoryEntity
 import com.freevibe.data.model.WallpaperTarget
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
@@ -37,5 +38,28 @@ class WallpaperHistoryManagerTest {
         manager.record(favorite, WallpaperTarget.HOME)
 
         assertEquals("https://example.com/full.jpg", inserted.captured.fullUrl)
+    }
+
+    @Test
+    fun `a wallpaper recorded without a connection it may use never downloads its thumbnail`() = runTest {
+        val colors = mockk<ColorExtractor>(relaxed = true)
+        val manager = WallpaperHistoryManager(
+            context = mockk(relaxed = true),
+            dao = mockk(relaxed = true),
+            colorExtractor = colors,
+        )
+        val wallpaper = Wallpaper(
+            id = "w1",
+            source = ContentSource.WALLHAVEN,
+            thumbnailUrl = "https://example.com/t.jpg",
+            fullUrl = "https://example.com/full.jpg",
+            width = 1080,
+            height = 1920,
+        )
+
+        manager.record(wallpaper, WallpaperTarget.HOME, allowNetwork = false)
+
+        coVerify(exactly = 1) { colors.extractFromUrl("https://example.com/t.jpg", allowNetwork = false) }
+        coVerify(exactly = 0) { colors.extractFromUrl(any(), allowNetwork = true) }
     }
 }

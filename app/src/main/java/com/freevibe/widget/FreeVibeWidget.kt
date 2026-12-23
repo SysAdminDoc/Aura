@@ -23,14 +23,18 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import coil3.imageLoader
 import coil3.request.allowHardware
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
 import kotlinx.coroutines.flow.first
 import com.freevibe.R
+import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.WallpaperTarget
 import com.freevibe.data.repository.WallpaperRepository
 import com.freevibe.data.repository.RotationExclusionRepository
+import com.freevibe.service.RotationNetworkAccess
+import com.freevibe.service.RotationNetworkGate
 import com.freevibe.service.WallpaperApplier
 import com.freevibe.service.WallpaperHistoryManager
 import com.freevibe.util.appLaunchIntent
@@ -131,12 +135,10 @@ class FreeVibeWidget : GlanceAppWidget() {
             val entry = ep.wallpaperHistoryManager().mostRecent().first() ?: return null
             val url = entry.thumbnailUrl.ifBlank { entry.fullUrl }
             if (url.isBlank()) return null
-            // Widget RemoteViews have a ~5 MB payload limit; downsample hard.
-            val request = ImageRequest.Builder(context)
-                .data(url)
-                .size(WIDGET_BG_MAX_PX)
-                .allowHardware(false) // hardware bitmaps can't cross process boundaries
-                .build()
+            // The widget redraws after every rotation, so it keeps to that setting's Wi-Fi only too.
+            val access = ep.rotationNetworkGate()
+                .access(wifiOnly = ep.preferencesManager().autoWallpaperRequiresWiFiOnly.first())
+            val request = widgetBackgroundRequest(context, url, access == RotationNetworkAccess.ALLOWED)
             val result = context.imageLoader.execute(request) as? SuccessResult ?: return null
             result.image.toBitmap()
         } catch (_: Exception) {
@@ -146,6 +148,16 @@ class FreeVibeWidget : GlanceAppWidget() {
 }
 
 private const val WIDGET_BG_MAX_PX = 400
+
+/** With [allowNetwork] off this only reads what the app already loaded, and the widget stays plain without it. */
+internal fun widgetBackgroundRequest(context: Context, url: String, allowNetwork: Boolean): ImageRequest =
+    ImageRequest.Builder(context)
+        .data(url)
+        // Widget RemoteViews have a ~5 MB payload limit; downsample hard.
+        .size(WIDGET_BG_MAX_PX)
+        .allowHardware(false) // hardware bitmaps can't cross process boundaries
+        .networkCachePolicy(if (allowNetwork) CachePolicy.ENABLED else CachePolicy.DISABLED)
+        .build()
 
 @Composable
 private fun WidgetContent(
@@ -324,6 +336,8 @@ interface WidgetEntryPoint {
     fun wallpaperApplier(): WallpaperApplier
     fun wallpaperHistoryManager(): WallpaperHistoryManager
     fun rotationExclusionRepository(): RotationExclusionRepository
+    fun rotationNetworkGate(): RotationNetworkGate
+    fun preferencesManager(): PreferencesManager
 }
 
 private fun getEntryPoint(context: Context): WidgetEntryPoint =

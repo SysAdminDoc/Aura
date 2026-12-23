@@ -2,7 +2,6 @@ package com.freevibe.service
 
 import android.content.Context
 import com.freevibe.data.local.WallpaperHistoryDao
-import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperHistoryEntity
 import com.freevibe.data.model.WallpaperTarget
@@ -47,21 +46,20 @@ class WallpaperHistoryManager @Inject constructor(
         }.toMap()
     }
 
-    /** The wallpaper behind a history entry, or null once the entry is gone. */
-    suspend fun wallpaperFor(historyId: Long): Wallpaper? =
-        dao.getRecentSnapshot(MAX_ENTRIES).firstOrNull { it.historyId == historyId }?.let { entry ->
-            Wallpaper(
-                id = entry.wallpaperId,
-                source = runCatching { ContentSource.valueOf(entry.source) }.getOrDefault(ContentSource.WALLHAVEN),
-                thumbnailUrl = entry.thumbnailUrl,
-                fullUrl = entry.fullUrl,
-                width = entry.width,
-                height = entry.height,
-            )
-        }
+    /** One history entry by its id, or null once it's gone. */
+    suspend fun entry(historyId: Long): WallpaperHistoryEntity? =
+        dao.getRecentSnapshot(MAX_ENTRIES).firstOrNull { it.historyId == historyId }
 
-    /** Record a wallpaper application */
-    suspend fun record(wallpaper: Wallpaper, target: WallpaperTarget) {
+    /**
+     * Record a wallpaper application. [darkenPercent] is how dark a rotation made it, so an Undo can
+     * put it back the same. With [allowNetwork] off its thumbnail is only read from the cache.
+     */
+    suspend fun record(
+        wallpaper: Wallpaper,
+        target: WallpaperTarget,
+        darkenPercent: Int = 0,
+        allowNetwork: Boolean = true,
+    ) {
         dao.insert(
             WallpaperHistoryEntity(
                 wallpaperId = wallpaper.id,
@@ -74,6 +72,7 @@ class WallpaperHistoryManager @Inject constructor(
                 uploaderName = wallpaper.uploaderName,
                 sourcePageUrl = wallpaper.sourcePageUrl,
                 license = wallpaper.license,
+                darkenPercent = darkenPercent,
             )
         )
         dao.pruneOld() // Keep only 100 most recent
@@ -82,7 +81,10 @@ class WallpaperHistoryManager @Inject constructor(
         // SharedPreferences so the widget can tint its buttons / wordmark to match the
         // currently-applied wallpaper without re-downloading on every render.
         try {
-            val palette = colorExtractor.extractFromUrl(wallpaper.thumbnailUrl.ifBlank { wallpaper.fullUrl })
+            val palette = colorExtractor.extractFromUrl(
+                wallpaper.thumbnailUrl.ifBlank { wallpaper.fullUrl },
+                allowNetwork = allowNetwork,
+            )
             if (palette != null) {
                 context.getSharedPreferences("freevibe_widget", Context.MODE_PRIVATE)
                     .edit()
