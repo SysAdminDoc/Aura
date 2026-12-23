@@ -427,7 +427,7 @@ private fun SoundProfileRow(
 }
 
 @Composable
-private fun SoundProfileEditor(
+internal fun SoundProfileEditor(
     draft: SoundProfile,
     isNew: Boolean,
     overlapping: List<SoundProfile>,
