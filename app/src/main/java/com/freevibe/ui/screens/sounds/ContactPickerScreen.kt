@@ -68,6 +68,8 @@ data class ContactPickerState(
     val selectedContact: ContactInfo? = null,
     /** The picker's URI, the only way to read the contact back without READ_CONTACTS. */
     val selectedContactUri: Uri? = null,
+    /** True when backups carry a ringtone for the selected contact, even if it was changed outside Aura. */
+    val ringtoneRemembered: Boolean = false,
     val dndGuidance: ContactDndGuidance? = null,
     val pendingVipOnly: Boolean = false,
     val isLoading: Boolean = false,
@@ -77,7 +79,10 @@ data class ContactPickerState(
     val applyingContactId: Long? = null,
     val success: String? = null,
     val error: String? = null,
-)
+) {
+    /** Use default clears the contact's ringtone and its place in the backup, so either one is reason to offer it. */
+    val canUseDefault: Boolean get() = selectedContact?.currentRingtoneUri != null || ringtoneRemembered
+}
 
 private data class PendingContactAction(
     val contactId: Long,
@@ -113,13 +118,23 @@ class ContactPickerViewModel @Inject constructor(
     }
 
     fun loadSelectedContact(contactUri: Uri) {
-        _state.update { it.copy(isLoading = true, error = null, selectedContact = null, selectedContactUri = contactUri) }
+        _state.update {
+            it.copy(
+                isLoading = true,
+                error = null,
+                selectedContact = null,
+                selectedContactUri = contactUri,
+                ringtoneRemembered = false,
+            )
+        }
         viewModelScope.launch {
             try {
                 val contact = contactService.getContact(contactUri)
+                val remembered = contact != null && contactRingtoneBackup.remembers(contact)
                 _state.update {
                     it.copy(
                         selectedContact = contact,
+                        ringtoneRemembered = remembered,
                         isLoading = false,
                         error = if (contact == null) "Aura could not read the selected contact." else null,
                     )
@@ -274,6 +289,7 @@ class ContactPickerViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             selectedContact = it.selectedContact.withRingtone(contactId, null),
+                            ringtoneRemembered = false,
                             isApplying = false,
                             applyingContactId = null,
                             success = context.getString(R.string.contact_picker_ringtone_cleared),
@@ -676,6 +692,7 @@ fun ContactPickerScreen(
                 ) {
                     ContactAssignmentCard(
                         contact = contact,
+                        canUseDefault = state.canUseDefault,
                         enabled = !state.isApplying && canApplySelectedSound,
                         isApplying = state.applyingContactId == contact.id,
                         writePermissionGranted = state.hasWritePermission,
@@ -703,6 +720,7 @@ fun ContactPickerScreen(
 @Composable
 private fun ContactAssignmentCard(
     contact: ContactInfo,
+    canUseDefault: Boolean,
     enabled: Boolean,
     isApplying: Boolean,
     writePermissionGranted: Boolean,
@@ -799,7 +817,7 @@ private fun ContactAssignmentCard(
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.contact_picker_vip_preset))
                 }
-                if (contact.currentRingtoneUri != null) {
+                if (canUseDefault) {
                     OutlinedButton(
                         onClick = onUseDefaultRingtone,
                         enabled = !isApplying,

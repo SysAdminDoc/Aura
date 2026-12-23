@@ -167,6 +167,18 @@ class ContactRingtoneBackupManagerTest {
     }
 
     @Test
+    fun `a contact is remembered until it's back on the default`() = runTest {
+        manager.record(ada, bell, SAVED_URI)
+
+        assertTrue(manager.remembers(ada))
+        assertFalse(manager.remembers(ContactInfo(id = 8L, lookupKey = "key-grace", name = "Grace Hopper")))
+
+        manager.forget(ada)
+
+        assertFalse(manager.remembers(ada))
+    }
+
+    @Test
     fun `a row still under the old phone's key is dropped with its contact, and a namesake's own row stays`() = runTest {
         // What Aura 6.47 stored for a contact it had found by name.
         manager.record(ada.copy(lookupKey = "key-old"), bell, SAVED_URI)

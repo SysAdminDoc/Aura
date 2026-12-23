@@ -481,6 +481,15 @@ class ContactRingtoneBackupManager @Inject constructor(
         }
     }
 
+    /** True when a backup still carries a ringtone for [contact], whatever it rings with right now. */
+    suspend fun remembers(contact: ContactInfo): Boolean = try {
+        exportEntries().any(rowsAbout(contact))
+    } catch (e: Exception) {
+        e.rethrowIfCancelled()
+        Log.w(TAG, "Couldn't look the contact ringtone up: ${e.javaClass.simpleName}")
+        false
+    }
+
     /**
      * Picks out the rows a restore would put on [contact]: those with its key, and those with its name
      * whose key finds nobody here. Aura 6.47 kept such old-phone keys when it restored a contact by name.

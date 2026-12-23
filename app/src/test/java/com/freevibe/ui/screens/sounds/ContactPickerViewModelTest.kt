@@ -251,6 +251,32 @@ class ContactPickerViewModelTest {
     }
 
     @Test
+    fun `Use default is offered while a backup still has the contact's ringtone`() = runTest(dispatcher) {
+        // Its ringtone was put back to the default in the Contacts app, so Aura was never told.
+        val contact = com.freevibe.service.ContactInfo(id = 42L, lookupKey = "ada", name = "Ada")
+        val contactService = mockk<ContactRingtoneService>()
+        coEvery { contactService.getContact(any()) } returns contact
+        coEvery { contactService.clearContactRingtone(42L) } returns Result.success(Unit)
+        val backup = mockk<ContactRingtoneBackupManager>(relaxed = true)
+        coEvery { backup.remembers(contact) } returns true
+        val viewModel = contactViewModel(contactService, backup)
+
+        viewModel.loadSelectedContact(mockk<Uri>())
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.canUseDefault)
+
+        viewModel.useDefaultRingtone(42L)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { backup.forget(contact) }
+        assertEquals(false, viewModel.state.value.canUseDefault)
+
+        coEvery { backup.remembers(contact) } returns false
+        viewModel.loadSelectedContact(mockk<Uri>())
+        advanceUntilIdle()
+        assertEquals("nothing to undo", false, viewModel.state.value.canUseDefault)
+    }
+
+    @Test
     fun `a default ringtone that didn't go through keeps the contact as it was`() = runTest(dispatcher) {
         val contact = com.freevibe.service.ContactInfo(
             id = 42L,
