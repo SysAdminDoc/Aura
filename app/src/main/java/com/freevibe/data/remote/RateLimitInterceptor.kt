@@ -21,6 +21,9 @@ import kotlin.math.min
  *
  * @param hostSuffixes lowercase host suffixes that opt into 429-aware retries
  *   (e.g. "freesound.org"). Match is "host == suffix || host endsWith ".$suffix"".
+ * @param exceptHosts exact lowercase hosts inside [hostSuffixes] that get their 429 back at once, because
+ *   the code asking them holds off by itself. Sleeping here would outlast the caller's own time limit, so
+ *   it would never learn that the host is busy.
  * @param maxRetries upper bound on retries for a single request (default 2).
  *   Total wall-clock latency is bounded by maxRetries * retryCeilingMs.
  * @param defaultBackoffMs delay used when the response omits Retry-After.
@@ -29,6 +32,7 @@ import kotlin.math.min
  */
 class RateLimitInterceptor(
     private val hostSuffixes: Set<String>,
+    private val exceptHosts: Set<String> = emptySet(),
     private val maxRetries: Int = 2,
     private val defaultBackoffMs: Long = 1_500L,
     private val retryCeilingMs: Long = 30_000L,
@@ -59,7 +63,7 @@ class RateLimitInterceptor(
 
     private fun hostMatches(host: String): Boolean {
         val h = host.lowercase(Locale.ROOT)
-        return hostSuffixes.any { suffix ->
+        return h !in exceptHosts && hostSuffixes.any { suffix ->
             h == suffix || h.endsWith(".$suffix")
         }
     }

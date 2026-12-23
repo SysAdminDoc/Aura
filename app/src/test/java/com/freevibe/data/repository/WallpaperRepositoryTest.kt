@@ -313,6 +313,23 @@ class WallpaperRepositoryTest {
     }
 
     @Test
+    fun `mergeDiscoverResults never cuts a source whose next page follows on from this one`() {
+        fun page(source: ContentSource, name: String) =
+            SearchResult(List(5) { wallpaper("${name}_$it", source) }, 100, 1, true)
+
+        val merged = mergeDiscoverResults(
+            results = listOf(page(ContentSource.WIKIMEDIA, "commons"), page(ContentSource.WALLHAVEN, "wallhaven")),
+            page = 1,
+            maxItems = 4,
+        )
+
+        assertEquals(
+            listOf("commons_0", "wallhaven_0", "commons_1", "wallhaven_1", "commons_2", "commons_3", "commons_4"),
+            merged.items.map { it.id },
+        )
+    }
+
+    @Test
     fun `keepPexelsAsDiscoverEnhancement drops pexels-only discover inventory`() {
         val guarded = keepPexelsAsDiscoverEnhancement(
             listOf(
@@ -564,6 +581,28 @@ class WallpaperRepositoryTest {
 
         assertEquals(listOf("commons_1"), search.result.items.map { it.id })
         assertTrue(search.failures.getValue(ContentSource.WALLHAVEN) is java.net.SocketTimeoutException)
+    }
+
+    @Test
+    fun `a source too slow for Popular or a search gives the page it has saved`() = runTest {
+        val commons = mockk<CommonsRepository>()
+        coEvery { commons.getPictures(any(), any()) } coAnswers { kotlinx.coroutines.awaitCancellation() }
+        val saved = wallpaper("commons_1", ContentSource.WIKIMEDIA)
+        val cacheManager = mockk<WallpaperCacheManager>(relaxed = true)
+        coEvery { cacheManager.getStaleCached(any()) } returns null
+        coEvery { cacheManager.getCached(any(), any()) } returns null
+        coEvery { cacheManager.getStaleCached(match { it.startsWith("commons_") }) } returns listOf(saved)
+        val repository = wallpaperRepository(
+            commons = commons,
+            cacheManager = cacheManager,
+            wallhavenProviderEnabled = false,
+            bingProviderEnabled = false,
+        )
+
+        assertEquals(listOf(saved), repository.getDiscover(page = 1).items)
+        val search = repository.searchAll("forest")
+        assertEquals(listOf(saved), search.result.items)
+        assertTrue(search.failures.isEmpty())
     }
 
     @Test

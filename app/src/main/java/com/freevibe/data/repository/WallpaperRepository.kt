@@ -21,8 +21,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
 import java.net.ConnectException
@@ -35,8 +37,17 @@ import java.util.Locale
 import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 
+/** Sources read page after page. The rest get a new search on every Popular page. */
+private val READ_IN_ORDER = setOf(ContentSource.WIKIMEDIA, ContentSource.LEMMY, ContentSource.BING)
+
+/**
+ * Takes the sources in turn. [maxItems] cuts only the ones that get a new search next time: the next page of a
+ * source that's [READ_IN_ORDER] starts where this one ended, so a picture left out here would never be seen.
+ */
 internal fun mergeDiscoverResults(
     results: List<SearchResult<Wallpaper>?>,
     page: Int,
@@ -55,6 +66,7 @@ internal fun mergeDiscoverResults(
         rounds++
         if (rounds > 200) break
     }
+    bySource.flatMapTo(interleaved) { left -> left.filter { it.source in READ_IN_ORDER } }
 
     val knownTotalCount = results
         .filterNotNull()
@@ -108,6 +120,7 @@ internal fun shouldRetryBingHost(error: Throwable): Boolean = when (error) {
 private const val DISCOVER_PER_SOURCE_TIMEOUT_MS = 4_500L
 private const val DISCOVER_SECONDARY_SOURCE_BUDGET_MS = 1_200L
 private const val SEARCH_PER_SOURCE_TIMEOUT_MS = 8_000L
+private const val SAVED_ANSWER_TIMEOUT_MS = 500L
 private const val DISCOVER_PAGE_SIZE = 60
 private const val PIXABAY_MAX_BACKOFF_SECONDS = 24 * 60 * 60L
 private const val SOURCE_APOD = "nasa_apod"
@@ -119,6 +132,11 @@ private const val SOURCE_DISCOVER = "discover"
 private const val SOURCE_PEXELS = "pexels"
 private const val SOURCE_PIXABAY = "pixabay"
 private const val SOURCE_WALLHAVEN = "wallhaven"
+
+/** How long the feed or search asking a source waits for it. Not set when one source is all there is to wait for. */
+private class AnswerLimit(val ms: Long) : AbstractCoroutineContextElement(AnswerLimit) {
+    companion object Key : CoroutineContext.Key<AnswerLimit>
+}
 
 private val COMMONS_FEATURED = listOf("Category:Featured pictures on Wikimedia Commons")
 
@@ -333,7 +351,7 @@ class WallpaperRepository @Inject constructor(
     suspend fun searchAll(query: String, page: Int = 1): WallpaperSearch = supervisorScope {
         val attempts = prefs.providerSetup.first().searchReach(ProviderMediaType.WALLPAPER).sources
             .mapNotNull { source -> searchRequest(source, query, page)?.let { source to it } }
-            .map { (source, request) -> source to async { attempt(request) } }
+            .map { (source, request) -> source to async { attemptWithin(SEARCH_PER_SOURCE_TIMEOUT_MS, request) } }
             .associate { (source, attempt) -> source to attempt.await() }
         WallpaperSearch(
             result = mergeDiscoverResults(attempts.values.map { it.getOrNull() }, page),
@@ -359,14 +377,6 @@ class WallpaperRepository @Inject constructor(
         ContentSource.PEXELS -> suspend { getPexels(query = query, page = page) }
         ContentSource.PIXABAY -> suspend { getPixabay(query = query, page = page) }
         else -> null
-    }
-
-    private suspend fun attempt(request: suspend () -> SearchResult<Wallpaper>): Result<SearchResult<Wallpaper>> = try {
-        withTimeoutOrNull(SEARCH_PER_SOURCE_TIMEOUT_MS) { request() }?.let { Result.success(it) }
-            ?: Result.failure(SocketTimeoutException("No answer in time"))
-    } catch (e: Exception) {
-        e.rethrowIfCancelled()
-        Result.failure(e)
     }
 
     /**
@@ -843,7 +853,12 @@ class WallpaperRepository @Inject constructor(
         fetch: suspend () -> SearchResult<Wallpaper>,
     ): SearchResult<Wallpaper> {
         return try {
-            val result = fetch()
+            val limit = currentCoroutineContext()[AnswerLimit]
+            val result = if (limit == null) {
+                fetch()
+            } else {
+                withTimeoutOrNull(limit.ms) { fetch() } ?: throw SocketTimeoutException("No answer in time")
+            }
             if (result.items.isNotEmpty()) {
                 cacheManager.cache(cacheKey, result.items)
             }
@@ -868,16 +883,22 @@ class WallpaperRepository @Inject constructor(
         onFailure: (Exception) -> Unit = {},
         fetch: suspend () -> SearchResult<Wallpaper>,
     ): SearchResult<Wallpaper>? {
-        val attempt = withTimeoutOrNull(DISCOVER_PER_SOURCE_TIMEOUT_MS) {
-            try {
-                Result.success(fetch())
-            } catch (e: Exception) {
-                e.rethrowIfCancelled()
-                Result.failure(e)
-            }
-        } ?: Result.failure(SocketTimeoutException("No answer in time"))
+        val attempt = attemptWithin(DISCOVER_PER_SOURCE_TIMEOUT_MS, fetch)
         (attempt.exceptionOrNull() as? Exception)?.let(onFailure)
         return attempt.getOrNull()
+    }
+
+    /** Gives a source [limitMs] to answer, and a moment more to hand over what it has saved when it doesn't. */
+    private suspend fun attemptWithin(
+        limitMs: Long,
+        fetch: suspend () -> SearchResult<Wallpaper>,
+    ): Result<SearchResult<Wallpaper>> = try {
+        withContext(AnswerLimit(limitMs)) { withTimeoutOrNull(limitMs + SAVED_ANSWER_TIMEOUT_MS) { fetch() } }
+            ?.let { Result.success(it) }
+            ?: Result.failure(SocketTimeoutException("No answer in time"))
+    } catch (e: Exception) {
+        e.rethrowIfCancelled()
+        Result.failure(e)
     }
 
     private fun emptySourceResult(page: Int) = SearchResult<Wallpaper>(

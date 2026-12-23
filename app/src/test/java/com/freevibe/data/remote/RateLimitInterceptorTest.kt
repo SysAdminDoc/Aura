@@ -1,6 +1,7 @@
 package com.freevibe.data.remote
 
 import com.freevibe.data.model.providerRetryAfterHostSuffixes
+import com.freevibe.data.remote.wikimedia.WikimediaCommonsApi
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -185,6 +186,29 @@ class RateLimitInterceptorTest {
         assertEquals(200, result.code)
         assertEquals(listOf(3_000L), sleeps)
         verify(exactly = 2) { chain.proceed(request) }
+    }
+
+    @Test
+    fun `a host that holds off by itself gets its 429 back at once`() {
+        val sleeps = mutableListOf<Long>()
+        val interceptor = RateLimitInterceptor(
+            hostSuffixes = providerRetryAfterHostSuffixes(),
+            exceptHosts = setOf(WikimediaCommonsApi.HOST),
+            maxRetries = 1,
+            sleeper = { sleeps += it },
+        )
+        fun ask(host: String): Int {
+            val chain = mockk<Interceptor.Chain>()
+            val request = req(host)
+            every { chain.request() } returns request
+            every { chain.proceed(request) } returnsMany listOf(resp(request, 429, retryAfter = "5"), resp(request, 200))
+            return interceptor.intercept(chain).code
+        }
+
+        assertEquals(429, ask("commons.wikimedia.org"))
+        assertEquals(emptyList<Long>(), sleeps)
+        assertEquals(200, ask("upload.wikimedia.org"))
+        assertEquals(listOf(5_000L), sleeps)
     }
 
     @Test

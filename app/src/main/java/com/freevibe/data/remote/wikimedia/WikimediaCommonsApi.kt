@@ -27,6 +27,7 @@ interface WikimediaCommonsApi {
     ): CommonsImagesAnswer
 
     companion object {
+        const val HOST = "commons.wikimedia.org"
         const val BASE_URL = "https://commons.wikimedia.org/"
     }
 }

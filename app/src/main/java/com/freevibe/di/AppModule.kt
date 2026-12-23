@@ -95,8 +95,13 @@ object AppModule {
             chain.proceed(request)
         }
         // Bounded 429-aware retry for providers whose policy says Retry-After is safe to honor.
-        // Other hosts pass through unchanged.
-        .addInterceptor(RateLimitInterceptor(hostSuffixes = providerRetryAfterHostSuffixes()))
+        // Other hosts pass through unchanged, and so does Commons' API: CommonsRepository holds off by itself.
+        .addInterceptor(
+            RateLimitInterceptor(
+                hostSuffixes = providerRetryAfterHostSuffixes(),
+                exceptHosts = setOf(WikimediaCommonsApi.HOST),
+            ),
+        )
         // After the retry, so a request waiting out a Retry-After doesn't sit on one of the slots.
         .addInterceptor(WikimediaRequestLimiter())
         .build()
