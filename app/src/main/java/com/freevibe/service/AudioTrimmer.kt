@@ -74,7 +74,7 @@ private const val MEDIA3_TIMEOUT_MILLISECONDS = 120_000L
 private const val OPUS_SAMPLE_RATE_HZ = 48_000
 private const val DECODE_LEAD_IN_MS = 500L
 private const val DECODE_RUN_OUT_MS = 500L
-private const val ENCODER_DELAY_KEY = "encoder-delay"
+internal const val ENCODER_DELAY_KEY = "encoder-delay"
 private const val ANDROID_LOOP_COMMENT = "ANDROID_LOOP=true"
 private const val LOSSLESS_VERIFY_MAX_BYTES = 64L * 1024 * 1024
 private const val LOSSLESS_FALLBACK_PACKET_BYTES = 1024 * 1024
@@ -235,6 +235,7 @@ internal class PcmFadeAudioProcessor(
     private val fadeInMs: Long,
     private val fadeOutMs: Long,
     private val fadeCurve: AudioFadeCurve,
+    private val level: Float = 1f,
 ) : BaseAudioProcessor() {
     private var processedFrames = 0L
 
@@ -246,7 +247,7 @@ internal class PcmFadeAudioProcessor(
     }
 
     override fun isActive(): Boolean =
-        super.isActive() && (fadeInMs > 0L || fadeOutMs > 0L)
+        super.isActive() && (fadeInMs > 0L || fadeOutMs > 0L || level != 1f)
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val bytesPerFrame = inputAudioFormat.bytesPerFrame
@@ -268,7 +269,7 @@ internal class PcmFadeAudioProcessor(
             } else {
                 1f
             }
-            val gain = min(fadeInGain, fadeOutGain)
+            val gain = min(fadeInGain, fadeOutGain) * level
             repeat(inputAudioFormat.channelCount) {
                 val scaled = (input.getShort() * gain).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 output.putShort(scaled.toShort())
@@ -527,6 +528,7 @@ class AudioTrimmer @Inject constructor(
         fadeOutMs: Long = 0,
         fadeCurve: AudioFadeCurve = AudioFadeCurve.LINEAR,
         playbackSpeed: Float = 1f,
+        gainDb: Float = 0f,
         exportFormat: AudioExportFormat = AudioExportFormat.M4A,
         bitrateKbps: Int? = exportFormat.defaultBitrateKbps,
         losslessCut: Boolean = false,
@@ -538,8 +540,8 @@ class AudioTrimmer @Inject constructor(
             require(startMs >= 0L) { "Start time must not be negative" }
             require(endMs > startMs) { "End time must be after start time" }
             require(playbackSpeed in 0.5f..2f) { "Playback speed must be between 0.5x and 2x" }
-            require(!losslessCut || isLosslessCutAllowed(fadeInMs, fadeOutMs, playbackSpeed)) {
-                "Lossless cut requires fades and speed changes to be disabled"
+            require(!losslessCut || isLosslessCutAllowed(fadeInMs, fadeOutMs, playbackSpeed) && gainDb == 0f) {
+                "Lossless cut requires fades, speed and level changes to be disabled"
             }
             val effectiveFormat = if (losslessCut) {
                 losslessCutExportFormat(inputPath)
@@ -594,6 +596,7 @@ class AudioTrimmer @Inject constructor(
                         fadeOutMs = fadeOutMs,
                         fadeCurve = fadeCurve,
                         playbackSpeed = playbackSpeed,
+                        gainDb = gainDb,
                         plan = plan,
                         outputSampleRateHz = OPUS_SAMPLE_RATE_HZ.takeIf { plan.audioMimeType == MimeTypes.AUDIO_OPUS },
                     )
@@ -615,6 +618,7 @@ class AudioTrimmer @Inject constructor(
                         fadeOutMs = fadeOutMs,
                         fadeCurve = fadeCurve,
                         playbackSpeed = playbackSpeed,
+                        gainDb = gainDb,
                         plan = PlatformAudioExportPlan(
                             audioMimeType = MimeTypes.AUDIO_RAW,
                             container = PlatformAudioContainer.WAV,
@@ -718,6 +722,7 @@ class AudioTrimmer @Inject constructor(
         fadeOutMs: Long,
         fadeCurve: AudioFadeCurve,
         playbackSpeed: Float,
+        gainDb: Float,
         plan: PlatformAudioExportPlan,
         outputSampleRateHz: Int? = null,
     ) {
@@ -729,13 +734,14 @@ class AudioTrimmer @Inject constructor(
                     durationUs = outputDurationMs * 1_000L,
                 ),
             )
-            if (fadeInMs > 0L || fadeOutMs > 0L) {
+            if (fadeInMs > 0L || fadeOutMs > 0L || gainDb != 0f) {
                 add(
                     PcmFadeAudioProcessor(
                         durationMs = outputDurationMs,
                         fadeInMs = fadeInMs.coerceAtMost(outputDurationMs),
                         fadeOutMs = fadeOutMs.coerceAtMost(outputDurationMs),
                         fadeCurve = fadeCurve,
+                        level = decibelsToGain(gainDb),
                     ),
                 )
             }

@@ -51,7 +51,7 @@
     <string name="editor_sound_playback_speed">播放速度</string>
     <string name="editor_sound_pitch_preserved">预览和导出时音调保持自然。</string>
     <string name="editor_sound_lossless_cut">无损裁剪</string>
-    <string name="editor_sound_lossless_cut_info">直接复制源音频数据包，无需重新编码。Aura 会在导出完成前检查复制后的字节是否完全一致。使用此功能时必须关闭淡入淡出和速度调整。</string>
+    <string name="editor_sound_lossless_cut_info">直接复制源音频数据包，无需重新编码。Aura 会在导出完成前检查复制后的字节是否完全一致。使用此功能时必须关闭淡入淡出、速度、静音和响度调整。</string>
 
     <string name="download_notification_title">正在下载 %1$s</string>
     <string name="download_notification_complete">已下载 %1$s</string>

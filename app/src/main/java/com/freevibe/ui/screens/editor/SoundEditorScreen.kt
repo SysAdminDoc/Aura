@@ -48,6 +48,8 @@ import com.freevibe.data.model.ContentType
 import com.freevibe.data.model.Sound
 import com.freevibe.data.model.stableKey
 import com.freevibe.service.AudioFadeCurve
+import com.freevibe.service.LOUDNESS_TARGET_LUFS
+import com.freevibe.service.decibelsToGain
 import com.freevibe.ui.components.AuraSnackbarHost
 import com.freevibe.ui.components.AuraStateAction
 import com.freevibe.ui.components.AuraStateCard
@@ -312,6 +314,8 @@ fun SoundEditorScreen(
                     isPlaying = state.isPlaying,
                     fadeInFraction = if (state.durationMs > 0) state.fadeInMs.toFloat() / state.durationMs else 0f,
                     fadeOutFraction = if (state.durationMs > 0) state.fadeOutMs.toFloat() / state.durationMs else 0f,
+                    exportStart = state.exportStartFraction,
+                    gain = state.loudnessChange?.let { decibelsToGain(it.gainDb) } ?: 1f,
                     zoom = state.waveformZoom,
                     viewportStart = state.waveformViewportStart,
                     onDragStart = { viewModel.saveUndo() },
@@ -535,6 +539,18 @@ fun SoundEditorScreen(
                     }
                 }
 
+                SilenceAndLoudness(
+                    state = state,
+                    onTrimLeadingSilence = {
+                        viewModel.saveUndo()
+                        viewModel.setTrimLeadingSilence(it)
+                    },
+                    onNormalizeLoudness = {
+                        viewModel.saveUndo()
+                        viewModel.setNormalizeLoudness(it)
+                    },
+                )
+
                 // Export settings
                 Text(stringResource(R.string.editor_sound_export_settings), style = MaterialTheme.typography.labelLarge)
                 Row(
@@ -688,6 +704,74 @@ private fun MillisecondField(
     )
 }
 
+/** Both change the export only, so the waveform above and these lines are where the change shows first. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SilenceAndLoudness(
+    state: SoundEditorState,
+    onTrimLeadingSilence: (Boolean) -> Unit,
+    onNormalizeLoudness: (Boolean) -> Unit,
+) {
+    val canChange = state.levels != null && !state.isApplying
+    Text(stringResource(R.string.editor_sound_levels), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = state.trimLeadingSilence,
+            onClick = { onTrimLeadingSilence(!state.trimLeadingSilence) },
+            label = { Text(stringResource(R.string.editor_sound_trim_silence)) },
+            enabled = canChange,
+        )
+        FilterChip(
+            selected = state.normalizeLoudness,
+            onClick = { onNormalizeLoudness(!state.normalizeLoudness) },
+            label = { Text(stringResource(R.string.editor_sound_normalize)) },
+            enabled = canChange,
+        )
+    }
+    val change = state.loudnessChange
+    val notes = buildList {
+        if (state.levels == null) {
+            add(
+                stringResource(
+                    if (state.waveformUnavailable) {
+                        R.string.editor_sound_levels_unavailable
+                    } else {
+                        R.string.editor_sound_levels_measuring
+                    },
+                ),
+            )
+        }
+        if (state.trimLeadingSilence) {
+            val skippedMs = state.exportStartMs - state.trimStartMs
+            add(
+                if (skippedMs > 0L) {
+                    stringResource(R.string.editor_sound_trim_silence_skips, skippedMs / 1_000f)
+                } else {
+                    stringResource(R.string.editor_sound_trim_silence_none)
+                },
+            )
+        }
+        if (state.normalizeLoudness) {
+            add(
+                when {
+                    change == null -> stringResource(R.string.editor_sound_normalize_silent)
+                    change.reachesTarget ->
+                        stringResource(R.string.editor_sound_normalize_reaches, change.gainDb, LOUDNESS_TARGET_LUFS.toInt())
+                    else -> stringResource(R.string.editor_sound_normalize_held_back, change.gainDb)
+                },
+            )
+            add(stringResource(R.string.editor_sound_normalize_preview))
+        }
+    }
+    notes.forEach { note ->
+        Text(
+            note,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 private fun TrimGuidance(trimDurationMs: Long) {
     val isIdealRingtoneLength = trimDurationMs in MIN_RINGTONE_TRIM_MS..MAX_RINGTONE_TRIM_MS
@@ -776,6 +860,8 @@ private fun WaveformView(
     modifier: Modifier = Modifier,
     fadeInFraction: Float = 0f,
     fadeOutFraction: Float = 0f,
+    exportStart: Float = trimStart,
+    gain: Float = 1f,
     zoom: Float = 1f,
     viewportStart: Float = 0f,
     onDragStart: () -> Unit = {},
@@ -875,8 +961,8 @@ private fun WaveformView(
                 val fraction = i.toFloat() / (waveform.size - 1).coerceAtLeast(1)
                 if (fraction < clampedViewportStart || fraction > clampedViewportStart + visibleSpan) continue
                 val x = sourceToX(fraction)
-                val amplitude = waveform[i] * maxAmp
-                val inTrim = fraction in trimStart..trimEnd
+                val amplitude = (waveform[i] * gain).coerceAtMost(1f) * maxAmp
+                val inTrim = fraction in exportStart..trimEnd
                 val color = if (inTrim) primary else dimmed
 
                 drawLine(
@@ -891,7 +977,7 @@ private fun WaveformView(
             drawRect(
                 color = Color.Black.copy(alpha = 0.4f),
                 topLeft = Offset(0f, 0f),
-                size = androidx.compose.ui.geometry.Size(sourceToX(trimStart).coerceIn(0f, w), h),
+                size = androidx.compose.ui.geometry.Size(sourceToX(exportStart).coerceIn(0f, w), h),
             )
             drawRect(
                 color = Color.Black.copy(alpha = 0.4f),
@@ -901,11 +987,11 @@ private fun WaveformView(
 
             // Fade in overlay (triangle)
             if (fadeInFraction > 0f) {
-                val fadeInX = sourceToX(trimStart + fadeInFraction).coerceIn(0f, w)
-                val trimStartX = sourceToX(trimStart).coerceIn(0f, w)
+                val fadeInX = sourceToX(exportStart + fadeInFraction).coerceIn(0f, w)
+                val fadeStartX = sourceToX(exportStart).coerceIn(0f, w)
                 val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(trimStartX, 0f)
-                    lineTo(trimStartX, h)
+                    moveTo(fadeStartX, 0f)
+                    lineTo(fadeStartX, h)
                     lineTo(fadeInX, h)
                     close()
                 }
@@ -971,7 +1057,9 @@ internal fun hasUnsavedSoundEdits(state: SoundEditorState): Boolean =
         state.fadeInMs != 0L ||
         state.fadeOutMs != 0L ||
         state.fadeCurve != AudioFadeCurve.LINEAR ||
-        state.playbackSpeed != 1f
+        state.playbackSpeed != 1f ||
+        state.trimLeadingSilence ||
+        state.normalizeLoudness
 
 private fun formatMs(ms: Long): String {
     val totalSec = ms / 1000

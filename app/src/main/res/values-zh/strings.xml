@@ -453,6 +453,17 @@
     <string name="editor_sound_fade_curve_linear">线性</string>
     <string name="editor_sound_fade_curve_smooth">平滑</string>
     <string name="editor_sound_fade_curve_exponential">指数</string>
+    <string name="editor_sound_levels">静音与响度</string>
+    <string name="editor_sound_levels_measuring">正在测量音频…</string>
+    <string name="editor_sound_levels_unavailable">Aura 无法测量此文件，因此这些选项保持关闭。</string>
+    <string name="editor_sound_trim_silence">跳过开头的静音</string>
+    <string name="editor_sound_trim_silence_skips">跳过开头 %1$.1f 秒的静音。</string>
+    <string name="editor_sound_trim_silence_none">所选片段的开头没有静音。</string>
+    <string name="editor_sound_normalize">均衡响度</string>
+    <string name="editor_sound_normalize_reaches">音量调整 %1$+.1f dB，达到 %2$d LUFS。</string>
+    <string name="editor_sound_normalize_held_back">音量调整 %1$+.1f dB。再响一点，峰值就会失真。</string>
+    <string name="editor_sound_normalize_silent">所选片段太安静，无法测量，因此音量保持不变。</string>
+    <string name="editor_sound_normalize_preview">预览以原始音量播放。</string>
     <string name="editor_sound_export_settings">导出格式</string>
     <string name="editor_sound_export_bitrate">比特率</string>
     <string name="editor_sound_bitrate_value">%1$d kbps</string>
@@ -467,7 +478,7 @@
     <string name="editor_sound_apply_notification">通知</string>
     <string name="editor_sound_apply_alarm">闹钟</string>
     <string name="editor_sound_discard_title">放弃编辑？</string>
-    <string name="editor_sound_discard_body">您的裁剪、淡入淡出和标准化设置将丢失。先应用它们还是放弃？</string>
+    <string name="editor_sound_discard_body">您的裁剪、淡入淡出、速度和响度设置将丢失。先应用它们还是放弃？</string>
     <string name="editor_sound_guidance_ready">适合用作铃声</string>
     <string name="editor_sound_guidance_ready_body">铃声通常在 8 至 30 秒效果最佳。微调手柄，然后在应用前预览。</string>
     <string name="editor_sound_guidance_short">更适合通知</string>

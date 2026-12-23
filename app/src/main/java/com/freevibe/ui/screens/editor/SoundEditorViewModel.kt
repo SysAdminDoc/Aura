@@ -19,7 +19,10 @@ import com.freevibe.data.repository.EditedSoundCopy
 import com.freevibe.data.repository.SoundEditorFileRepository
 import com.freevibe.service.AudioExportFormat
 import com.freevibe.service.AudioFadeCurve
+import com.freevibe.service.AudioLevelReader
+import com.freevibe.service.AudioLevels
 import com.freevibe.service.AudioTrimmer
+import com.freevibe.service.LoudnessChange
 import com.freevibe.service.SoundApplier
 import com.freevibe.service.SoundUrlResolver
 import com.freevibe.service.downloadHistoryId
@@ -37,11 +40,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import javax.inject.Inject
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToLong
 
 data class SoundEditorState(
@@ -49,6 +48,8 @@ data class SoundEditorState(
     val waveform: FloatArray = floatArrayOf(),
     /** True when [waveform] is a flat stand-in because the file's amplitudes could not be read. */
     val waveformUnavailable: Boolean = false,
+    /** Null until the sound has been measured, and for good when it can't be. */
+    val levels: AudioLevels? = null,
     val durationMs: Long = 0,
     val frameDurationMs: Long = 1,
     val trimStartMs: Long = 0,
@@ -60,6 +61,8 @@ data class SoundEditorState(
     val fadeOutMs: Long = 0,
     val fadeCurve: AudioFadeCurve = AudioFadeCurve.LINEAR,
     val playbackSpeed: Float = 1f,
+    val trimLeadingSilence: Boolean = false,
+    val normalizeLoudness: Boolean = false,
     val losslessCut: Boolean = false,
     val exportFormat: AudioExportFormat = AudioExportFormat.M4A,
     val exportBitrateKbps: Int? = AudioExportFormat.M4A.defaultBitrateKbps,
@@ -73,11 +76,25 @@ data class SoundEditorState(
 ) {
     val trimStartFraction: Float get() = if (durationMs > 0L) trimStartMs.toFloat() / durationMs else 0f
     val trimEndFraction: Float get() = if (durationMs > 0L) trimEndMs.toFloat() / durationMs else 1f
-    val trimDurationMs: Long get() = trimEndMs - trimStartMs
+
+    /** Where the exported sound starts: [trimStartMs], or the first thing to hear after it. A lossless cut keeps the silence. */
+    val exportStartMs: Long
+        get() = if (trimLeadingSilence && !losslessCut) {
+            levels?.firstAudibleMs(trimStartMs, trimEndMs) ?: trimStartMs
+        } else {
+            trimStartMs
+        }
+    val exportStartFraction: Float get() = if (durationMs > 0L) exportStartMs.toFloat() / durationMs else 0f
+
+    /** What evening out the loudness does to the export. Null when it's off, or nothing in the selection is loud enough. */
+    val loudnessChange: LoudnessChange?
+        get() = if (normalizeLoudness && !losslessCut) levels?.loudnessChange(exportStartMs, trimEndMs) else null
+    val trimDurationMs: Long get() = trimEndMs - exportStartMs
     val processedDurationMs: Long get() = speedAdjustedDurationMs(trimDurationMs, playbackSpeed)
     val maximumFadeMs: Long get() = (processedDurationMs / 2L).coerceAtLeast(1L)
     val canUseLosslessCut: Boolean
         get() = isLosslessCutAllowed(fadeInMs, fadeOutMs, playbackSpeed) &&
+            !trimLeadingSilence && !normalizeLoudness &&
             losslessCutExportFormat(localFilePath) != null
     val effectiveExportFormat: AudioExportFormat
         get() = if (losslessCut) losslessCutExportFormat(localFilePath) ?: exportFormat else exportFormat
@@ -86,13 +103,14 @@ data class SoundEditorState(
         if (this === other) return true
         if (other !is SoundEditorState) return false
         return isLoading == other.isLoading && waveform.contentEquals(other.waveform) &&
-            waveformUnavailable == other.waveformUnavailable &&
+            waveformUnavailable == other.waveformUnavailable && levels === other.levels &&
             durationMs == other.durationMs && frameDurationMs == other.frameDurationMs &&
             trimStartMs == other.trimStartMs && trimEndMs == other.trimEndMs &&
             playbackPosition == other.playbackPosition &&
             isPlaying == other.isPlaying && isApplying == other.isApplying &&
             fadeInMs == other.fadeInMs && fadeOutMs == other.fadeOutMs &&
             fadeCurve == other.fadeCurve && playbackSpeed == other.playbackSpeed &&
+            trimLeadingSilence == other.trimLeadingSilence && normalizeLoudness == other.normalizeLoudness &&
             losslessCut == other.losslessCut && exportFormat == other.exportFormat &&
             exportBitrateKbps == other.exportBitrateKbps && waveformZoom == other.waveformZoom &&
             waveformViewportStart == other.waveformViewportStart &&
@@ -104,6 +122,7 @@ data class SoundEditorState(
         var result = isLoading.hashCode()
         result = 31 * result + waveform.contentHashCode()
         result = 31 * result + waveformUnavailable.hashCode()
+        result = 31 * result + (levels?.hashCode() ?: 0)
         result = 31 * result + durationMs.hashCode()
         result = 31 * result + frameDurationMs.hashCode()
         result = 31 * result + trimStartMs.hashCode()
@@ -115,6 +134,8 @@ data class SoundEditorState(
         result = 31 * result + fadeOutMs.hashCode()
         result = 31 * result + fadeCurve.hashCode()
         result = 31 * result + playbackSpeed.hashCode()
+        result = 31 * result + trimLeadingSilence.hashCode()
+        result = 31 * result + normalizeLoudness.hashCode()
         result = 31 * result + losslessCut.hashCode()
         result = 31 * result + exportFormat.hashCode()
         result = 31 * result + (exportBitrateKbps ?: 0)
@@ -137,6 +158,7 @@ class SoundEditorViewModel @Inject constructor(
     private val editorFiles: SoundEditorFileRepository,
     private val soundApplier: SoundApplier,
     private val audioTrimmer: AudioTrimmer,
+    private val audioLevelReader: AudioLevelReader,
     private val soundUrlResolver: SoundUrlResolver,
 ) : ViewModel() {
 
@@ -167,6 +189,8 @@ class SoundEditorViewModel @Inject constructor(
         val fadeOut: Long,
         val fadeCurve: AudioFadeCurve,
         val playbackSpeed: Float,
+        val trimLeadingSilence: Boolean,
+        val normalizeLoudness: Boolean,
     )
 
     fun loadSound(sound: Sound, editConfirmed: Boolean = false): Boolean {
@@ -208,6 +232,7 @@ class SoundEditorViewModel @Inject constructor(
                     isLoading = true,
                     waveform = floatArrayOf(),
                     waveformUnavailable = false,
+                    levels = null,
                     durationMs = 0,
                     frameDurationMs = 1,
                     trimStartMs = 0,
@@ -219,6 +244,8 @@ class SoundEditorViewModel @Inject constructor(
                     fadeOutMs = 0,
                     fadeCurve = AudioFadeCurve.LINEAR,
                     playbackSpeed = 1f,
+                    trimLeadingSilence = false,
+                    normalizeLoudness = false,
                     losslessCut = false,
                     waveformZoom = 1f,
                     waveformViewportStart = 0f,
@@ -231,20 +258,7 @@ class SoundEditorViewModel @Inject constructor(
             }
             try {
                 val path = withContext(Dispatchers.IO) { loader() }
-                val waveform = withContext(Dispatchers.Default) { extractWaveform(path) }
-                val timing = withContext(Dispatchers.IO) { getAudioTiming(path) }
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        waveform = waveform ?: unavailableWaveform(),
-                        waveformUnavailable = waveform == null,
-                        durationMs = timing.durationMs,
-                        frameDurationMs = timing.frameDurationMs,
-                        localFilePath = path,
-                        trimStartMs = 0,
-                        trimEndMs = defaultRingtoneTrimEndMs(timing.durationMs),
-                    )
-                }
+                showLoadedSound(path, name)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _state.update {
@@ -257,6 +271,31 @@ class SoundEditorViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    /** Opens the editor as soon as the length is known. Measuring decodes the whole sound, so it follows. */
+    private suspend fun showLoadedSound(path: String, name: String) {
+        val timing = withContext(Dispatchers.IO) { getAudioTiming(path) }
+        _state.update {
+            it.copy(
+                isLoading = false,
+                fileName = name,
+                waveform = unavailableWaveform(),
+                durationMs = timing.durationMs,
+                frameDurationMs = timing.frameDurationMs,
+                localFilePath = path,
+                trimStartMs = 0,
+                trimEndMs = defaultRingtoneTrimEndMs(timing.durationMs),
+            )
+        }
+        val levels = audioLevelReader.read(path, WAVEFORM_SAMPLES)
+        _state.update {
+            it.copy(
+                waveform = levels?.waveform ?: unavailableWaveform(),
+                waveformUnavailable = levels == null,
+                levels = levels,
+            )
         }
     }
 
@@ -276,6 +315,7 @@ class SoundEditorViewModel @Inject constructor(
                     isLoading = true,
                     waveform = floatArrayOf(),
                     waveformUnavailable = false,
+                    levels = null,
                     durationMs = 0,
                     frameDurationMs = 1,
                     trimStartMs = 0,
@@ -287,6 +327,8 @@ class SoundEditorViewModel @Inject constructor(
                     fadeOutMs = 0,
                     fadeCurve = AudioFadeCurve.LINEAR,
                     playbackSpeed = 1f,
+                    trimLeadingSilence = false,
+                    normalizeLoudness = false,
                     losslessCut = false,
                     waveformZoom = 1f,
                     waveformViewportStart = 0f,
@@ -298,22 +340,7 @@ class SoundEditorViewModel @Inject constructor(
             var cachedPath: String? = null
             try {
                 val path = editorFiles.importSound(uri).also { cachedPath = it }
-                val name = path.substringAfterLast('/').substringBeforeLast('.')
-                val waveform = withContext(Dispatchers.Default) { extractWaveform(path) }
-                val timing = withContext(Dispatchers.IO) { getAudioTiming(path) }
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        fileName = name,
-                        waveform = waveform ?: unavailableWaveform(),
-                        waveformUnavailable = waveform == null,
-                        durationMs = timing.durationMs,
-                        frameDurationMs = timing.frameDurationMs,
-                        localFilePath = path,
-                        trimStartMs = 0,
-                        trimEndMs = defaultRingtoneTrimEndMs(timing.durationMs),
-                    )
-                }
+                showLoadedSound(path, name = path.substringAfterLast('/').substringBeforeLast('.'))
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 // A revoked or malformed local URI can fail after the bounded copy
@@ -341,6 +368,8 @@ class SoundEditorViewModel @Inject constructor(
             s.fadeOutMs,
             s.fadeCurve,
             s.playbackSpeed,
+            s.trimLeadingSilence,
+            s.normalizeLoudness,
         )
     }
 
@@ -352,6 +381,8 @@ class SoundEditorViewModel @Inject constructor(
                     fadeInMs = snap.fadeIn, fadeOutMs = snap.fadeOut,
                     fadeCurve = snap.fadeCurve,
                     playbackSpeed = snap.playbackSpeed,
+                    trimLeadingSilence = snap.trimLeadingSilence,
+                    normalizeLoudness = snap.normalizeLoudness,
                 )
             }
             undoState = null
@@ -378,13 +409,7 @@ class SoundEditorViewModel @Inject constructor(
                 durationMs = state.durationMs,
                 frameDurationMs = state.frameDurationMs,
             )
-            val maxFade = (speedAdjustedDurationMs(state.trimEndMs - start, state.playbackSpeed) / 2L)
-                .coerceAtLeast(0L)
-            state.copy(
-                trimStartMs = start,
-                fadeInMs = state.fadeInMs.coerceAtMost(maxFade),
-                fadeOutMs = state.fadeOutMs.coerceAtMost(maxFade),
-            )
+            state.copy(trimStartMs = start).withFadesThatFit()
         }
     }
 
@@ -396,13 +421,7 @@ class SoundEditorViewModel @Inject constructor(
                 durationMs = state.durationMs,
                 frameDurationMs = state.frameDurationMs,
             )
-            val maxFade = (speedAdjustedDurationMs(end - state.trimStartMs, state.playbackSpeed) / 2L)
-                .coerceAtLeast(0L)
-            state.copy(
-                trimEndMs = end,
-                fadeInMs = state.fadeInMs.coerceAtMost(maxFade),
-                fadeOutMs = state.fadeOutMs.coerceAtMost(maxFade),
-            )
+            state.copy(trimEndMs = end).withFadesThatFit()
         }
     }
 
@@ -451,6 +470,18 @@ class SoundEditorViewModel @Inject constructor(
                     .setSpeed(speed)
                     .setPitch(1f)
             }
+        }
+    }
+
+    fun setTrimLeadingSilence(enabled: Boolean) {
+        _state.update { state ->
+            state.copy(trimLeadingSilence = enabled, losslessCut = state.losslessCut && !enabled).withFadesThatFit()
+        }
+    }
+
+    fun setNormalizeLoudness(enabled: Boolean) {
+        _state.update { state ->
+            state.copy(normalizeLoudness = enabled, losslessCut = state.losslessCut && !enabled)
         }
     }
 
@@ -597,12 +628,13 @@ class SoundEditorViewModel @Inject constructor(
             mediaOptimizationKey(
                 "edited-sound",
                 sourceHash,
-                state.trimStartMs,
+                state.exportStartMs,
                 state.trimEndMs,
                 state.fadeInMs,
                 state.fadeOutMs,
                 state.fadeCurve.name,
                 state.playbackSpeed,
+                state.loudnessChange?.gainDb,
                 state.effectiveExportFormat.name,
                 state.exportBitrateKbps,
                 state.losslessCut,
@@ -611,13 +643,14 @@ class SoundEditorViewModel @Inject constructor(
         render = {
             audioTrimmer.trim(
                 inputPath = inputPath,
-                startMs = state.trimStartMs,
+                startMs = state.exportStartMs,
                 endMs = state.trimEndMs,
                 outputFileName = state.fileName,
                 fadeInMs = state.fadeInMs,
                 fadeOutMs = state.fadeOutMs,
                 fadeCurve = state.fadeCurve,
                 playbackSpeed = state.playbackSpeed,
+                gainDb = state.loudnessChange?.gainDb ?: 0f,
                 exportFormat = state.exportFormat,
                 bitrateKbps = state.exportBitrateKbps,
                 losslessCut = state.losslessCut,
@@ -630,7 +663,7 @@ class SoundEditorViewModel @Inject constructor(
 
     private fun startPlayback() {
         val path = _state.value.localFilePath ?: return
-        val startMs = _state.value.trimStartMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        val startMs = _state.value.exportStartMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
         val endMs = _state.value.trimEndMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
         stopPlayback()
@@ -723,69 +756,6 @@ class SoundEditorViewModel @Inject constructor(
         private const val TAG = "SoundEditor"
     }
 
-    /** Returns null when the file's amplitudes can't be read, so the screen can say so. */
-    private fun extractWaveform(path: String, numSamples: Int = WAVEFORM_SAMPLES): FloatArray? {
-        val amplitudes = FloatArray(numSamples)
-        val extractor = MediaExtractor()
-        try {
-            extractor.setDataSource(path)
-
-            var audioTrack = -1
-            for (i in 0 until extractor.trackCount) {
-                val format = extractor.getTrackFormat(i)
-                if (format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
-                    audioTrack = i
-                    break
-                }
-            }
-            if (audioTrack < 0) {
-                Log.w(TAG, "Waveform unavailable: no audio track")
-                return null
-            }
-
-            extractor.selectTrack(audioTrack)
-            val format = extractor.getTrackFormat(audioTrack)
-            val duration = format.getLong(MediaFormat.KEY_DURATION)
-            val sampleInterval = duration / numSamples
-
-            val buffer = ByteBuffer.allocate(65536)
-            var sampleIndex = 0
-
-            while (sampleIndex < numSamples) {
-                val targetTime = sampleIndex * sampleInterval
-                extractor.seekTo(targetTime, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-
-                val size = extractor.readSampleData(buffer, 0)
-                if (size < 0) break
-
-                buffer.order(ByteOrder.LITTLE_ENDIAN)
-                var sumSquares = 0.0
-                val samples = min(size / 2, 1024)
-                for (i in 0 until samples) {
-                    val sample = buffer.getShort(i * 2).toFloat()
-                    sumSquares += sample * sample
-                }
-                val rms = Math.sqrt(sumSquares / max(samples, 1)).toFloat()
-                amplitudes[sampleIndex] = rms / 32768f
-
-                buffer.clear()
-                sampleIndex++
-                extractor.advance()
-            }
-            if (sampleIndex == 0) {
-                // Nothing was read, so a flat line would be made up.
-                Log.w(TAG, "Waveform unavailable: no samples read")
-                return null
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Waveform unavailable: ${e.javaClass.simpleName}")
-            return null
-        } finally {
-            try { extractor.release() } catch (_: Exception) {}
-        }
-        return amplitudes
-    }
-
     private data class AudioTiming(val durationMs: Long, val frameDurationMs: Long)
 
     private fun getAudioTiming(path: String): AudioTiming {
@@ -866,6 +836,12 @@ internal fun clampTrimEndMs(
     val minimum = (trimStartMs + frameDurationMs.coerceAtLeast(1L)).coerceAtMost(durationMs)
     return requestedMs.coerceIn(minimum, durationMs)
 }
+
+/** A shorter selection can leave no room for the fades it had. */
+internal fun SoundEditorState.withFadesThatFit(): SoundEditorState = copy(
+    fadeInMs = fadeInMs.coerceAtMost(maximumFadeMs),
+    fadeOutMs = fadeOutMs.coerceAtMost(maximumFadeMs),
+)
 
 internal data class WaveformViewport(val zoom: Float, val startFraction: Float)
 

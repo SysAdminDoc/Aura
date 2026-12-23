@@ -65,6 +65,39 @@ class AudioTrimmerInstrumentedTest {
         assertArrayEquals(expected, readPcm16Wav(File(output)))
     }
 
+    /** The editor measures the file, then exports from the first thing to hear at the level that takes. */
+    @Test
+    fun silenceIsSkippedAndAQuietSoundReachesTheTarget() = runBlocking {
+        val sampleRate = 44_100
+        val quiet = sineFixture(sampleRate, durationMs = 3_000L).map { (it / 20).toShort() }.toShortArray()
+        val input = File(fixtureDirectory, "quiet_after_silence.wav")
+        writePcm16Wav(input, ShortArray(sampleRate * 2) + quiet, sampleRate)
+
+        val levels = requireNotNull(AudioLevelReader().read(input.absolutePath, waveformSamples = 200))
+        val startMs = levels.firstAudibleMs(0L, 5_000L)
+        assertTrue("starts at $startMs ms", startMs in 2_000L..2_002L)
+        val change = requireNotNull(levels.loudnessChange(startMs, 5_000L))
+        assertTrue("the fixture has room to reach the target", change.reachesTarget)
+
+        for (format in listOf(AudioExportFormat.WAV, AudioExportFormat.M4A)) {
+            val output = trimmer.trim(
+                inputPath = input.absolutePath,
+                startMs = startMs,
+                endMs = 5_000L,
+                outputFileName = "quiet_${format.extension}",
+                gainDb = change.gainDb,
+                exportFormat = format,
+            ).getOrThrow()
+
+            val exported = requireNotNull(AudioLevelReader().read(output, waveformSamples = 200))
+            // An AAC file opens with up to 2,112 frames of encoder delay when a decoder doesn't drop them.
+            val firstSoundMs = exported.firstAudibleMs(0L, 2_000L)
+            assertTrue("$format starts with $firstSoundMs ms of silence", firstSoundMs <= 50L)
+            val left = requireNotNull(exported.loudnessChange(0L, 2_900L)).gainDb
+            assertTrue("$format is $left dB from the target", abs(left) <= 1f)
+        }
+    }
+
     @Test
     fun platformWavSpeedKeepsPitchAndHalvesDuration() = runBlocking {
         val sampleRate = 44_100
