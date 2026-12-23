@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -233,8 +232,8 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit, colors
         } else null,
         trailingIcon = if (colors.isEmpty()) null else {
             {
-                Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
-                    colors.forEach { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(it))) }
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    colors.forEach { Box(Modifier.size(12.dp).clip(AuraShapes.Hairline).background(Color(it))) }
                 }
             }
         },
