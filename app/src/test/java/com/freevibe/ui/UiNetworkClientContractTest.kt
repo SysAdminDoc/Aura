@@ -15,9 +15,6 @@ class UiNetworkClientContractTest {
         "WallpaperCropViewModel.kt",
         "WallpaperEditorViewModel.kt",
         "VideoCropScreen.kt",
-        "VideoDownloadActions.kt",
-        "VideoFeedActions.kt",
-        "VideoWallpapersViewModel.kt",
     )
 
     @Test
