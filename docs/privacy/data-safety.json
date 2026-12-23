@@ -412,7 +412,7 @@
       "dataTypes": ["App settings", "Wallpaper presentation choices", "Generated content disclosure", "Provider source switches", "Picture server addresses and user names the user adds", "Scheduler preferences", "Legacy provider-key migration inputs", "Contact names and lookup keys for ringtones set through Aura"],
       "collectionStatus": "localOnly",
       "sharingStatus": "notShared",
-      "userControl": "Settings feature switches, wallpaper preview controls, explicit library export/import, generated-content disclosure reset, or Android clear-app-data. The contact ringtone record leaves the device only inside a library backup file the user saves.",
+      "userControl": "Settings feature switches, wallpaper preview controls, explicit library export/import, generated-content disclosure reset, or Android clear-app-data. The contact ringtone record leaves Aura only inside a library backup file the user saves or the scheduled backup files Aura writes to the folder the user chose. If that folder syncs to a cloud service, the record goes with it.",
       "retention": "Retained until the user changes the setting, clears the key/disclosure where available, or clears app data.",
       "deletionPath": "Use Settings controls for keys and toggles, or clear Aura app data.",
       "backupExclusions": [

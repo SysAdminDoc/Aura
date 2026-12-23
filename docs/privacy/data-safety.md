@@ -39,11 +39,12 @@ Android 12+ cloud, and device-transfer rules and in one local storage row.
   ringtone assignment and are not uploaded by Aura. DND policy state is read
   locally only when Aura needs to explain whether that ringtone can ring.
 - Aura keeps the name and lookup key of each contact whose ringtone it set,
-  with the sound's identity, in its preferences on the device. An explicit
-  library backup writes that record to a file the user saves. Aura does not
-  upload the file. It has no `READ_CONTACTS` permission, so a restore asks
-  Android to update the one contact that matches a saved lookup key or exact
-  name and never reads the contact list.
+  with the sound's identity, in its preferences on the device. A library backup
+  writes that record to a file the user saves, and scheduled backups write it
+  to the folder the user chose. Aura does not upload these files, but a folder
+  that syncs to a cloud service takes them along. It has no `READ_CONTACTS`
+  permission, so a restore asks Android to update the one contact that matches
+  a saved lookup key or exact name and never reads the contact list.
 - Microphone recordings are local until the user uploads a community sound.
 - Community uploads, votes, follows, reports, creator profiles, and collection
   shares use Firebase when the user uses those community features.
@@ -94,7 +95,7 @@ transient cache.
 
 | Surface | Local data | User control | Backup posture |
 | --- | --- | --- | --- |
-| `preferences-datastore` | App settings, Fit Canvas defaults, generated-content disclosure, provider switches, addresses and user names of picture servers the user adds, scheduler preferences, legacy provider-key migration inputs, and the name, lookup key, and sound identity for each contact ringtone set through Aura. | Feature switches, wallpaper preview controls, generated disclosure reset, explicit library export/import, or clear app data. | Excluded from cloud backup and device transfer. Non-secret Fit Canvas defaults and the contact ringtone record can be copied through an explicit portable library backup. |
+| `preferences-datastore` | App settings, Fit Canvas defaults, generated-content disclosure, provider switches, addresses and user names of picture servers the user adds, scheduler preferences, legacy provider-key migration inputs, and the name, lookup key, and sound identity for each contact ringtone set through Aura. | Feature switches, wallpaper preview controls, generated disclosure reset, explicit library export/import, or clear app data. | Excluded from cloud backup and device transfer. Non-secret Fit Canvas defaults and the contact ringtone record can be copied through an explicit portable library backup, and scheduled backups also carry the contact ringtone record. |
 | `provider-credential-store` | User-entered provider API keys, and passwords for picture servers the user adds, in Android Keystore-backed encrypted SharedPreferences. Unreadable restored ciphertext is cleared and replaced by a non-secret re-entry marker. | Settings API key Clear actions, saving blank, re-entry after key loss, or clear app data. | Excluded from cloud backup and device transfer. |
 | `room-database` | Favorites, downloads, search history, wallpaper cache metadata, wallpaper history, collections, local wallpaper identity and health metadata, and rotation exclusions. | Remove rows through app surfaces, relink unavailable local media, restore rotation items, clear caches/history, export/import replacements, or clear app data. | Database and sidecars are excluded from cloud backup and device transfer. Portable library backup can copy locator-free local metadata and rotation exclusions without media bytes or raw local paths. |
 | `community-identity-and-vote-prefs` | Local fallback identity and local vote-hide state. | Settings Community identity Clear local action for fallback identity; app data clear for vote-hide state. | Excluded from cloud backup and device transfer. |
