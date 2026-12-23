@@ -10,14 +10,17 @@ import android.widget.Toast
 import androidx.hilt.work.HiltWorker
 import androidx.work.*
 import com.freevibe.R
+import com.freevibe.data.local.DownloadDao
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_CLOCK
 import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_SYSTEM_THEME
 import com.freevibe.data.model.ContentSource
+import com.freevibe.data.model.ContentType
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperTarget
 import com.freevibe.data.model.stableKey
+import com.freevibe.data.model.webUrl
 import com.freevibe.data.remote.toWallpaper
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
@@ -50,6 +53,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private val receiptStore: BackgroundWorkReceiptStore,
     private val prefetch: RotationPrefetchCache,
     private val network: RotationNetworkGate,
+    private val downloadDao: DownloadDao,
 ) : CoroutineWorker(appContext, workerParams) {
 
     /** True once this run changed a wallpaper; a disabled provider returns success without one. */
@@ -64,12 +68,13 @@ class AutoWallpaperWorker @AssistedInject constructor(
     override suspend fun doWork(): Result = rotationRunLock.withLock { runRotation() }
 
     private suspend fun runRotation(): Result {
-        val receiptWorkName = inputData.getString(RECEIPT_WORK_NAME_KEY) ?: WORK_NAME
+        val catchUp = inputData.getBoolean(CATCH_UP_KEY, false)
+        val callerWorkName = inputData.getString(RECEIPT_WORK_NAME_KEY) ?: WORK_NAME
+        val receiptWorkName = if (catchUp) CATCH_UP_WORK_NAME else callerWorkName
         return try {
             val schedulerEnabled = prefs.schedulerEnabled.first()
             val legacyEnabled = prefs.autoWallpaperEnabled.first()
             val triggeredRotation = inputData.getBoolean(TRIGGERED_ROTATION_KEY, false)
-            val catchUp = inputData.getBoolean(CATCH_UP_KEY, false)
 
             val result = try {
                 when {
@@ -89,6 +94,8 @@ class AutoWallpaperWorker @AssistedInject constructor(
                                 result = result,
                                 retryReason = "wallpaper source returned no usable item or apply failed; check selected source, saved collection, and wallpaper permission",
                             )
+                            // The rotation the caller was waiting on has happened, so its row stops saying it waits.
+                            if (catchUp && appliedWallpaper) receiptStore.recordSuccess(callerWorkName)
                         }
                     }
                 }
@@ -200,11 +207,8 @@ class AutoWallpaperWorker @AssistedInject constructor(
             return Result.success()
         }
 
-        if (!mayReachSource(source)) return Result.success()
-        val rawWallpapers = fetchWallpapers(source, target)
-        if (rawWallpapers.isEmpty()) return Result.retry()
-
-        val wallpapers = filterRecentRepeats(filterPersistentExclusions(rawWallpapers, source))
+        val wallpapers = rotationPool(source, target)
+        if (networkHold != null) return Result.success()
         val pick = pickScheduledWallpaper(
             wallpapers = wallpapers,
             shuffle = shuffle,
@@ -240,9 +244,8 @@ class AutoWallpaperWorker @AssistedInject constructor(
             return Result.success()
         }
 
-        if (!mayReachSource(source)) return Result.success()
-        val fetched = fetchWallpapers(source, target)
-        val wallpapers = filterRecentRepeats(filterPersistentExclusions(fetched, source))
+        val wallpapers = rotationPool(source, target)
+        if (networkHold != null) return Result.success()
         val wallpaper = pickScheduledWallpaper(
             wallpapers = wallpapers,
             shuffle = true,
@@ -255,6 +258,54 @@ class AutoWallpaperWorker @AssistedInject constructor(
             }
         }
     }
+
+    /**
+     * What this run picks from. With no connection it may use, that is the part of a favorites or
+     * collection rotation that is already on the phone. [networkHold] is set when there is none.
+     */
+    private suspend fun rotationPool(source: String, target: WallpaperTarget?): List<Wallpaper> {
+        if (mayReachSource(source)) {
+            return filterRecentRepeats(filterPersistentExclusions(fetchWallpapers(source, target), source))
+        }
+        return onDeviceWallpapers(source).also { if (it.isNotEmpty()) networkHold = null }
+    }
+
+    /**
+     * The favorites or collection pictures this phone can read without a connection: a local file, a
+     * favorite's offline copy, or a download. Every other source only exists online.
+     */
+    private suspend fun onDeviceWallpapers(source: String): List<Wallpaper> {
+        val chosen = when (source) {
+            "favorites" -> favoriteWallpapers()
+            "collection" -> collectionWallpapers()
+            else -> return emptyList()
+        }
+        val wanted = rotationExclusions.filter(chosen).candidates
+        if (wanted.isEmpty()) return emptyList()
+        val offlineCopies = favoritesRepo.getWallpapers().first().associate { it.stableKey() to it.offlinePath }
+        val type = ContentType.WALLPAPER.name
+        val downloads = downloadDao.getByType(type).first().associate { it.id to it.localPath }
+        val onDevice = wanted.mapNotNull { wallpaper ->
+            val key = wallpaper.stableKey()
+            listOfNotNull(
+                wallpaper.fullUrl,
+                offlineCopies[key],
+                downloads[downloadHistoryId(type, key)],
+                downloads[downloadHistoryId(type, buildBatchDownloadId(wallpaper))],
+            )
+                .firstOrNull(::isReadableHere)
+                ?.let { local -> wallpaper.copy(fullUrl = local, remoteFullUrl = wallpaper.webUrl) }
+        }
+        if (!prefs.avoidRecentRepeats.first()) return onDevice
+        // When all of these were shown already, the one shown longest ago goes first. The cycle isn't
+        // reset: the pictures that need a connection are still waiting for their turn in it.
+        val recentIds = prefs.getRecentRotationIds()
+        return excludeRecentWallpapers(onDevice, recentIds.toSet())
+            .ifEmpty { onDevice.sortedBy { recentIds.indexOf(it.stableKey()) }.take(1) }
+    }
+
+    private fun isReadableHere(locator: String): Boolean = isLocalMediaLocator(locator) &&
+        runCatching { openLocalMediaLocator(applicationContext, locator).use { it.read() >= 0 } }.getOrDefault(false)
 
     /**
      * Applies the wallpaper saved ahead of time for this setup, with no call to the source. False
@@ -303,7 +354,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private suspend fun isStillInSource(source: String, wallpaper: Wallpaper): Boolean {
         val key = wallpaper.stableKey()
         return when (source) {
-            "favorites" -> favoritesRepo.getWallpapers().first().any { it.toWallpaper().stableKey() == key }
+            "favorites" -> favoriteWallpapers().any { it.stableKey() == key }
             "collection" -> {
                 val items = collectionWallpapers()
                 // With nothing in the collection the slot is the Discover one, and there is no set to be in.
@@ -505,10 +556,13 @@ class AutoWallpaperWorker @AssistedInject constructor(
         }
     }
 
+    private suspend fun favoriteWallpapers(): List<Wallpaper> =
+        favoritesRepo.getWallpapers().first().map { it.toWallpaper() }
+
     private suspend fun fetchWallpapers(source: String, target: WallpaperTarget? = null): List<Wallpaper> {
         return when (source) {
             "collection" -> collectionWallpapers().ifEmpty { wallpaperRepo.getDiscover(page = 1).items }
-            "favorites" -> favoritesRepo.getWallpapers().first().map { it.toWallpaper() }
+            "favorites" -> favoriteWallpapers()
             "wallhaven" -> wallpaperRepo.getWallhaven(page = (1..5).random()).items
             "bing" -> wallpaperRepo.getBingDaily(page = 1).items
             "pixabay" -> wallpaperRepo.getPixabay(page = (1..5).random()).items
@@ -720,7 +774,8 @@ class AutoWallpaperWorker @AssistedInject constructor(
         /**
          * Queues the rotation a held run could not make. [requiresWiFiOnly] picks an unmetered or
          * any connected network. A newer hand-off replaces a waiting one, so the request always
-         * carries the current settings and the latest caller's receipt name.
+         * carries the current settings and the latest caller's receipt name. The catch-up keeps its own
+         * receipts, and closes the caller's once the rotation has happened.
          */
         internal fun enqueueCatchUp(
             context: Context,

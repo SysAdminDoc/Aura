@@ -1,6 +1,7 @@
 package com.freevibe.service
 
 import android.content.Context
+import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -16,13 +17,16 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.freevibe.R
+import com.freevibe.data.local.DownloadDao
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.ContentSource
+import com.freevibe.data.model.DownloadEntity
 import com.freevibe.data.model.FavoriteEntity
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperCollectionItemEntity
 import com.freevibe.data.model.WallpaperTarget
+import com.freevibe.data.model.stableKey
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.RotationCandidateSet
@@ -78,6 +82,7 @@ class AutoWallpaperWorkerPrefetchTest {
     private val receipts = mockk<BackgroundWorkReceiptStore>(relaxed = true)
     private val collections = mockk<CollectionRepository>(relaxed = true)
     private val favorites = mockk<FavoritesRepository>(relaxed = true)
+    private val downloads = mockk<DownloadDao>()
 
     @Before
     fun setUp(): Unit = runBlocking {
@@ -134,6 +139,8 @@ class AutoWallpaperWorkerPrefetchTest {
             SearchResult(listOf(first, second, third), totalCount = 3, currentPage = 1, hasMore = false)
         coEvery { exclusions.filter(any()) } answers { RotationCandidateSet(firstArg(), 0, false) }
         every { history.getRecent(any()) } returns flowOf(emptyList())
+        every { downloads.getByType("WALLPAPER") } returns flowOf(emptyList())
+        every { favorites.getWallpapers() } returns flowOf(emptyList())
         coEvery {
             applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns Result.success(Unit)
@@ -359,8 +366,109 @@ class AutoWallpaperWorkerPrefetchTest {
 
         assertEquals(ListenableWorker.Result.success(), result)
         coVerify(exactly = 0) { repo.getWallhaven(any(), any(), any(), any()) }
-        verify(exactly = 1) { receipts.recordDeferred(AutoWallpaperWorker.WORK_NAME, any()) }
+        verify(exactly = 1) { receipts.recordDeferred(AutoWallpaperWorker.CATCH_UP_WORK_NAME, any()) }
+        verify(exactly = 0) { receipts.recordDeferred(AutoWallpaperWorker.WORK_NAME, any()) }
         assertTrue(waitingCatchUp().isEmpty())
+    }
+
+    @Test
+    fun `a catch-up that changes the wallpaper settles its caller's row as well as its own`() = runBlocking {
+        val result = runWorker(
+            workDataOf(
+                AutoWallpaperWorker.RECEIPT_WORK_NAME_KEY to RotationTriggerService.WORK_NAME,
+                AutoWallpaperWorker.CATCH_UP_KEY to true,
+            ),
+        )
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        verify(exactly = 1) {
+            receipts.recordWorkerResult(AutoWallpaperWorker.CATCH_UP_WORK_NAME, ListenableWorker.Result.success(), any())
+        }
+        verify(exactly = 1) { receipts.recordSuccess(RotationTriggerService.WORK_NAME) }
+    }
+
+    @Test
+    fun `favorites rotate through the pictures already on the phone when there is no connection`() = runBlocking {
+        val onlineOnly = wallpaper("f1")
+        val keptOffline = wallpaper("f2")
+        val downloaded = wallpaper("f3")
+        val offlineCopy = localPicture("f2")
+        val download = localPicture("f3")
+        every { favorites.getWallpapers() } returns flowOf(
+            listOf(
+                onlineOnly.asFavorite(),
+                keptOffline.asFavorite().copy(offlinePath = offlineCopy),
+                downloaded.asFavorite(),
+            ),
+        )
+        every { downloads.getByType("WALLPAPER") } returns flowOf(listOf(downloaded.asDownload(download)))
+        prefs.setSchedulerSource("favorites")
+        networkState = RotationNetworkState(connected = false, metered = true)
+
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+
+        coVerify(exactly = 1) {
+            applier.applyByLocator(offlineCopy, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 1) {
+            applier.applyByLocator(download, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 0) { applier.downloadToFile(any(), any()) }
+        verify(exactly = 0) { receipts.recordDeferred(any(), any()) }
+        assertTrue("both rotations happened, so nothing waits", waitingCatchUp().isEmpty())
+        // Everything on the phone has been shown once. The oldest comes round again.
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+        coVerify(exactly = 2) {
+            applier.applyByLocator(offlineCopy, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 1) { history.record(match { it.remoteFullUrl == downloaded.fullUrl }, WallpaperTarget.BOTH) }
+    }
+
+    @Test
+    fun `a collection rotates offline from a batch download and skips a file that's gone`() = runBlocking {
+        val missing = wallpaper("a1")
+        val downloaded = wallpaper("a2")
+        val download = localPicture("a2")
+        every { collections.getItems(7L) } returns
+            flowOf(listOf(missing, downloaded).map { it.inCollection(7L) })
+        every { downloads.getByType("WALLPAPER") } returns flowOf(
+            listOf(
+                missing.asDownload(Uri.fromFile(File(temp.root, "deleted.jpg")).toString()),
+                downloaded.asDownload(download).copy(
+                    id = downloadHistoryId("WALLPAPER", buildBatchDownloadId(downloaded)),
+                ),
+            ),
+        )
+        prefs.setSchedulerSource("collection")
+        prefs.setSchedulerCollection(7L)
+        prefs.setAutoWallpaperRequiresWiFiOnly(true)
+        // Wi-Fi only on mobile data holds back the same way as no connection at all.
+        networkState = RotationNetworkState(connected = true, metered = true)
+
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+
+        coVerify(exactly = 1) {
+            applier.applyByLocator(download, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any())
+        }
+        verify(exactly = 0) { receipts.recordDeferred(any(), any()) }
+    }
+
+    @Test
+    fun `a collection with nothing on the phone still waits for a connection`() = runBlocking {
+        every { collections.getItems(7L) } returns flowOf(listOf(wallpaper("a1").inCollection(7L)))
+        prefs.setSchedulerSource("collection")
+        prefs.setSchedulerCollection(7L)
+        networkState = RotationNetworkState(connected = false, metered = true)
+
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+
+        coVerify(exactly = 0) {
+            applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 0) { repo.getDiscover(any(), any()) }
+        verify(exactly = 1) { receipts.recordDeferred(AutoWallpaperWorker.WORK_NAME, any()) }
+        assertEquals(1, waitingCatchUp().size)
     }
 
     @Test
@@ -672,6 +780,18 @@ class AutoWallpaperWorkerPrefetchTest {
         height = height,
     )
 
+    private fun Wallpaper.asDownload(localPath: String) = DownloadEntity(
+        id = downloadHistoryId("WALLPAPER", stableKey()),
+        source = source.name,
+        type = "WALLPAPER",
+        localPath = localPath,
+    )
+
+    private fun localPicture(name: String): String {
+        val file = File(temp.root, "$name.jpg").apply { writeBytes(ByteArray(8) { 1 }) }
+        return Uri.fromFile(file).toString()
+    }
+
     private fun waitingCatchUp(): List<WorkInfo> =
         WorkManager.getInstance(context)
             .getWorkInfosForUniqueWork(AutoWallpaperWorker.CATCH_UP_WORK_NAME)
@@ -701,6 +821,7 @@ class AutoWallpaperWorkerPrefetchTest {
                         receiptStore = receipts,
                         prefetch = cache,
                         network = RotationNetworkGate { networkState },
+                        downloadDao = downloads,
                     )
                 },
             )

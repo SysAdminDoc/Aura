@@ -194,6 +194,7 @@ class AutoWallpaperWorkerRunTest {
                         prefetch = mockk(),
                         // Nor do they need a connection, so they must not ask about one.
                         network = mockk(),
+                        downloadDao = mockk(),
                     )
                 },
             )

@@ -2484,6 +2484,7 @@
     <string name="settings_diag_battery_huawei">打开“设置 &gt; 电池 &gt; 应用启动管理 &gt; Aura”，允许自动启动、关联启动和后台活动。</string>
     <string name="settings_diag_battery_generic">打开 Aura 的应用信息 &gt; 电池，允许不受限制或后台使用电池，然后再测试计划任务。</string>
     <string name="settings_diag_work_auto_wallpaper">自动更换壁纸</string>
+    <string name="settings_diag_work_catch_up">等待联网的壁纸更换</string>
     <string name="settings_diag_work_auto_backup">自动备份</string>
     <string name="settings_diag_work_daily">每日壁纸通知</string>
     <string name="settings_diag_work_ringtone_restore">恢复铃声</string>

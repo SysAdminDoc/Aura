@@ -2704,6 +2704,7 @@
     <string name="settings_diag_battery_huawei">Open Settings &gt; Battery &gt; App launch &gt; Aura and allow Auto-launch, Secondary launch, and Run in background.</string>
     <string name="settings_diag_battery_generic">Open App info &gt; Battery for Aura and allow unrestricted or background battery usage before retesting schedules.</string>
     <string name="settings_diag_work_auto_wallpaper">Auto wallpaper rotation</string>
+    <string name="settings_diag_work_catch_up">Rotation waiting for a connection</string>
     <string name="settings_diag_work_auto_backup">Automatic backup</string>
     <string name="settings_diag_work_daily">Daily wallpaper notification</string>
     <string name="settings_diag_work_ringtone_restore">Ringtone restoration</string>

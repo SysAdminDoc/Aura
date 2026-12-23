@@ -15,7 +15,7 @@
         "!requiresNetwork -> NetworkType.NOT_REQUIRED",
         "private suspend fun mayReachSource(source: String): Boolean",
         "network.access(wifiOnly = prefs.autoWallpaperRequiresWiFiOnly.first())",
-        "if (!mayReachSource(source)) return Result.success()",
+        "if (mayReachSource(source)) {",
         "setRequiresBatteryNotLow(true)",
         "setRequiresCharging(true)",
         "setRequiresDeviceIdle(true)"

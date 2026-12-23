@@ -27,6 +27,11 @@ nothing saved and no connection it may use ends with success, writes a
 does carry the network constraint. The worker never retries or polls while the
 phone is offline.
 
+A favorites or collection rotation has one more thing to try before it waits.
+It picks from the pictures already on the phone: a local file, a favorite's
+offline copy, or a download. The catch-up keeps its own receipts, and settles
+the row of the run it stood in for once the wallpaper has changed.
+
 The 24-hour wallpaper pack follows the same rule for a slot that has to be fetched. `wallpaper_pack` starts on any network or none, so a picture on the phone applies offline. A slot at a web address is held to three checks before anything is sent. It has to be an https address on a host that belongs to one of Aura's providers, which is the check a library restore runs on the same slot. `WallpaperPackWorker` then asks `RotationNetworkGate`, so the Wi-Fi-only setting covers the pack too. The download walks redirects itself and follows one only while it stays on that provider's hosts. A web address anywhere else is never contacted. It is reported once and waits for a new pick in the pack editor.
 
 ## Network posture matrix

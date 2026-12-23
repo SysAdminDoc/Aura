@@ -245,6 +245,23 @@ class BackgroundWorkDiagnosticsReaderTest {
     }
 
     @Test
+    fun anIdleCatchUpHasNothingToFix() {
+        val hint = backgroundWorkActionHint(
+            row = BackgroundWorkStatusRow(
+                label = "Rotation waiting for a connection",
+                uniqueWorkName = AutoWallpaperWorker.CATCH_UP_WORK_NAME,
+                workInfoStatus = "No WorkInfo records",
+            ),
+            network = BackgroundNetworkDiagnostics(
+                activeNetworkMetered = false,
+                restrictBackgroundStatus = "disabled",
+            ),
+        )
+
+        assertEquals(null, hint)
+    }
+
+    @Test
     fun backgroundWorkActionHintExplainsLongEnqueuedWorkWithPixelRecovery() {
         val hint = backgroundWorkActionHint(
             row = BackgroundWorkStatusRow(

@@ -51,7 +51,7 @@ private val UNKNOWN_NETWORK = RotationNetworkState(connected = true, metered = t
  * access and has been validated. A captive portal or a network Android has blocked for this app
  * reads as offline.
  */
-private fun readRotationNetworkState(context: Context): RotationNetworkState = runCatching {
+internal fun readRotationNetworkState(context: Context): RotationNetworkState = runCatching {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
         ?: return@runCatching UNKNOWN_NETWORK
     val capabilities = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities)

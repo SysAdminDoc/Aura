@@ -174,6 +174,7 @@ class AndroidBackgroundWorkDiagnosticsReader @Inject constructor(
 
         val BACKGROUND_WORK_ITEMS = listOf(
             BackgroundWorkItem(R.string.settings_diag_work_auto_wallpaper, AutoWallpaperWorker.WORK_NAME),
+            BackgroundWorkItem(R.string.settings_diag_work_catch_up, AutoWallpaperWorker.CATCH_UP_WORK_NAME),
             BackgroundWorkItem(R.string.settings_diag_work_auto_backup, AutoBackupWorker.WORK_NAME),
             BackgroundWorkItem(R.string.settings_diag_work_daily, DailyWallpaperWorker.WORK_NAME),
             BackgroundWorkItem(R.string.settings_diag_work_ringtone_restore, RingtoneRestorationWorker.WORK_NAME),
@@ -276,6 +277,8 @@ internal fun backgroundWorkActionHint(
         return uiText(R.string.settings_diag_hint_excluded)
     }
     if (row.workInfoStatus == WORK_INFO_STATUS_NONE) {
+        // Nothing waiting is the usual state here: only a rotation held back by the connection queues one.
+        if (row.uniqueWorkName == AutoWallpaperWorker.CATCH_UP_WORK_NAME) return null
         return withBatteryGuidance(
             uiText(R.string.settings_diag_hint_no_records),
             batteryGuidance,
@@ -366,6 +369,7 @@ private const val AURA_ORIGINALS_UNIQUE_WORK_NAME = AuraOriginalsDownloader.WORK
 
 private val NETWORK_WORK_NAMES = setOf(
     AutoWallpaperWorker.WORK_NAME,
+    AutoWallpaperWorker.CATCH_UP_WORK_NAME,
     DailyWallpaperWorker.WORK_NAME,
     WeatherUpdateWorker.WORK_NAME,
     AURA_ORIGINALS_UNIQUE_WORK_NAME,
