@@ -68,11 +68,10 @@ class CommonsRepository @Inject constructor(
             ?: readFirstMembers(categories).also { lists[categories] = it }
         while (list.members.size < upTo && list.nextToken != null) {
             val answer = ask { api.getCategoryFiles(categories.first(), list.nextToken) }
-            list = MemberList(
-                readAtMs = list.readAtMs,
-                members = (list.members + answer.query?.members.orEmpty()).distinctBy { it.pageId },
-                nextToken = answer.next?.token,
-            )
+            val members = (list.members + answer.query?.members.orEmpty()).distinctBy { it.pageId }
+            // An answer with nothing new ends the list, or a repeated page would be asked for forever.
+            val nextToken = answer.next?.token.takeIf { members.size > list.members.size }
+            list = MemberList(list.readAtMs, members, nextToken)
             lists[categories] = list
         }
         list

@@ -85,6 +85,17 @@ class CommonsRepositoryTest {
     }
 
     @Test
+    fun `a list that keeps sending the same page ends instead of being asked for again`() = runTest {
+        answer = { url -> if (url.isList) list(1L..5L, next = "same") else images(url) }
+
+        val page = repository().getPictures(listOf(FEATURED), page = 1)
+
+        assertEquals(5, page.items.size)
+        assertFalse(page.hasMore)
+        assertEquals(2, asked.count { it.isList })
+    }
+
+    @Test
     fun `the list grows from where it stopped and ends with the category`() = runTest {
         answer = { url ->
             when {
