@@ -124,9 +124,10 @@ class YtDlpUpdateManager @Inject constructor(
                 }
             }
             runtime.init(context)
-            if (runtime.version(context).orNullIfBlank() == null) {
-                readYtDlpVersion(File(runtimeDir(), YTDLP_FILE_NAME))?.let(::recordLibraryVersion)
-            }
+            // The file says what's running. The record beside it can come from another phone's backup.
+            readYtDlpVersion(File(runtimeDir(), YTDLP_FILE_NAME))
+                ?.takeIf { it != runtime.version(context) }
+                ?.let(::recordLibraryVersion)
         }
     }
 
@@ -243,7 +244,8 @@ class YtDlpUpdateManager @Inject constructor(
         val installed = File(runtimeDir, YTDLP_FILE_NAME)
         // With no copy yet, the wrapper puts the bundled one there itself.
         if (!installed.exists()) return
-        val installedVersion = readYtDlpVersion(installed) ?: runtime.version(context)
+        // A file that doesn't read as a release can't run either, whatever version was recorded for it.
+        val installedVersion = readYtDlpVersion(installed)
         if (installedVersion != null && isYtDlpVersionAtLeast(installedVersion, BUNDLED_VERSION)) return
 
         val stagingDir = File(runtimeDir.parentFile, BUNDLED_STAGING_NAME)
@@ -274,7 +276,13 @@ class YtDlpUpdateManager @Inject constructor(
         // Any rollback copy is older than what was just replaced.
         cleanupRollback()
         forgetPreviousLibraryVersion()
-        writeMetadata { putBoolean(KEY_PENDING_VALIDATION, false) }
+        // The last update's result was about that copy too.
+        writeMetadata {
+            putBoolean(KEY_PENDING_VALIDATION, false)
+            remove(KEY_LAST_STATUS)
+            remove(KEY_LAST_ERROR)
+            remove(KEY_LAST_ATTEMPT_AT_MS)
+        }
         recordLibraryVersion(BUNDLED_VERSION)
     }
 

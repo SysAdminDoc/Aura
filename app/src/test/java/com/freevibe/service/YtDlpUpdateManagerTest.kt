@@ -275,6 +275,47 @@ class YtDlpUpdateManagerTest {
         assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, fixture.libraryPrefs.getString("dlpVersion", null))
     }
 
+    @Test
+    fun `the file's own version replaces a record that came from somewhere else`() = runTest(dispatcher) {
+        val fixture = createFixture()
+        writeRelease(fixture.runtimeFile, YtDlpUpdateManager.BUNDLED_VERSION)
+        fixture.libraryPrefs.edit().putString("dlpVersion", "2027.01.20").apply()
+        val fakeRuntime = FakeYtDlpRuntime(updateAction = {}).also { it.activeVersion = "2027.01.20" }
+
+        fixture.manager(fakeRuntime).startRuntime()
+
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, fixture.libraryPrefs.getString("dlpVersion", null))
+    }
+
+    @Test
+    fun `an installed copy that can't be read is replaced whatever was recorded for it`() = runTest(dispatcher) {
+        val fixture = createFixture()
+        fixture.runtimeFile.writeText("cut short")
+        val fakeRuntime = FakeYtDlpRuntime(updateAction = {}).also { it.activeVersion = "2027.01.20" }
+
+        fixture.manager(fakeRuntime).startRuntime()
+
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, readYtDlpVersion(fixture.runtimeFile))
+        assertEquals(listOf("yt-dlp"), fixture.leftovers())
+    }
+
+    @Test
+    fun `a failure recorded for the old copy goes away with it`() = runTest(dispatcher) {
+        val fixture = createFixture()
+        writeRelease(fixture.runtimeFile, "2026.07.04")
+        val fakeRuntime = FakeYtDlpRuntime(updateAction = { throw IllegalStateException("offline") })
+        val manager = fixture.manager(fakeRuntime)
+        manager.updateStable(YtDlpUpdateConsent.REPOSITORY_CHECKS_BYPASS_CONFIRMED)
+        assertEquals(YtDlpUpdateStatus.FAILED, manager.snapshot().lastStatus)
+
+        manager.startRuntime()
+
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, readYtDlpVersion(fixture.runtimeFile))
+        assertEquals(YtDlpUpdateStatus.NEVER_RUN, manager.snapshot().lastStatus)
+        assertEquals(null, manager.snapshot().lastError)
+        assertEquals(0L, manager.snapshot().lastAttemptAtMs)
+    }
+
     private fun createFixture(): Fixture {
         val root = createTempDirectory("ytdlp-update").toFile().also(tempDirs::add)
         val noBackupDir = File(root, "no-backup").apply { mkdirs() }
@@ -326,6 +367,7 @@ class YtDlpUpdateManagerTest {
     private class FakeYtDlpRuntime(
         private val updateAction: FakeYtDlpRuntime.() -> Unit,
     ) : YtDlpRuntime {
+        var activeVersion: String? = null
         var activeVersionName: String? = "2026.07.04"
         var initYtDlpCalls: Int = 0
         var initYtDlpThrows: Boolean = false
@@ -345,7 +387,7 @@ class YtDlpUpdateManagerTest {
             return YoutubeDL.UpdateStatus.DONE
         }
 
-        override fun version(context: Context): String? = null
+        override fun version(context: Context): String? = activeVersion
 
         override fun versionName(context: Context): String? = activeVersionName
 
