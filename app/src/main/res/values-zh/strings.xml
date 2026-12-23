@@ -237,6 +237,7 @@
     <string name="settings_external_automation_paused_title">轮换已暂停</string>
     <string name="settings_external_automation_paused_subtitle">由自动化暂停。点按即可重新开始。</string>
     <string name="settings_external_automation_resumed">轮换已重新开始。</string>
+    <string name="rotation_dropped_automation_off">执行这次更换之前外部自动化已关闭，因此已取消。</string>
     <string name="rotation_paused_by_automation">自动化暂停了轮换。自动化可以恢复它，你也可以在设置的“壁纸”部分恢复。</string>
     <string name="settings_diagnostics_policy">策略：%1$s</string>
     <string name="settings_ytdlp_update_title">更新 YouTube 提取器</string>

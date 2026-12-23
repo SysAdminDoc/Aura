@@ -855,6 +855,38 @@ class AutoWallpaperWorkerPrefetchTest {
     }
 
     @Test
+    fun `an automation's collection keeps its credit and leaves the shared no-repeat list alone`() = runBlocking {
+        val older = wallpaper("c1").inCollection(7L).copy(uploaderName = "Ann", license = "CC BY 4.0")
+        val newer = wallpaper("c2").inCollection(7L)
+        every { collections.getItems(7L) } returns flowOf(listOf(newer, older))
+        // Both were shown already, and so was one from the user's own rotation.
+        listOf(wallpaper("c1"), first, wallpaper("c2")).forEach { prefs.addRecentRotationId(it.stableKey()) }
+
+        runWorker(workDataOf(AutoWallpaperWorker.REQUESTED_COLLECTION_KEY to 7L))
+
+        coVerify(exactly = 1) {
+            history.record(
+                match { it.id == "c1" && it.uploaderName == "Ann" && it.license == "CC BY 4.0" },
+                any(),
+                any(),
+                any(),
+            )
+        }
+        assertTrue("the user's own rotation keeps its place", first.stableKey() in prefs.getRecentRotationIds())
+    }
+
+    @Test
+    fun `an automation's change that can't reach the source isn't tried again hours later`() = runBlocking {
+        coEvery { repo.getWallhaven(any(), any(), any(), any()) } throws java.io.IOException("reset")
+
+        val result = runWorker(workDataOf(AutoWallpaperWorker.REQUESTED_TARGET_KEY to WallpaperTarget.LOCK.name))
+
+        assertEquals(ListenableWorker.Result.failure(), result)
+        verify(exactly = 1) { receipts.recordFailure(AutoWallpaperWorker.WORK_NAME, "IOException", any()) }
+        assertEquals("a scheduled run still tries again", ListenableWorker.Result.retry(), runWorker())
+    }
+
+    @Test
     fun `a collection that isn't there changes nothing and isn't tried again`() = runBlocking {
         every { collections.getItems(99L) } returns flowOf(emptyList())
 

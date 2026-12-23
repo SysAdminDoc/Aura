@@ -318,8 +318,24 @@ class ExternalAutomationDispatcherTest {
             calls,
         )
 
-        repeat(30) { send(automation("next", ExternalAutomationGate.EXTRA_CALLER_PACKAGE to "com.example.a$it"), 3_000L + it) }
-        assertEquals(20, ExternalAutomationGate.readDiagnostics(context).recentCalls.size)
+        repeat(30) { send(automation("next", ExternalAutomationGate.EXTRA_CALLER_PACKAGE to "com.example.a$it"), 100_000L * (it + 1)) }
+        val kept = ExternalAutomationGate.readDiagnostics(context).recentCalls
+        assertEquals(20, kept.size)
+        assertEquals("com.example.a29", kept.first().callerPackage)
+    }
+
+    @Test
+    fun `refused calls under any name don't push out the ones that were taken`() {
+        ExternalAutomationGate.setEnabled(context, true)
+        repeat(12) { send(automation("next", ExternalAutomationGate.EXTRA_CALLER_PACKAGE to "com.example.tasks$it"), 100_000L * (it + 1)) }
+        repeat(15) { send(automation("nonsense", ExternalAutomationGate.EXTRA_CALLER_PACKAGE to "com.example.bad$it"), 2_000_000L + it) }
+        ExternalAutomationGate.setEnabled(context, false)
+        repeat(15) { send(automation("next", ExternalAutomationGate.EXTRA_CALLER_PACKAGE to "com.example.off$it"), 3_000_000L + it) }
+
+        val calls = ExternalAutomationGate.readDiagnostics(context).recentCalls
+
+        assertEquals((14 downTo 5).map { "com.example.off$it" }, calls.take(10).map { it.callerPackage })
+        assertEquals((11 downTo 2).map { "com.example.tasks$it" }, calls.drop(10).map { it.callerPackage })
     }
 
     @Test

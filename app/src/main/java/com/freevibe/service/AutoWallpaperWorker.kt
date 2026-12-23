@@ -85,6 +85,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     /** What an automation named for this one run. Blank or 0 leaves that choice to the user's settings. */
     private val requestedTarget = inputData.getString(REQUESTED_TARGET_KEY).orEmpty()
     private val requestedCollectionId = inputData.getLong(REQUESTED_COLLECTION_KEY, 0L)
+    private val namedByAutomation get() = requestedTarget.isNotEmpty() || requestedCollectionId > 0L
 
     override suspend fun doWork(): Result = rotationRunLock.withLock { runRotation() }
 
@@ -96,6 +97,12 @@ class AutoWallpaperWorker @AssistedInject constructor(
             val undoHome = inputData.getLong(UNDO_HOME_KEY, 0L)
             val undoLock = inputData.getLong(UNDO_LOCK_KEY, 0L)
             if (undoHome != 0L || undoLock != 0L) return undoRotation(undoHome, undoLock, receiptWorkName)
+
+            // Turning automation off calls back what it had asked for and not got yet.
+            if (inputData.getBoolean(AUTOMATION_KEY, false) && !ExternalAutomationGate.isEnabled(applicationContext)) {
+                receiptStore.recordDeferred(receiptWorkName, ROTATION_HOLD_AUTOMATION_OFF)
+                return Result.success()
+            }
 
             // A pause holds back what runs on its own. A change somebody asked for still happens.
             if (ExternalAutomationGate.isRotationPaused(applicationContext) &&
@@ -112,7 +119,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
 
             val result = try {
                 when {
-                    requestedTarget.isNotEmpty() || requestedCollectionId > 0L -> doRequestedWork(schedulerEnabled)
+                    namedByAutomation -> doRequestedWork(schedulerEnabled)
                     schedulerEnabled -> doSchedulerWork()
                     shouldRunLegacyRotation(schedulerEnabled, legacyEnabled, triggeredRotation) -> doLegacyWork()
                     else -> Result.success()
@@ -166,12 +173,14 @@ class AutoWallpaperWorker @AssistedInject constructor(
             }
             result
         } catch (_: java.io.IOException) {
-            receiptStore.recordRetry(
-                uniqueWorkName = receiptWorkName,
-                errorClass = "IOException",
-                deferralReason = "network or remote wallpaper source I/O failed; check connection and provider availability",
-            )
-            Result.retry()
+            val reason = "network or remote wallpaper source I/O failed; check connection and provider availability"
+            if (namedByAutomation) {
+                receiptStore.recordFailure(receiptWorkName, errorClass = "IOException", deferralReason = reason)
+                Result.failure()
+            } else {
+                receiptStore.recordRetry(receiptWorkName, errorClass = "IOException", deferralReason = reason)
+                Result.retry()
+            }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             receiptStore.recordFailure(
@@ -569,7 +578,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
                 requiresCharging = scheduled && prefs.autoWallpaperRequiresCharging.first(),
                 requiresWiFiOnly = prefs.autoWallpaperRequiresWiFiOnly.first(),
                 requiresIdle = scheduled && prefs.autoWallpaperRequiresIdle.first(),
-                requested = inputData.keyValueMap.filterKeys { it in REQUESTED_KEYS },
+                requested = inputData.keyValueMap.filterKeys { it in AUTOMATION_KEYS },
             )
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -631,17 +640,17 @@ class AutoWallpaperWorker @AssistedInject constructor(
 
     private suspend fun filterRecentRepeats(wallpapers: List<Wallpaper>): List<Wallpaper> {
         if (!prefs.avoidRecentRepeats.first()) return wallpapers
-        val recentIds = prefs.getRecentRotationIds().toSet()
-        val remaining = excludeRecentWallpapers(wallpapers, recentIds)
-        return if (remaining.isEmpty() && wallpapers.isNotEmpty()) {
-            // Every candidate has already been shown — reset the no-repeat cycle.
-            // Without this, sequential rotation pins to first() forever while the
-            // recent-IDs FIFO keeps re-recording it.
-            prefs.clearRecentRotationIds()
-            wallpapers
-        } else {
-            remaining
-        }
+        val recentIds = prefs.getRecentRotationIds()
+        val remaining = excludeRecentWallpapers(wallpapers, recentIds.toSet())
+        if (remaining.isNotEmpty() || wallpapers.isEmpty()) return remaining
+        // The cycle belongs to the user's own rotation. A collection an automation named goes through
+        // its pictures oldest first instead of starting that over.
+        if (requestedCollectionId > 0L) return listOf(wallpapers.minBy { recentIds.indexOf(it.stableKey()) })
+        // Every candidate has already been shown — reset the no-repeat cycle.
+        // Without this, sequential rotation pins to first() forever while the
+        // recent-IDs FIFO keeps re-recording it.
+        prefs.clearRecentRotationIds()
+        return wallpapers
     }
 
     private suspend fun recentShuffleKeys(candidateCount: Int): Set<String> {
@@ -682,17 +691,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private suspend fun collectionWallpapers(): List<Wallpaper> {
         val collectionId = if (requestedCollectionId > 0L) requestedCollectionId else prefs.schedulerCollectionId.first()
         if (collectionId <= 0) return emptyList()
-        return collectionRepo.getItems(collectionId).first().map {
-            Wallpaper(
-                id = it.wallpaperId,
-                source = try { com.freevibe.data.model.ContentSource.valueOf(it.source) }
-                    catch (_: Exception) { com.freevibe.data.model.ContentSource.WALLHAVEN },
-                thumbnailUrl = it.thumbnailUrl,
-                fullUrl = it.fullUrl,
-                width = it.width,
-                height = it.height,
-            )
-        }
+        return collectionRepo.getItems(collectionId).first().map { it.toWallpaper() }
     }
 
     private suspend fun favoriteWallpapers(): List<Wallpaper> =
@@ -781,10 +780,11 @@ class AutoWallpaperWorker @AssistedInject constructor(
         /** History ids of the wallpapers an Undo puts back on each screen. Set only on an Undo. */
         const val UNDO_HOME_KEY = "undo_home"
         const val UNDO_LOCK_KEY = "undo_lock"
-        /** What an automation named for one rotation. Set only on that rotation and its catch-up. */
+        /** Marks a rotation an automation asked for, with what it named. Set only on that rotation and its catch-up. */
+        const val AUTOMATION_KEY = "automation"
         const val REQUESTED_TARGET_KEY = "requested_target"
         const val REQUESTED_COLLECTION_KEY = "requested_collection"
-        private val REQUESTED_KEYS = setOf(REQUESTED_TARGET_KEY, REQUESTED_COLLECTION_KEY)
+        private val AUTOMATION_KEYS = setOf(AUTOMATION_KEY, REQUESTED_TARGET_KEY, REQUESTED_COLLECTION_KEY)
 
         /**
          * The one-shot that makes up a rotation the connection held back. It carries the network
@@ -1051,6 +1051,7 @@ internal fun shouldRestartRotationCountdown(
 /** What diagnostics show for a run that waited on a connection instead of failing. */
 internal const val ROTATION_HOLD_WIFI = "Wi-Fi only is on and this connection is metered. The next wallpaper loads on Wi-Fi."
 internal const val ROTATION_HOLD_PAUSED = "Rotation is paused by an automation. It goes on when the automation or Settings resumes it."
+internal const val ROTATION_HOLD_AUTOMATION_OFF = "External automation was turned off before this change ran, so it was dropped."
 internal const val ROTATION_HOLD_OFFLINE = "No connection and no wallpaper saved ahead. The next one loads when the phone is back online."
 
 internal fun rotationHoldReason(hold: RotationNetworkAccess): String =

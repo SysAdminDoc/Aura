@@ -147,6 +147,7 @@ class RotationChangeNotificationTest {
 
     @After
     fun tearDown(): Unit = runBlocking {
+        ExternalAutomationGate.setEnabled(context, false)
         restorePrefs()
         db.close()
     }
@@ -340,6 +341,32 @@ class RotationChangeNotificationTest {
 
     @Test
     fun `an automation held back by the connection still gets the collection and screen it named`() = runBlocking {
+        val catchUp = holdBackAnAutomation()
+
+        WorkManagerTestInitHelper.getTestDriver(context)!!.setAllConstraintsMet(catchUp.id)
+        awaitFinished(AutoWallpaperWorker.CATCH_UP_WORK_NAME)
+
+        coVerify(exactly = 1) {
+            applier.applyByLocator(
+                "https://example.test/c1.jpg", WallpaperTarget.LOCK, any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+    }
+
+    @Test
+    fun `an automation held back by the connection is dropped once automation is off`() = runBlocking {
+        val catchUp = holdBackAnAutomation()
+        ExternalAutomationGate.setEnabled(context, false)
+
+        WorkManagerTestInitHelper.getTestDriver(context)!!.setAllConstraintsMet(catchUp.id)
+        awaitFinished(AutoWallpaperWorker.CATCH_UP_WORK_NAME)
+
+        coVerify(exactly = 0) { applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    /** One that asked for a collection while the phone was offline. The connection is back when this returns. */
+    private suspend fun holdBackAnAutomation(): WorkInfo {
+        ExternalAutomationGate.setEnabled(context, true)
         every { collections.getItems(7L) } returns flowOf(
             listOf(
                 WallpaperCollectionItemEntity(
@@ -362,15 +389,7 @@ class RotationChangeNotificationTest {
         coVerify(exactly = 0) { applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
 
         networkState = RotationNetworkState(connected = true, metered = false)
-        val catchUp = work(AutoWallpaperWorker.CATCH_UP_WORK_NAME).single { !it.state.isFinished }
-        WorkManagerTestInitHelper.getTestDriver(context)!!.setAllConstraintsMet(catchUp.id)
-        awaitFinished(AutoWallpaperWorker.CATCH_UP_WORK_NAME)
-
-        coVerify(exactly = 1) {
-            applier.applyByLocator(
-                "https://example.test/c1.jpg", WallpaperTarget.LOCK, any(), any(), any(), any(), any(), any(), any(), any(),
-            )
-        }
+        return work(AutoWallpaperWorker.CATCH_UP_WORK_NAME).single { !it.state.isFinished }
     }
 
     private fun applySucceeds() = coEvery {

@@ -45,6 +45,7 @@ import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.WallpaperCollectionEntity
 import com.freevibe.service.AutomationRequest
 import com.freevibe.service.ROTATION_HOLD_OFFLINE
+import com.freevibe.service.ROTATION_HOLD_AUTOMATION_OFF
 import com.freevibe.service.ROTATION_HOLD_PAUSED
 import com.freevibe.service.ROTATION_HOLD_WIFI
 import com.freevibe.service.WORK_INFO_STATUS_NONE
@@ -113,6 +114,7 @@ internal fun receiptReasonText(reason: String): String = when (reason) {
     ROTATION_HOLD_WIFI -> stringResource(R.string.rotation_waiting_for_wifi)
     ROTATION_HOLD_OFFLINE -> stringResource(R.string.rotation_waiting_offline)
     ROTATION_HOLD_PAUSED -> stringResource(R.string.rotation_paused_by_automation)
+    ROTATION_HOLD_AUTOMATION_OFF -> stringResource(R.string.rotation_dropped_automation_off)
     else -> reason
 }
 

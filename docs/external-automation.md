@@ -75,8 +75,10 @@ nothing and shows up there too, not in the answer.
 - A pause ends when it's resumed by a call or in Settings, or when External automation is turned off.
   While paused, the Quick Settings tile, Next on the rotation notification and a `next` or
   `collection` call still work.
-- The last 20 calls, taken or not, are in Settings > Diagnostics > External automation. They stay on
-  the phone.
+- Turning External automation off also drops a change that was asked for and hasn't run yet, such as
+  one waiting for a connection.
+- The last 20 calls, taken or not, are in Settings > Diagnostics > External automation. Refused ones
+  fill at most half of that, so they can't push out the calls that worked. They stay on the phone.
 
 ## Versions
 

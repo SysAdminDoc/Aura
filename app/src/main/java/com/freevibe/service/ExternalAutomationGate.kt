@@ -60,6 +60,7 @@ object ExternalAutomationGate {
     private const val KEY_ROTATION_PAUSED = "rotation_paused"
     private const val KEY_RECENT_CALLS = "recent_calls"
     private const val MAX_RECENT_CALLS = 20
+    private const val MAX_REFUSED_CALLS = 10
 
     /**
      * Applies the opt-in + throttle policy and records diagnostics.
@@ -123,6 +124,10 @@ object ExternalAutomationGate {
             .apply { if (!enabled) putBoolean(KEY_ROTATION_PAUSED, false) }
             .apply()
     }
+
+    fun isEnabled(context: Context): Boolean =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ENABLED, false)
 
     fun setRotationPaused(context: Context, paused: Boolean) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -195,10 +200,17 @@ object ExternalAutomationGate {
         null
     }
 
-    /** The same call over and over is one line with its latest time, so it can't push the others out. */
+    /**
+     * The same call over and over is one line with its latest time. Any app can send calls that get
+     * refused, automation off included, so those keep to half the log and never push out the ones
+     * that were taken.
+     */
     private fun withCall(calls: List<ExternalAutomationCall>, call: ExternalAutomationCall): List<ExternalAutomationCall> {
         val repeats = calls.firstOrNull()?.copy(atMs = call.atMs) == call
-        return (listOf(call) + if (repeats) calls.drop(1) else calls).take(MAX_RECENT_CALLS)
+        var refused = 0
+        return (listOf(call) + if (repeats) calls.drop(1) else calls)
+            .filter { it.reason == REASON_ACCEPTED || ++refused <= MAX_REFUSED_CALLS }
+            .take(MAX_RECENT_CALLS)
     }
 
     private fun encodeCalls(calls: List<ExternalAutomationCall>): String =

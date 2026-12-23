@@ -211,6 +211,7 @@ class RotationTriggerService : Service() {
             context,
             restartCountdown = true,
             *listOfNotNull(
+                AutoWallpaperWorker.AUTOMATION_KEY to true,
                 request.target?.let { AutoWallpaperWorker.REQUESTED_TARGET_KEY to it.name },
                 request.collectionId?.let { AutoWallpaperWorker.REQUESTED_COLLECTION_KEY to it },
             ).toTypedArray(),
