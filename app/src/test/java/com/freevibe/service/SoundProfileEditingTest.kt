@@ -79,6 +79,18 @@ class SoundProfileEditingTest {
     }
 
     @Test
+    fun `picking or clearing a sound settles the question a restore left open`() {
+        val restored = night.copy(repick = setOf("NOTIFICATION", "ALARM"))
+
+        val picked = restored.withSound(SoundShuffleTarget.ALARM, "content://media/internal/audio/media/13")
+        assertFalse(picked.needsRepick(SoundShuffleTarget.ALARM))
+        assertTrue("the other one is still open", picked.needsRepick(SoundShuffleTarget.NOTIFICATION))
+
+        assertEquals(emptySet<String>(), picked.withSound(SoundShuffleTarget.NOTIFICATION, "").repick)
+        assertEquals("a saved profile keeps what's still open", listOf(picked), parseProfiles(serializeProfiles(listOf(picked))))
+    }
+
+    @Test
     fun `hours from an import are put in range before editing`() {
         val allDay = SoundProfile(id = "a", name = "A")
         assertEquals(allDay, allDay.withEditableHours())

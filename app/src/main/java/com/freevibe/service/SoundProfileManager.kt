@@ -36,6 +36,11 @@ data class SoundProfile(
     val startHour: Int = 0,
     val endHour: Int = 24,
     val enabled: Boolean = true,
+    /**
+     * The sounds, by [SoundShuffleTarget] name, that a backup or theme pack set and this phone doesn't
+     * have. Each stays here until another sound is picked for it or it's cleared.
+     */
+    val repick: Set<String> = emptySet(),
 ) {
     fun coversHour(hour: Int): Boolean {
         return if (startHour <= endHour) {

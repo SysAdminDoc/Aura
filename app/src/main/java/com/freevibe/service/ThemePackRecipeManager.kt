@@ -275,11 +275,15 @@ class ThemePackRecipeManager @Inject constructor(
             runCatching {
                 val imported = readThemePack(inputUri)
                 val packBefore = prefs.wallpaperPackJson.first()
+                val profilesBefore = parseProfiles(prefs.soundProfilesJson.first())
                 val plan = try {
                     // The whole pack is checked before anything is written, so a bad entry
                     // anywhere leaves settings and files as they were.
-                    planThemePackImport(imported.recipe, imported.assetsByKey)
-                        .also { commitThemePackImport(it) }
+                    planThemePackImport(
+                        recipe = imported.recipe,
+                        assetsByKey = imported.assetsByKey,
+                        soundsOnThisPhone = { it.withSoundsFrom(context.contentResolver, profilesBefore) },
+                    ).also { commitThemePackImport(it) }
                 } catch (e: Throwable) {
                     imported.importDir?.let { runCatching { it.deleteRecursively() } }
                     throw e
@@ -332,7 +336,7 @@ class ThemePackRecipeManager @Inject constructor(
 
     private suspend fun buildRecipeSnapshot(name: String): ThemePackRecipe {
         val wallpaperPackJson = prefs.wallpaperPackJson.first()
-        val soundProfilesJson = prefs.soundProfilesJson.first()
+        val soundProfilesJson = context.contentResolver.withSoundTitles(prefs.soundProfilesJson.first())
         val recentWallpaper = wallpaperHistoryManager.mostRecent().first()
         val videoPrefs = context.getSharedPreferences(LIVE_WALLPAPER_PREFS, Context.MODE_PRIVATE)
         val videoPath = videoPrefs.getString("video_path", "").orEmpty()

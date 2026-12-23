@@ -23,12 +23,18 @@ internal fun SoundProfile.soundFor(target: SoundShuffleTarget): String = when (t
     SoundShuffleTarget.ALARM -> alarmUri
 }
 
-/** A blank [uri] means the profile leaves that sound alone. */
-internal fun SoundProfile.withSound(target: SoundShuffleTarget, uri: String): SoundProfile = when (target) {
-    SoundShuffleTarget.RINGTONE -> copy(ringtoneUri = uri)
-    SoundShuffleTarget.NOTIFICATION -> copy(notificationUri = uri)
-    SoundShuffleTarget.ALARM -> copy(alarmUri = uri)
+/** A blank [uri] means the profile leaves that sound alone. Either way the question of what to use is settled. */
+internal fun SoundProfile.withSound(target: SoundShuffleTarget, uri: String): SoundProfile {
+    val settled = repick - target.name
+    return when (target) {
+        SoundShuffleTarget.RINGTONE -> copy(ringtoneUri = uri, repick = settled)
+        SoundShuffleTarget.NOTIFICATION -> copy(notificationUri = uri, repick = settled)
+        SoundShuffleTarget.ALARM -> copy(alarmUri = uri, repick = settled)
+    }
 }
+
+/** True when the sound this profile came with isn't on this phone and nothing was picked instead yet. */
+internal fun SoundProfile.needsRepick(target: SoundShuffleTarget): Boolean = target.name in repick
 
 /**
  * Puts hours from an import or an older build into the range the editor steps through: a start

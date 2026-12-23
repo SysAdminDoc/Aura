@@ -50,10 +50,14 @@ internal data class ThemePackImportPlan(
  * own host ([isImportedProviderMediaUrl]). A profile sound may not name one at all, because it is
  * handed to the system as a default sound and the phone would contact that host when it rings.
  * A file the pack carries, or one already on the phone, isn't a web address and passes.
+ *
+ * [soundsOnThisPhone] takes a profile, with any file the pack carries for it already in place, and
+ * leaves it with only the sounds this phone has.
  */
 internal fun planThemePackImport(
     recipe: ThemePackRecipe,
     assetsByKey: Map<String, String>,
+    soundsOnThisPhone: (SoundProfile) -> SoundProfile = { it },
     isProviderAvailable: (ContentSource) -> Boolean = ::isProviderAvailableInCurrentArtifact,
 ): ThemePackImportPlan {
     if (recipe.version > THEME_PACK_VERSION) invalidThemePack("Theme pack version ${recipe.version} is not supported yet")
@@ -93,6 +97,8 @@ internal fun planThemePackImport(
         remapWallpaperPackAssetLocators(raw, references, assetsByKey)
     }
 
+    // Where each profile sound will be on this phone. Blank when it has to be picked again.
+    val profileSounds = mutableMapOf<String, String>()
     val soundProfilesJson = recipe.soundProfilesJson.takeIf { it.isNotBlank() }?.let { raw ->
         val profiles = runCatching { soundProfileJson.decodeFromString<List<SoundProfile>>(raw) }.getOrNull()
             ?: invalidThemePack("Theme pack sound profiles are not valid")
@@ -115,7 +121,11 @@ internal fun planThemePackImport(
                     }
                 }
         }
-        remapSoundProfileAssetLocators(raw, references, assetsByKey)
+        val found = parseProfiles(remapSoundProfileAssetLocators(raw, references, assetsByKey)).map(soundsOnThisPhone)
+        profiles.zip(found).forEach { (packed, here) ->
+            SoundShuffleTarget.entries.forEach { profileSounds[packed.soundFor(it)] = here.soundFor(it) }
+        }
+        serializeProfiles(found)
     }
 
     fun soundUri(locator: String, name: String): String? {
@@ -139,17 +149,22 @@ internal fun planThemePackImport(
         // A pattern this version doesn't know, or one for a sound the pack doesn't have, is left out.
         soundVibrations = recipe.soundLocators()
             .mapNotNull { locator ->
-                SoundVibration.byId(recipe.soundVibrations[locator])
-                    ?.let { remappedLocator(locator, references, assetsByKey) to it.id }
+                val here = profileSounds[locator] ?: remappedLocator(locator, references, assetsByKey)
+                SoundVibration.byId(recipe.soundVibrations[locator])?.takeIf { here.isNotBlank() }?.let { here to it.id }
             }
             .toMap(),
         videoPath = videoPath,
         widget = recipe.widget
             .takeIf { it != ThemePackWidgetState() }
             ?.let { it.copy(shuffleCount = it.shuffleCount.coerceAtLeast(0)) },
-        instructions = themePackImportInstructions(recipe, assetsByKey),
+        instructions = themePackImportInstructions(recipe, assetsByKey) + repickInstructions(soundProfilesJson),
     )
 }
+
+private fun repickInstructions(soundProfilesJson: String?): List<String> =
+    parseProfiles(soundProfilesJson.orEmpty())
+        .filter { it.repick.isNotEmpty() }
+        .map { "Pick a sound again for ${it.name.ifBlank { "a sound profile" }} in Edit sound profiles. The one it had isn't on this phone." }
 
 /**
  * Locators Aura can open: web and content URIs, bundled resources, and absolute

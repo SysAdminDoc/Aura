@@ -80,6 +80,7 @@ import com.freevibe.service.changesASound
 import com.freevibe.service.isAllDay
 import com.freevibe.service.isOvernight
 import com.freevibe.service.moving
+import com.freevibe.service.needsRepick
 import com.freevibe.service.overlappingSoundProfiles
 import com.freevibe.service.parseProfiles
 import com.freevibe.service.saving
@@ -379,11 +380,24 @@ private fun SoundProfileRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(soundProfileWindowText(profile), style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    soundProfileSoundsText(profile),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (profile.changesASound || profile.repick.isEmpty()) {
+                    Text(
+                        soundProfileSoundsText(profile),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val missing = SoundShuffleTarget.entries.filter(profile::needsRepick)
+                if (missing.isNotEmpty()) {
+                    Text(
+                        stringResource(
+                            R.string.sound_profiles_row_repick,
+                            formatNameList(missing.map { stringResource(it.soundProfileLabelRes) }),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
             if (canMoveUp) {
                 IconButton(onClick = { onMove(-1) }) {
@@ -459,6 +473,7 @@ private fun SoundProfileEditor(
             SoundProfileSoundRow(
                 target = target,
                 uri = draft.soundFor(target),
+                needsRepick = draft.needsRepick(target),
                 onPick = { onPickSound(target) },
                 onClear = { onChange(draft.withSound(target, "")) },
             )
@@ -528,6 +543,7 @@ private fun SoundProfileHourStepper(
 private fun SoundProfileSoundRow(
     target: SoundShuffleTarget,
     uri: String,
+    needsRepick: Boolean,
     onPick: () -> Unit,
     onClear: () -> Unit,
 ) {
@@ -552,12 +568,13 @@ private fun SoundProfileSoundRow(
             Text(label, style = MaterialTheme.typography.titleSmall)
             Text(
                 text = when {
+                    needsRepick -> stringResource(R.string.sound_profiles_sound_repick)
                     uri.isBlank() -> stringResource(R.string.sound_profiles_sound_unchanged)
                     else -> title ?: stringResource(R.string.sound_profiles_sound_missing)
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                color = if (needsRepick) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = if (needsRepick) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -567,7 +584,7 @@ private fun SoundProfileSoundRow(
         ) {
             Text(stringResource(R.string.sound_profiles_choose))
         }
-        if (uri.isNotBlank()) {
+        if (uri.isNotBlank() || needsRepick) {
             IconButton(onClick = onClear) {
                 Icon(
                     Icons.Default.Close,

@@ -2315,6 +2315,7 @@
     <string name="sound_profiles_window_all_day">All day</string>
     <string name="sound_profiles_window_overnight">%1$s to %2$s the next day</string>
     <string name="sound_profiles_row_no_sound">No sound picked yet</string>
+    <string name="sound_profiles_row_repick">Not on this phone, pick again: %1$s</string>
     <string name="sound_profiles_row_enabled_label">Use %1$s</string>
     <string name="sound_profiles_starts">Starts</string>
     <string name="sound_profiles_ends">Ends</string>
@@ -2324,6 +2325,7 @@
     <string name="sound_profiles_end_later">End an hour later</string>
     <string name="sound_profiles_sound_unchanged">Left as it is</string>
     <string name="sound_profiles_sound_missing">This sound is no longer on the phone</string>
+    <string name="sound_profiles_sound_repick">The sound it had isn\'t on this phone. Choose another one.</string>
     <string name="sound_profiles_choose">Choose</string>
     <string name="sound_profiles_clear_sound">Stop changing the %1$s</string>
     <string name="sound_profiles_need_sound">Pick at least one sound to save this profile.</string>
@@ -2385,6 +2387,7 @@
     <string name="settings_library_import_skipped_invalid">Failed to import %1$d unreadable entries (%2$s).</string>
     <string name="settings_library_import_skipped_non_portable">%1$d items point at files that only exist on the device that made this backup, so they were not restored (%2$s).</string>
     <string name="settings_library_import_skipped_repick">24H pack wallpapers to pick again on this phone: %1$d (%2$s). Aura can\'t open them after a restore. Choose them again under Edit 24H pack in Settings.</string>
+    <string name="settings_library_import_skipped_sound_repick">Sound profiles that need a sound picked again on this phone: %1$d (%2$s). The one they had isn\'t here. Choose another under Edit sound profiles in Settings.</string>
     <string name="settings_library_import_skipped_duplicate">Skipped %1$d items already in your library (%2$s).</string>
     <string name="settings_library_import_skipped_migration">%1$d downloads from an older backup format were not restored; downloads stay on the device that made them (%2$s).</string>
 

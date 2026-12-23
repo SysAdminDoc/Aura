@@ -58,6 +58,29 @@ class ThemePackImportPlanTest {
     }
 
     @Test
+    fun `a profile sound that moved takes its pattern along, and one that's missing is asked for`() {
+        val moved = "content://media/internal/audio/media/9"
+        val missing = "content://media/internal/audio/media/40"
+        val recipe = validRecipe().copy(
+            soundProfilesJson = serializeProfiles(
+                listOf(SoundProfile(id = "night", name = "Night", notificationUri = moved, alarmUri = missing)),
+            ),
+            soundVibrations = mapOf(moved to SoundVibration.PULSE.id, missing to SoundVibration.RISING.id),
+        )
+
+        val plan = planThemePackImport(
+            recipe,
+            assets,
+            soundsOnThisPhone = { it.copy(notificationUri = "$moved?here", alarmUri = "", repick = setOf("ALARM")) },
+        )
+
+        val night = parseProfiles(plan.soundProfilesJson!!).single()
+        assertEquals(Triple("$moved?here", "", setOf("ALARM")), Triple(night.notificationUri, night.alarmUri, night.repick))
+        assertEquals(mapOf("$moved?here" to SoundVibration.PULSE.id), plan.soundVibrations)
+        assertEquals(1, plan.instructions.count { "Night" in it && "isn't on this phone" in it })
+    }
+
+    @Test
     fun `a bad sound profile recipe at the end rejects the whole pack`() {
         assertRejected(validRecipe().copy(soundProfilesJson = "{\"not\": \"a list\""), "sound profiles")
     }

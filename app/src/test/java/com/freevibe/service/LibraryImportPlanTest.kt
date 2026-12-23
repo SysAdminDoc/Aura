@@ -970,9 +970,10 @@ class LibraryImportPlanTest {
 
     @Test
     fun `a sound profile that points outside the phone's media library is not restored`() = runTest {
+        FakeMediaSounds.install(11L to "Bell")
         val profiles = serializeProfiles(
             listOf(
-                SoundProfile(id = "night", name = "Night", ringtoneUri = "content://media/internal/audio/media/11"),
+                SoundProfile(id = "night", name = "Night", ringtoneUri = "content://media/internal/audio/media/11?title=Bell&canonical=1"),
                 SoundProfile(id = "work", name = "Work", notificationUri = "https://tracker.example/ping.mp3"),
                 SoundProfile(id = "gym", name = "Gym", alarmUri = "file:///sdcard/alarm.mp3"),
             ),
@@ -985,6 +986,57 @@ class LibraryImportPlanTest {
             listOf("Work", "Gym").map { Triple("soundProfile", it, LibraryImportSkipReason.INVALID) },
             plan.skipped.map { Triple(it.section, it.label, it.reason) },
         )
+    }
+
+    @Test
+    fun `a restored profile asks again for a sound this phone doesn't have`() = runTest {
+        FakeMediaSounds.install(11L to "Horn", 12L to "Rain")
+        val media = "content://media/internal/audio/media"
+        val profiles = serializeProfiles(
+            listOf(
+                SoundProfile(id = "night", name = "Night", ringtoneUri = "$media/11?title=Bell&canonical=1", alarmUri = "$media/40?title=Rain&canonical=1"),
+                SoundProfile(id = "work", name = "Work", notificationUri = "$media/12"),
+                SoundProfile(id = "gym", name = "Gym", alarmUri = "$media/12?title=Rain&canonical=1"),
+            ),
+        )
+
+        val plan = exporter.buildPlan(payload(extra = ""","soundProfilesJson":${JSONObject.quote(profiles)}"""))
+        exporter.applyPlan(plan)
+
+        val (night, work, gym) = parseProfiles(profilesJson.value)
+        assertEquals("row 11 is a horn here, so it isn't used", "", night.ringtoneUri)
+        assertEquals(setOf("RINGTONE"), night.repick)
+        assertEquals("the rain is on another row", "$media/12?title=Rain&canonical=1", night.alarmUri)
+        assertEquals("an old backup with no title to check", "" to setOf("NOTIFICATION"), work.notificationUri to work.repick)
+        assertEquals("$media/12?title=Rain&canonical=1" to emptySet<String>(), gym.alarmUri to gym.repick)
+        assertEquals(
+            listOf("Night", "Work").map { Triple("soundProfile", it, LibraryImportSkipReason.SOUND_NEEDS_REPICK) },
+            plan.skipped.map { Triple(it.section, it.label, it.reason) },
+        )
+    }
+
+    @Test
+    fun `a profile's sounds are backed up with their titles`() = runTest {
+        FakeMediaSounds.install(11L to "Bell")
+        val here = SoundProfile(id = "night", name = "Night", ringtoneUri = "content://media/internal/audio/media/11")
+        profilesJson.value = serializeProfiles(listOf(here))
+        val destination = File(context.cacheDir, "library-profiles-${System.nanoTime()}.json")
+
+        try {
+            assertTrue(exporter.exportLibrary(Uri.fromFile(destination)).isSuccess)
+            // The same sound on a new phone, on another row.
+            profilesJson.value = ""
+            FakeMediaSounds.install(11L to "Horn", 30L to "Bell")
+            val plan = exporter.buildPlan(destination.readText())
+
+            assertEquals(
+                listOf(here.copy(ringtoneUri = "content://media/internal/audio/media/30?title=Bell&canonical=1")),
+                parseProfiles(plan.soundProfilesJson),
+            )
+            assertEquals(emptyList<LibraryImportSkip>(), plan.skipped)
+        } finally {
+            destination.delete()
+        }
     }
 
     @Test
@@ -1057,8 +1109,9 @@ class LibraryImportPlanTest {
             ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
             waiting,
         ).result.get()
+        FakeMediaSounds.install(11L to "Bell")
         val profiles = serializeProfiles(
-            listOf(SoundProfile(id = "night", name = "Night", ringtoneUri = "content://media/internal/audio/media/11")),
+            listOf(SoundProfile(id = "night", name = "Night", ringtoneUri = "content://media/internal/audio/media/11?title=Bell&canonical=1")),
         )
 
         val plan = exporter.buildPlan(

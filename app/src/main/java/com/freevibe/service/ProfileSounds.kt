@@ -1,0 +1,64 @@
+package com.freevibe.service
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.MediaStore
+
+/**
+ * Set on a media library address that also carries the sound's title. Android's own sound picker
+ * hands out this form, and [ContentResolver.uncanonicalize] reads it.
+ */
+private const val CANONICAL_PARAMETER = "canonical"
+
+/**
+ * The profiles in [raw] with each sound's title added to its address, for a file another phone may
+ * open. Without the title the address is only a row number, and there that row can be another sound.
+ */
+internal fun ContentResolver.withSoundTitles(raw: String): String {
+    val profiles = parseProfiles(raw)
+    val titled = profiles.map { profile ->
+        profile.copy(
+            ringtoneUri = titledAddress(profile.ringtoneUri),
+            notificationUri = titledAddress(profile.notificationUri),
+            alarmUri = titledAddress(profile.alarmUri),
+        )
+    }
+    return if (titled == profiles) raw else serializeProfiles(titled)
+}
+
+private fun ContentResolver.titledAddress(uri: String): String {
+    val address = Uri.parse(uri)
+    if (address.host != MediaStore.AUTHORITY || address.getQueryParameter(CANONICAL_PARAMETER) != null) return uri
+    return runCatching { canonicalize(address) }.getOrNull()?.toString() ?: uri
+}
+
+/**
+ * This profile from a backup or a theme pack, with only the sounds this phone has. Each one is looked
+ * up by the title its address carries. One that isn't here, or has no title to go by, is taken out and
+ * noted in [SoundProfile.repick], so the profile asks for it again instead of playing whatever sound
+ * has that row number on this phone.
+ *
+ * A sound the same profile already has in [here] was picked or checked on this phone, so it stays.
+ */
+internal fun SoundProfile.withSoundsFrom(resolver: ContentResolver, here: List<SoundProfile>): SoundProfile =
+    SoundShuffleTarget.entries.fold(this) { profile, target ->
+        val uri = soundFor(target).trim()
+        val fromMediaLibrary = uri.startsWith("content://", ignoreCase = true)
+        if (!fromMediaLibrary || here.any { it.id == id && it.soundFor(target) == uri }) return@fold profile
+        val found = resolver.addressHere(uri)
+        if (found != null) {
+            profile.withSound(target, found)
+        } else {
+            profile.withSound(target, "").let { it.copy(repick = it.repick + target.name) }
+        }
+    }
+
+/** Where the sound that [uri] names is on this phone, or null when it isn't here or can't be told. */
+private fun ContentResolver.addressHere(uri: String): String? {
+    val address = Uri.parse(uri)
+    if (address.host != MediaStore.AUTHORITY || address.getQueryParameter(CANONICAL_PARAMETER) != "1") return null
+    val found = runCatching { uncanonicalize(address) }.getOrNull() ?: return null
+    // A media library that doesn't know this form hands the address back unread.
+    if (found.getQueryParameter(CANONICAL_PARAMETER) != null) return null
+    return found.buildUpon().encodedQuery(address.encodedQuery).build().toString()
+}

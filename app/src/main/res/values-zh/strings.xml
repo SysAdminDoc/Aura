@@ -2131,6 +2131,7 @@
     <string name="sound_profiles_window_all_day">全天</string>
     <string name="sound_profiles_window_overnight">%1$s 至次日 %2$s</string>
     <string name="sound_profiles_row_no_sound">还没有选择声音</string>
+    <string name="sound_profiles_row_repick">此手机上没有，请重新选择：%1$s</string>
     <string name="sound_profiles_row_enabled_label">使用%1$s</string>
     <string name="sound_profiles_starts">开始</string>
     <string name="sound_profiles_ends">结束</string>
@@ -2140,6 +2141,7 @@
     <string name="sound_profiles_end_later">推迟一小时结束</string>
     <string name="sound_profiles_sound_unchanged">保持不变</string>
     <string name="sound_profiles_sound_missing">此声音已不在手机上</string>
+    <string name="sound_profiles_sound_repick">此手机上没有原来的声音，请另选一个。</string>
     <string name="sound_profiles_choose">选择</string>
     <string name="sound_profiles_clear_sound">不再更换%1$s</string>
     <string name="sound_profiles_need_sound">至少选择一个声音才能保存此配置文件。</string>
@@ -2201,6 +2203,7 @@
     <string name="settings_library_import_skipped_invalid">%1$d 个无法读取的条目导入失败（%2$s）。</string>
     <string name="settings_library_import_skipped_non_portable">%1$d 个项目指向仅存在于创建此备份的设备上的文件，因此未恢复（%2$s）。</string>
     <string name="settings_library_import_skipped_repick">需要在这部手机上重新选择的 24 小时壁纸包壁纸：%1$d 张（%2$s）。恢复后 Aura 无法打开它们，请在设置的“编辑 24 小时壁纸包”中重新选择。</string>
+    <string name="settings_library_import_skipped_sound_repick">需要在这部手机上重新选择声音的声音配置文件：%1$d 个（%2$s）。这里没有它们原来的声音，请在设置的“编辑声音配置文件”中另选一个。</string>
     <string name="settings_library_import_skipped_duplicate">跳过了 %1$d 个已在图库中的项目（%2$s）。</string>
     <string name="settings_library_import_skipped_migration">来自旧版备份格式的 %1$d 个下载未恢复；下载内容保留在创建它们的设备上（%2$s）。</string>
 

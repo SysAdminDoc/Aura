@@ -255,7 +255,7 @@ class LibraryExporter @Inject constructor(
                 .getRecentSnapshot(LibraryTransferContract.MAX_WALLPAPER_HISTORY_ITEMS)
                 .map { it.toExportEntry(portableLocalIds) }
             val wallpaperPack = prefs.wallpaperPackJson.first()
-            val soundProfiles = prefs.soundProfilesJson.first()
+            val soundProfiles = context.contentResolver.withSoundTitles(prefs.soundProfilesJson.first())
             val soundShufflePools = portableSoundShuffleStoreJson(
                 moshi,
                 prefs.soundShufflePoolsJson.first(),
@@ -577,9 +577,10 @@ class LibraryExporter @Inject constructor(
      * system as the default ringtone, notification or alarm, so it has to be an address the phone's
      * own media library gives out. A profile that names anything else, such as a web address the
      * phone would then contact when it rings, is left out and reported. When none is left the
-     * profiles already here are kept.
+     * profiles already here are kept. A profile whose sound isn't on this phone comes back without
+     * it and is reported too; see [withSoundsFrom].
      */
-    private fun planSoundProfiles(raw: String, skipped: MutableList<LibraryImportSkip>): String {
+    private suspend fun planSoundProfiles(raw: String, skipped: MutableList<LibraryImportSkip>): String {
         if (raw.isBlank()) return raw
         val profiles = runCatching { soundProfileJson.decodeFromString<List<SoundProfile>>(raw) }.getOrNull()
             ?: return raw
@@ -596,10 +597,22 @@ class LibraryExporter @Inject constructor(
             }
             usable
         }
+        val here = parseProfiles(prefs.soundProfilesJson.first())
+        val restored = kept.map { profile ->
+            profile.withSoundsFrom(context.contentResolver, here).also { found ->
+                if (found.repick.isNotEmpty()) {
+                    skipped += LibraryImportSkip(
+                        section = "soundProfile",
+                        label = normalizeImportedText(profile.name).ifBlank { normalizeImportedText(profile.id) },
+                        reason = LibraryImportSkipReason.SOUND_NEEDS_REPICK,
+                    )
+                }
+            }
+        }
         return when {
-            kept.size == profiles.size -> raw
-            kept.isEmpty() -> ""
-            else -> serializeProfiles(kept)
+            restored == profiles -> raw
+            restored.isEmpty() -> ""
+            else -> serializeProfiles(restored)
         }
     }
 

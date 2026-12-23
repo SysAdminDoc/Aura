@@ -34,6 +34,12 @@ enum class LibraryImportSkipReason {
      */
     NEEDS_REPICK,
 
+    /**
+     * A sound profile came back without a sound this phone doesn't have. The profile is restored and
+     * asks for that sound again.
+     */
+    SOUND_NEEDS_REPICK,
+
     /** Already present here; the existing row wins. */
     DUPLICATE,
 
@@ -44,7 +50,8 @@ enum class LibraryImportSkipReason {
 internal val LibraryImportSkipReason.isFailure: Boolean
     get() = this == LibraryImportSkipReason.INVALID ||
         this == LibraryImportSkipReason.NON_PORTABLE ||
-        this == LibraryImportSkipReason.NEEDS_REPICK
+        this == LibraryImportSkipReason.NEEDS_REPICK ||
+        this == LibraryImportSkipReason.SOUND_NEEDS_REPICK
 
 /** One row that will not be written, and why. */
 data class LibraryImportSkip(

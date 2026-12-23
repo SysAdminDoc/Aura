@@ -150,6 +150,35 @@ class ThemePackImportTest {
     }
 
     @Test
+    fun `a pack's profile finds its sound by title on this phone`() = runTest {
+        every { history.mostRecent() } returns flowOf(null)
+        FakeMediaSounds.install(5L to "Bell")
+        val media = "content://media/internal/audio/media"
+        val night = SoundProfile(id = "night", name = "Night", alarmUri = "$media/5")
+        prefs.setWallpaperPackJson("")
+        prefs.setSoundProfilesJson(serializeProfiles(listOf(night)))
+        val manager = ThemePackRecipeManager(context, prefs, history, grants)
+        val file = Uri.fromFile(File(context.cacheDir, "profile-pack.zip"))
+        manager.exportThemePack(file).getOrThrow()
+
+        prefs.setSoundProfilesJson("")
+        FakeMediaSounds.install(5L to "Horn", 8L to "Bell")
+        manager.importThemePack(file).getOrThrow()
+        assertEquals(
+            listOf(night.copy(alarmUri = "$media/8?title=Bell&canonical=1")),
+            parseProfiles(prefs.soundProfilesJson.first()),
+        )
+
+        prefs.setSoundProfilesJson("")
+        FakeMediaSounds.install(5L to "Horn")
+        manager.importThemePack(file).getOrThrow()
+        assertEquals(
+            listOf(night.copy(alarmUri = "", repick = setOf("ALARM"))),
+            parseProfiles(prefs.soundProfilesJson.first()),
+        )
+    }
+
+    @Test
     fun `a settings write that fails puts the widget back and removes the import`() = runTest {
         val failingPrefs = spyk(prefs)
         coEvery {
