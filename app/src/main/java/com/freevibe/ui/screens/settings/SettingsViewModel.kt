@@ -181,6 +181,7 @@ class SettingsViewModel @Inject constructor(
     val soundProfilesEnabled get() = media.soundProfilesEnabled
     val liveWallpaperDimEnabled get() = media.liveWallpaperDimEnabled
     val liveWallpaperColorsEnabled get() = media.liveWallpaperColorsEnabled
+    val wallpaperPositionLocked get() = media.wallpaperPositionLocked
     val wallpaperClockOverlayEnabled get() = media.wallpaperClockOverlayEnabled
     val wallpaperClockOverlayMode get() = media.wallpaperClockOverlayMode
     val wallpaperClockOverlayPosition get() = media.wallpaperClockOverlayPosition
@@ -393,6 +394,7 @@ class SettingsViewModel @Inject constructor(
     fun setVideoAutoBatterySaver(enabled: Boolean) = media.setVideoAutoBatterySaver(enabled)
     fun setLiveWallpaperDimEnabled(enabled: Boolean) = media.setLiveWallpaperDimEnabled(enabled)
     fun setLiveWallpaperColorsEnabled(enabled: Boolean) = media.setLiveWallpaperColorsEnabled(enabled)
+    fun setWallpaperPositionLocked(locked: Boolean) = media.setWallpaperPositionLocked(locked)
     fun setWallpaperClockOverlayEnabled(enabled: Boolean) = media.setWallpaperClockOverlayEnabled(enabled)
     fun setWallpaperClockOverlayMode(mode: String) = media.setWallpaperClockOverlayMode(mode)
     fun setWallpaperClockOverlayPosition(position: String) = media.setWallpaperClockOverlayPosition(position)

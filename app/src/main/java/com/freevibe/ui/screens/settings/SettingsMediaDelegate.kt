@@ -51,6 +51,7 @@ internal class SettingsMediaDelegate(
     val soundProfilesEnabled = prefs.soundProfilesEnabled.stateIn(scope, sharing, false)
     val liveWallpaperDimEnabled = prefs.liveWallpaperDimEnabled.stateIn(scope, sharing, false)
     val liveWallpaperColorsEnabled = prefs.liveWallpaperColorsEnabled.stateIn(scope, sharing, true)
+    val wallpaperPositionLocked = prefs.wallpaperPositionLocked.stateIn(scope, sharing, false)
     val wallpaperClockOverlayEnabled = prefs.wallpaperClockOverlayEnabled.stateIn(scope, sharing, false)
     val wallpaperClockOverlayMode = prefs.wallpaperClockOverlayMode.stateIn(
         scope,
@@ -229,6 +230,7 @@ internal class SettingsMediaDelegate(
     fun setVideoAutoBatterySaver(enabled: Boolean) = scope.launch { prefs.setVideoAutoBatterySaver(enabled) }
     fun setLiveWallpaperDimEnabled(enabled: Boolean) = scope.launch { prefs.setLiveWallpaperDimEnabled(enabled) }
     fun setLiveWallpaperColorsEnabled(enabled: Boolean) = scope.launch { prefs.setLiveWallpaperColorsEnabled(enabled) }
+    fun setWallpaperPositionLocked(locked: Boolean) = scope.launch { prefs.setWallpaperPositionLocked(locked) }
     fun setWallpaperClockOverlayEnabled(enabled: Boolean) = scope.launch {
         prefs.setWallpaperClockOverlayEnabled(enabled)
     }

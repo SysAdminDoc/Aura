@@ -51,6 +51,8 @@ import com.freevibe.service.WALLPAPER_CLOCK_OVERLAY_ENABLED_PREF
 import com.freevibe.service.WALLPAPER_CLOCK_OVERLAY_MODE_PREF
 import com.freevibe.service.WALLPAPER_CLOCK_OVERLAY_POSITION_PREF
 import com.freevibe.service.WALLPAPER_CLOCK_OVERLAY_PREFS_NAME
+import com.freevibe.service.WALLPAPER_POSITION_LOCK_PREF
+import com.freevibe.service.WALLPAPER_POSITION_PREFS_NAME
 import com.freevibe.service.WallpaperClockOverlayMode
 import com.freevibe.service.WallpaperClockOverlayPosition
 import com.squareup.moshi.Moshi
@@ -543,6 +545,17 @@ class PreferencesManager @Inject constructor(
 
     private fun wallpaperClockOverlayPrefs() =
         context.getSharedPreferences(WALLPAPER_CLOCK_OVERLAY_PREFS_NAME, Context.MODE_PRIVATE)
+
+    /** Applied wallpapers are cut to the screen so a launcher can't slide them. */
+    val wallpaperPositionLocked: Flow<Boolean> = get(Keys.WALLPAPER_POSITION_LOCKED, false)
+
+    suspend fun setWallpaperPositionLocked(locked: Boolean) {
+        context.getSharedPreferences(WALLPAPER_POSITION_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(WALLPAPER_POSITION_LOCK_PREF, locked)
+            .apply()
+        set(Keys.WALLPAPER_POSITION_LOCKED, locked)
+    }
 
     val lastAppliedRingtoneUri: kotlinx.coroutines.flow.Flow<String> = get(Keys.LAST_APPLIED_RINGTONE_URI, "")
     suspend fun setLastAppliedRingtoneUri(uri: String) = set(Keys.LAST_APPLIED_RINGTONE_URI, uri)
@@ -1224,6 +1237,7 @@ class PreferencesManager @Inject constructor(
         val WALLPAPER_PACK_LAST_DAYPART = stringPreferencesKey("wallpaper_pack_last_daypart")
         val LIVE_WALLPAPER_DIM_ENABLED = booleanPreferencesKey("live_wallpaper_dim_enabled")
         val LIVE_WALLPAPER_COLORS_ENABLED = booleanPreferencesKey("live_wallpaper_colors_enabled")
+        val WALLPAPER_POSITION_LOCKED = booleanPreferencesKey("wallpaper_position_locked")
         val WALLPAPER_CLOCK_OVERLAY_ENABLED = booleanPreferencesKey("wallpaper_clock_overlay_enabled")
         val WALLPAPER_CLOCK_OVERLAY_MODE = stringPreferencesKey("wallpaper_clock_overlay_mode")
         val WALLPAPER_CLOCK_OVERLAY_POSITION = stringPreferencesKey("wallpaper_clock_overlay_position")

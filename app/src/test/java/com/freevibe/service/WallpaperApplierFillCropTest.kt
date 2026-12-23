@@ -53,6 +53,7 @@ class WallpaperApplierFillCropTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        lockPosition(false)
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val file = served[chain.request().url.pathSegments.last()]
             val response = Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -118,6 +119,68 @@ class WallpaperApplierFillCropTest {
         assertNull(wallpaperManager.getVisibleCropHint(WallpaperManager.FLAG_SYSTEM))
         assertEquals(1080, wallpaperManager.getBitmap(WallpaperManager.FLAG_SYSTEM)?.width)
         assertEquals(2400, wallpaperManager.getBitmap(WallpaperManager.FLAG_SYSTEM)?.height)
+    }
+
+    private fun lockPosition(locked: Boolean) = ApplicationProvider.getApplicationContext<android.content.Context>()
+        .getSharedPreferences(WALLPAPER_POSITION_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        .edit().putBoolean(WALLPAPER_POSITION_LOCK_PREF, locked).commit()
+
+    /** The whole picture handed over is the screen, so a launcher has nothing past its edges to slide to. */
+    private fun assertNothingToSlideTo(which: Int): Bitmap {
+        val applied = wallpaperManager.getBitmap(which)
+        assertNotNull("nothing was applied", applied)
+        applied!!
+        assertEquals(1080 to 2400, applied.width to applied.height)
+        val crop = wallpaperManager.getVisibleCropHint(which)
+        assertTrue("$crop cuts into the screen", crop == null || crop == Rect(0, 0, 1080, 2400))
+        return applied
+    }
+
+    @Test
+    fun `a locked wallpaper is cut to the screen itself`() = runBlocking<Unit> {
+        lockPosition(true)
+        val picture = picture("desktop.png", 1920, 1080, Bitmap.CompressFormat.PNG)
+
+        applier.applyByLocator(picture.servedLocator(), WallpaperTarget.HOME).getOrThrow()
+
+        assertNothingToSlideTo(WallpaperManager.FLAG_SYSTEM)
+    }
+
+    @Test
+    fun `a locked edit is cut to the screen around its middle`() = runBlocking<Unit> {
+        lockPosition(true)
+        // The left and right thirds are red, the middle one green.
+        val edited = Bitmap.createBitmap(3000, 1000, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.RED)
+            android.graphics.Canvas(this).drawRect(1000f, 0f, 2000f, 1000f, android.graphics.Paint().apply { color = Color.GREEN })
+        }
+
+        applier.applyFromBitmap(edited, WallpaperTarget.LOCK).getOrThrow()
+        assertNothingToSlideTo(WallpaperManager.FLAG_LOCK)
+
+        // The applier recycles what it handed over, so the pixels are read from the same cut made here.
+        val cut = screenSizedWallpaper(edited, 1080, 2400)
+        for (x in listOf(5, 540, 1075)) assertEquals("at $x", Color.GREEN, cut.getPixel(x, 1200))
+    }
+
+    @Test
+    fun `a locked wallpaper keeps to the part that was asked for`() {
+        val source = Bitmap.createBitmap(400, 200, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.RED)
+            android.graphics.Canvas(this).drawRect(200f, 0f, 400f, 200f, android.graphics.Paint().apply { color = Color.BLUE })
+        }
+
+        val sized = screenSizedWallpaper(source, 90, 200, within = Rect(200, 0, 400, 200))
+
+        assertEquals(90 to 200, sized.width to sized.height)
+        for (x in listOf(0, 45, 89)) assertEquals("at $x", Color.BLUE, sized.getPixel(x, 100))
+    }
+
+    @Test
+    fun `an edit is applied whole while the position isn't locked`() = runBlocking<Unit> {
+        applier.applyFromBitmap(Bitmap.createBitmap(3000, 1000, Bitmap.Config.ARGB_8888), WallpaperTarget.HOME).getOrThrow()
+
+        assertEquals(3000, wallpaperManager.getBitmap(WallpaperManager.FLAG_SYSTEM)?.width)
     }
 
     @Test

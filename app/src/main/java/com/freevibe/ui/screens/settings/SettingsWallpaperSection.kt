@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -99,6 +100,7 @@ internal fun WallpaperRotationSettingsSection(
     wallpaperSearchReachable: Boolean,
     wallpaperHistoryCount: Int,
     rotationExclusionCount: Int,
+    wallpaperPositionLocked: Boolean,
     wallpaperClockOverlayEnabled: Boolean,
     wallpaperClockOverlayMode: WallpaperClockOverlayMode,
     wallpaperClockOverlayPosition: WallpaperClockOverlayPosition,
@@ -200,6 +202,14 @@ internal fun WallpaperRotationSettingsSection(
             valueRange = 0f..100f,
             steps = 9,
             onValueChange = { viewModel.setAutoWallpaperDarkenPercent(it.roundToInt()) },
+        )
+        SettingsToggle(
+            icon = Icons.Default.Lock,
+            title = stringResource(R.string.settings_wp_position_lock_title),
+            subtitle = stringResource(R.string.settings_wp_position_lock_subtitle),
+            checked = wallpaperPositionLocked,
+            onCheckedChange = viewModel::setWallpaperPositionLocked,
+            searchAliases = setOf("scroll", "pan", "zoom", "parallax"),
         )
         SettingsToggle(
             icon = Icons.Default.Schedule,

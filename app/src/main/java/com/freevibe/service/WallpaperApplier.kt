@@ -70,6 +70,32 @@ internal fun centeredFillCrop(sourceWidth: Int, sourceHeight: Int, screenWidth: 
     }
 }
 
+const val WALLPAPER_POSITION_PREFS_NAME = "freevibe_wallpaper_position"
+const val WALLPAPER_POSITION_LOCK_PREF = "locked"
+
+internal fun isWallpaperPositionLocked(context: Context): Boolean =
+    context.getSharedPreferences(WALLPAPER_POSITION_PREFS_NAME, Context.MODE_PRIVATE)
+        .getBoolean(WALLPAPER_POSITION_LOCK_PREF, false)
+
+/**
+ * What [centeredFillCrop] shows of [source], or of the part [within] it, drawn at the screen's own
+ * size. With no picture left past the screen's edges a launcher has nothing to slide.
+ */
+internal fun screenSizedWallpaper(source: Bitmap, screenWidth: Int, screenHeight: Int, within: Rect? = null): Bitmap {
+    val area = within ?: Rect(0, 0, source.width, source.height)
+    val crop = centeredFillCrop(area.width(), area.height(), screenWidth, screenHeight) ?: return source
+    crop.offset(area.left, area.top)
+    // An opaque picture stays opaque, so its saved copy can still be a JPEG.
+    val sized = Bitmap.createBitmap(screenWidth, screenHeight, Bitmap.Config.ARGB_8888, source.hasAlpha())
+    try {
+        Canvas(sized).drawBitmap(source, crop, Rect(0, 0, screenWidth, screenHeight), Paint(Paint.FILTER_BITMAP_FLAG))
+    } catch (t: Throwable) {
+        sized.recycle()
+        throw t
+    }
+    return sized
+}
+
 /** Headers past this point are rare enough that the picture simply gets no crop of ours. */
 internal const val WALLPAPER_HEADER_PEEK_BYTES = 1024 * 1024
 
@@ -206,10 +232,13 @@ class WallpaperApplier @Inject constructor(
                 )
             } ?: MediaTechnicalMetadata(width = sourceWidth, height = sourceHeight)
             val overlayEnabled = isWallpaperClockOverlayEnabled(context)
+            val positionLocked = isWallpaperPositionLocked(context)
+            // A locked wallpaper is cut to the screen below, so there's nothing left for the system to crop.
+            val systemCrop = cropRect.takeUnless { positionLocked }
             // A Fit canvas is already the screen's shape; anything else gets the preview's Fill crop.
             val fillScreen = fitCanvasStyle == null
             val hasPixelTransform = darkenPercent > 0 || nightVariant || fitCanvasStyle != null ||
-                cropRect != null || overlayEnabled
+                cropRect != null || overlayEnabled || positionLocked
             val optimization = decideWallpaperOptimization(
                 metadata = knownMetadata,
                 targetWidth = targetDimensions.first,
@@ -233,13 +262,14 @@ class WallpaperApplier @Inject constructor(
                 fitCanvasStyle?.mode?.preferenceValue.orEmpty(),
                 fitCanvasStyle?.customColor ?: 0,
                 overlayEnabled,
+                positionLocked,
                 targetDimensions.first,
                 targetDimensions.second,
             )
             if (savedOriginal != null) {
                 mediaCopyStore.reusableCopy(savedOriginal.id, optimizationKey)?.let { reusable ->
                     if (streamLocalFile(reusable.file.absolutePath) { input ->
-                            setWallpaperStream(input, cropRect, fillScreen, target)
+                            setWallpaperStream(input, systemCrop, fillScreen, target)
                         }
                     ) {
                         return@runCatching Unit
@@ -276,6 +306,14 @@ class WallpaperApplier @Inject constructor(
                     bitmap.recycle()
                     bitmap = fitted
                 }
+                if (positionLocked && fitCanvasStyle == null) {
+                    val (screenWidth, screenHeight) = targetDimensions
+                    val sized = screenSizedWallpaper(bitmap, screenWidth, screenHeight, cropRect)
+                    if (sized !== bitmap) {
+                        bitmap.recycle()
+                        bitmap = sized
+                    }
+                }
                 val overlayBitmap = bitmapWithWallpaperClockOverlay(context, bitmap)
                 if (overlayBitmap !== bitmap) {
                     bitmap.recycle()
@@ -305,10 +343,10 @@ class WallpaperApplier @Inject constructor(
                         }
                     }
                     streamLocalFile(prepared.file.absolutePath) { input ->
-                        setWallpaperStream(input, cropRect, fillScreen, target)
+                        setWallpaperStream(input, systemCrop, fillScreen, target)
                     }
                 } else {
-                    val crop = cropRect ?: if (fillScreen) {
+                    val crop = systemCrop ?: if (fillScreen) {
                         val (screenWidth, screenHeight) = targetDimensions
                         centeredFillCrop(bitmap.width, bitmap.height, screenWidth, screenHeight)
                     } else {
@@ -404,9 +442,12 @@ class WallpaperApplier @Inject constructor(
         fitCanvasStyle: FitCanvasStyle? = null,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val fittedBitmap = fitCanvasStyle?.let { style ->
-                val (targetWidth, targetHeight) = getScreenDimensions()
-                FitCanvasRenderer.render(bitmap, targetWidth, targetHeight, style).bitmap
+            val (targetWidth, targetHeight) = getScreenDimensions()
+            val fittedBitmap = when {
+                fitCanvasStyle != null -> FitCanvasRenderer.render(bitmap, targetWidth, targetHeight, fitCanvasStyle).bitmap
+                isWallpaperPositionLocked(context) ->
+                    screenSizedWallpaper(bitmap, targetWidth, targetHeight).takeIf { it !== bitmap }
+                else -> null
             }
             val sourceBitmap = fittedBitmap ?: bitmap
             val overlayBitmap = bitmapWithWallpaperClockOverlay(context, sourceBitmap)

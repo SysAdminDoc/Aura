@@ -1284,6 +1284,8 @@
     <string name="settings_wp_night_variant_title">Automatic dark/OLED variant</string>
     <string name="settings_wp_night_variant_on_subtitle">Black-point darkening follows system dark mode or the scheduler night window</string>
     <string name="settings_wp_night_variant_off_subtitle">Keep applied and rotated wallpapers identical in light and dark modes</string>
+    <string name="settings_wp_position_lock_title">Lock wallpaper position</string>
+    <string name="settings_wp_position_lock_subtitle">Cuts each wallpaper you set from now on to your exact screen size, so it doesn\'t slide when you swipe between home screens. Aura\'s live wallpapers never slide. Some launchers still zoom or shift a wallpaper themselves, and that depends on the launcher.</string>
     <string name="settings_wp_clock_overlay_title">Clock and date overlay</string>
     <string name="settings_wp_clock_overlay_on_subtitle">Shows localized time or date on new static applications and supported live wallpapers</string>
     <string name="settings_wp_clock_overlay_off_subtitle">Keep applied wallpapers clean with no overlay rendering</string>

@@ -82,6 +82,8 @@
     <string name="settings_search_matches_title">匹配的设置</string>
     <string name="settings_storage_calculating">正在计算…</string>
 
+    <string name="settings_wp_position_lock_title">锁定壁纸位置</string>
+    <string name="settings_wp_position_lock_subtitle">之后设置的壁纸会裁剪成屏幕的实际尺寸，左右切换主屏幕时不会滑动。Aura 的动态壁纸本来就不会滑动。有些桌面启动器仍会自行缩放或移动壁纸，这取决于启动器。</string>
     <string name="settings_wp_clock_overlay_title">时钟和日期叠加层</string>
     <string name="settings_wp_clock_overlay_on_subtitle">在新设置的静态壁纸和支持的动态壁纸上显示本地化时间或日期</string>
     <string name="settings_wp_clock_overlay_off_subtitle">保持已应用的壁纸整洁，不渲染叠加内容</string>

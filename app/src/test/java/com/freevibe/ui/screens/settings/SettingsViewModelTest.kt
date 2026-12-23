@@ -678,6 +678,7 @@ class SettingsViewModelTest {
             every { prefs.soundProfilesEnabled } returns flowOf(false)
             every { prefs.liveWallpaperDimEnabled } returns flowOf(false)
             every { prefs.liveWallpaperColorsEnabled } returns flowOf(true)
+            every { prefs.wallpaperPositionLocked } returns flowOf(false)
             every { prefs.wallpaperClockOverlayEnabled } returns flowOf(false)
             every { prefs.wallpaperClockOverlayMode } returns flowOf("time_and_date")
             every { prefs.wallpaperClockOverlayPosition } returns flowOf("bottom_right")

@@ -310,6 +310,7 @@ fun SettingsScreen(
                 wallpaperSearchReachable = wallpaperSearchReachable,
                 wallpaperHistoryCount = wallpaperHistory.size,
                 rotationExclusionCount = rotationExclusionControls.exclusionCount,
+                wallpaperPositionLocked = wallpaperPositionLocked,
                 wallpaperClockOverlayEnabled = wallpaperClockOverlayEnabled,
                 wallpaperClockOverlayMode = wallpaperClockOverlayMode,
                 wallpaperClockOverlayPosition = wallpaperClockOverlayPosition,

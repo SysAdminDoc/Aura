@@ -85,6 +85,7 @@ internal data class SettingsScreenState(
     val soundProfilesEnabled: Boolean,
     val liveWallpaperDimEnabled: Boolean,
     val liveWallpaperColorsEnabled: Boolean,
+    val wallpaperPositionLocked: Boolean,
     val wallpaperClockOverlayEnabled: Boolean,
     val wallpaperClockOverlayMode: WallpaperClockOverlayMode,
     val wallpaperClockOverlayPosition: WallpaperClockOverlayPosition,
@@ -210,6 +211,7 @@ internal fun rememberSettingsScreenState(
     val soundProfilesEnabled by viewModel.soundProfilesEnabled.collectAsStateWithLifecycle()
     val liveWallpaperDimEnabled by viewModel.liveWallpaperDimEnabled.collectAsStateWithLifecycle()
     val liveWallpaperColorsEnabled by viewModel.liveWallpaperColorsEnabled.collectAsStateWithLifecycle()
+    val wallpaperPositionLocked by viewModel.wallpaperPositionLocked.collectAsStateWithLifecycle()
     val wallpaperClockOverlayEnabled by viewModel.wallpaperClockOverlayEnabled.collectAsStateWithLifecycle()
     val wallpaperClockOverlayMode by viewModel.wallpaperClockOverlayMode.collectAsStateWithLifecycle()
     val wallpaperClockOverlayPosition by viewModel.wallpaperClockOverlayPosition.collectAsStateWithLifecycle()
@@ -338,6 +340,7 @@ internal fun rememberSettingsScreenState(
         soundProfilesEnabled = soundProfilesEnabled,
         liveWallpaperDimEnabled = liveWallpaperDimEnabled,
         liveWallpaperColorsEnabled = liveWallpaperColorsEnabled,
+        wallpaperPositionLocked = wallpaperPositionLocked,
         wallpaperClockOverlayEnabled = wallpaperClockOverlayEnabled,
         wallpaperClockOverlayMode = WallpaperClockOverlayMode.fromPreference(wallpaperClockOverlayMode),
         wallpaperClockOverlayPosition = WallpaperClockOverlayPosition.fromPreference(wallpaperClockOverlayPosition),
