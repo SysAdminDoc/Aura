@@ -47,6 +47,7 @@ import com.freevibe.service.ContactRingtoneBackupManager
 import com.freevibe.service.ContactRingtoneNotKeptException
 import com.freevibe.service.ContactRingtoneService
 import com.freevibe.service.contactEditorUri
+import com.freevibe.service.downloadHistoryId
 import com.freevibe.service.SoundApplier
 import com.freevibe.service.SoundUrlResolver
 import com.freevibe.service.fetch
@@ -61,6 +62,7 @@ import javax.inject.Inject
 import com.freevibe.data.model.SoundAction
 import com.freevibe.data.model.SoundActionDecision
 import com.freevibe.data.model.soundLicenseCapabilities
+import com.freevibe.data.model.stableKey
 import com.freevibe.util.displayMessage
 import com.freevibe.util.tryStartActivity
 
@@ -222,7 +224,14 @@ class ContactPickerViewModel @Inject constructor(
                 _state.update { it.copy(isApplying = false, applyingContactId = null, error = context.getString(R.string.contact_picker_no_file)) }
                 return@launch
             }
-            soundUrlResolver.fetch(context, sound, dlUrl) { soundApplier.downloadOnly(it, sound.name, ContentType.RINGTONE) }
+            soundUrlResolver.fetch(context, sound, dlUrl) {
+                soundApplier.downloadOnly(
+                    url = it,
+                    fileName = sound.name,
+                    type = ContentType.RINGTONE,
+                    savedOriginalId = downloadHistoryId("SOUND", sound.stableKey()),
+                )
+            }
                 .onSuccess { uri ->
                     val readBackUri = _state.value.selectedContactUri.takeIf { contact?.id == contactId }
                     contactService.setContactRingtone(contactId, uri, readBackUri)

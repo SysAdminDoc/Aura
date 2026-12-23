@@ -5,6 +5,7 @@ import android.net.Uri
 import com.freevibe.data.model.ContentType
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Sound
+import com.freevibe.data.model.stableKey
 import com.freevibe.data.remote.toFavoriteEntity
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.service.BundledContentProvider
@@ -12,6 +13,7 @@ import com.freevibe.service.ContactRingtoneBackupManager
 import com.freevibe.service.ContactRingtoneService
 import com.freevibe.service.SoundUrlResolver
 import com.freevibe.service.SoundApplier
+import com.freevibe.service.downloadHistoryId
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -143,7 +145,15 @@ class ContactPickerViewModelTest {
         coEvery { contactService.getContact(any()) } returns contact
         every { contactService.getDndGuidance(contact) } returns com.freevibe.service.ContactDndGuidance.NONE
         coEvery { soundUrlResolver.resolve(sound) } returns sound.downloadUrl
-        coEvery { soundApplier.downloadOnly(sound.downloadUrl, sound.name, ContentType.RINGTONE) } returns
+        coEvery {
+            soundApplier.downloadOnly(
+                sound.downloadUrl,
+                sound.name,
+                ContentType.RINGTONE,
+                // What a pattern picked for this sound is stored under.
+                savedOriginalId = downloadHistoryId("SOUND", sound.stableKey()),
+            )
+        } returns
             Result.success(mockk<Uri>())
         coEvery { contactService.setContactRingtone(42L, any(), any()) } returns Result.success(Unit)
         coEvery { soundApplier.setDefaultRingtoneSilent() } returns Result.success(Unit)
@@ -195,7 +205,15 @@ class ContactPickerViewModelTest {
         coEvery { contactService.getContact(any()) } returns contact
         every { contactService.getDndGuidance(contact) } returns com.freevibe.service.ContactDndGuidance.NONE
         coEvery { soundUrlResolver.resolve(sound) } returns sound.downloadUrl
-        coEvery { soundApplier.downloadOnly(sound.downloadUrl, sound.name, ContentType.RINGTONE) } returns
+        coEvery {
+            soundApplier.downloadOnly(
+                sound.downloadUrl,
+                sound.name,
+                ContentType.RINGTONE,
+                // What a pattern picked for this sound is stored under.
+                savedOriginalId = downloadHistoryId("SOUND", sound.stableKey()),
+            )
+        } returns
             Result.success(saved)
         coEvery { contactService.setContactRingtone(42L, any(), any()) } returns Result.success(Unit)
         val viewModel = ContactPickerViewModel(

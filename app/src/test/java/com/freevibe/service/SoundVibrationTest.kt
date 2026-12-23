@@ -21,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -136,6 +137,26 @@ class SoundVibrationTest {
 
         assertEquals(Uri.parse(PUBLISHED), applied.getOrThrow())
         assertEquals(SoundVibration.TRIPLE_TAP, vibrations.patternFor(PUBLISHED))
+    }
+
+    @Test
+    fun `a sound saved for a contact carries its pattern to the new file`() = runTest {
+        val vibrations = SoundVibrations(context, prefs)
+        vibrations.save("saved-7", SoundVibration.TRIPLE_TAP)
+        val media = Robolectric.setupContentProvider(DownloadManagerActiveTest.FakeMediaProvider::class.java, "media")
+        val http = ScriptedHttp()
+        http.enqueue { it.answer(200, "OggS".toByteArray() + ByteArray(60)) }
+        val applier = SoundApplier(context, http.client(), prefs, mockk(), mockk(), mockk())
+
+        val saved = applier.downloadOnly(
+            "https://sounds.example/bell.ogg",
+            "Bell",
+            ContentType.RINGTONE,
+            savedOriginalId = "saved-7",
+        ).getOrThrow()
+
+        assertEquals(setOf(saved), media.rows.keys.toSet())
+        assertEquals(SoundVibration.TRIPLE_TAP, vibrations.patternFor(saved.toString()))
     }
 
     private companion object {

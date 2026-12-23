@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.freevibe.data.model.ContentType
+import com.freevibe.data.model.stableKey
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -39,19 +40,27 @@ class ContactRingtoneSoundRestorerTest {
         assertNull(restorer.resolve(entry, downloadAllowance = 0))
 
         coVerify(exactly = 0) { urls.resolve(any()) }
-        coVerify(exactly = 0) { applier.downloadOnly(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { applier.downloadOnly(any(), any(), any(), any(), any()) }
     }
 
     @Test
     fun `a download is held to the allowance the restore gave it`() = runTest {
         val saved = Uri.parse("content://media/external/audio/media/77")
         coEvery { urls.resolve(any()) } returns tone.downloadUrl
-        coEvery { applier.downloadOnly(any(), any(), any(), any()) } returns Result.success(saved)
+        coEvery { applier.downloadOnly(any(), any(), any(), any(), any()) } returns Result.success(saved)
 
         val ringtone = restorer.resolve(entry, downloadAllowance = 5_000)
 
         assertEquals(saved.toString(), ringtone?.uri)
         assertEquals(true, ringtone?.savedNow)
-        coVerify(exactly = 1) { applier.downloadOnly(tone.downloadUrl, tone.name, ContentType.RINGTONE, 5_000L) }
+        coVerify(exactly = 1) {
+            applier.downloadOnly(
+                tone.downloadUrl,
+                tone.name,
+                ContentType.RINGTONE,
+                5_000L,
+                downloadHistoryId("SOUND", tone.stableKey()),
+            )
+        }
     }
 }

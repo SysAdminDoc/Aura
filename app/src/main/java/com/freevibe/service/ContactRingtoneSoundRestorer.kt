@@ -9,6 +9,7 @@ import com.freevibe.data.model.ContentType
 import com.freevibe.data.model.Sound
 import com.freevibe.data.model.SoundAction
 import com.freevibe.data.model.soundLicenseCapabilities
+import com.freevibe.data.model.stableKey
 import com.freevibe.util.rethrowIfCancelled
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,13 @@ class ContactRingtoneSoundRestorer @Inject constructor(
         if (!sound.soundLicenseCapabilities().canUse(SoundAction.APPLY)) return null
         val url = soundUrlResolver.resolve(sound)?.takeIf { it.isNotBlank() } ?: return null
         val saved = soundUrlResolver.fetch(context, sound, url) {
-            soundApplier.downloadOnly(it, sound.name, ContentType.RINGTONE, maxBytes = downloadAllowance)
+            soundApplier.downloadOnly(
+                url = it,
+                fileName = sound.name,
+                type = ContentType.RINGTONE,
+                maxBytes = downloadAllowance,
+                savedOriginalId = downloadHistoryId("SOUND", sound.stableKey()),
+            )
         }.getOrNull() ?: return null
         return ResolvedContactRingtone(saved.toString(), savedNow = true, bytes = sizeOf(saved))
     }

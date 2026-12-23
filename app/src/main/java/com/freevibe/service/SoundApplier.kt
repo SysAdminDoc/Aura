@@ -137,17 +137,21 @@ class SoundApplier @Inject constructor(
 
     /**
      * Save audio without applying - just download to storage. [maxBytes] lowers the size ceiling
-     * for a caller with less than that to spend, and never raises it.
+     * for a caller with less than that to spend, and never raises it. The pattern picked for the sound,
+     * under [savedOriginalId] or its address, goes with the new file.
      */
     suspend fun downloadOnly(
         url: String,
         fileName: String,
         type: ContentType,
         maxBytes: Long = MAX_APPLY_BYTES,
+        savedOriginalId: String? = null,
     ): Result<Uri> = withContext(Dispatchers.IO) {
         runCatching {
-            saveUrlToMediaStore(fileName.replace(SANITIZE_REGEX, "_"), type, url, maxBytes)
+            val uri = saveUrlToMediaStore(fileName.replace(SANITIZE_REGEX, "_"), type, url, maxBytes)
                 ?: throw IllegalStateException("Failed to save audio to MediaStore")
+            copyVibration(from = listOfNotNull(savedOriginalId, url), to = uri)
+            uri
         }.onFailure { it.rethrowIfCancelled() }
     }
 
