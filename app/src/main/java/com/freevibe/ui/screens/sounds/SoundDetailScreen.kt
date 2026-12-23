@@ -359,8 +359,9 @@ fun SoundDetailScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             val containerWidthDp = with(LocalDensity.current) { constraints.maxWidth.toDp() }
+            val actionsWidthDp = (containerWidthDp - (SOUND_DETAIL_HORIZONTAL_PADDING_DP * 2).dp).value.toInt()
             val useStackedActions = shouldStackSoundActions(
-                availableWidthDp = (containerWidthDp - (SOUND_DETAIL_HORIZONTAL_PADDING_DP * 2).dp).value.toInt(),
+                availableWidthDp = actionsWidthDp,
                 itemCount = 4,
                 minItemWidthDp = SOUND_SECONDARY_ACTION_MIN_WIDTH_DP,
                 fontScale = fontScale,
@@ -563,7 +564,7 @@ fun SoundDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    maxItemsInEachRow = 2,
+                    maxItemsInEachRow = stackedSoundActionsPerRow(actionsWidthDp, fontScale),
                 ) {
                     SecondarySoundAction(stringResource(R.string.sound_detail_trim), Icons.Default.ContentCut, Modifier.weight(1f).widthIn(min = 136.dp), enabled = canEditSound) {
                         runSoundAction(SoundAction.EDIT, editSoundTitle) { onEdit(s) }

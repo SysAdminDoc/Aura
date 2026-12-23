@@ -19,7 +19,7 @@ class SoundDetailScreenPolishTest {
         assertTrue(source.contains("LocalDensity.current.fontScale"))
         assertTrue(source.contains("shouldStackSoundActions("))
         assertTrue(source.contains("val useStackedActions"))
-        assertTrue(source.contains("maxItemsInEachRow = 2"))
+        assertTrue(source.contains("maxItemsInEachRow = stackedSoundActionsPerRow("))
         assertTrue(source.contains("heightIn(min = 48.dp)"))
         assertTrue(source.contains("heightIn(min = 64.dp)"))
         assertTrue(source.contains("maxLines = 2"))
