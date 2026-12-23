@@ -10,6 +10,13 @@ import java.util.Locale
 // -- Unified content types --
 
 enum class ContentSource { WALLHAVEN, PICSUM, BING, WIKIMEDIA, INTERNET_ARCHIVE, REDDIT, NASA, FREESOUND, JAMENDO, AUDIUS, CCMIXTER, LOCAL, YOUTUBE, PEXELS, PIXABAY, KLIPY, SOUNDCLOUD, COMMUNITY, BUNDLED, AI_GENERATED, OPEN_METEO, LEMMY, TIKTOK, PROCEDURAL, SELF_HOSTED }
+/**
+ * Items only this phone can show. Nobody else could vote on one, moderate it or look into a report
+ * about it, and its id can be a hash of a private address, so nothing about it leaves the phone.
+ */
+val ContentSource.isPrivateToPhone: Boolean
+    get() = this == ContentSource.LOCAL || this == ContentSource.PROCEDURAL || this == ContentSource.SELF_HOSTED
+
 enum class ContentType { WALLPAPER, LIVE_WALLPAPER, RINGTONE, NOTIFICATION, ALARM }
 enum class WallpaperTarget { HOME, LOCK, BOTH }
 

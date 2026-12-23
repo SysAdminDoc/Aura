@@ -226,6 +226,11 @@ class WallpaperLicensePolicyTest {
     }
 
     @Test
+    fun `a pattern Aura drew says where it came from`() {
+        assertEquals("Made in Aura", normalizeWallpaperLicense(ContentSource.PROCEDURAL, ""))
+    }
+
+    @Test
     fun `legacy picsum record stays attribution only`() {
         val capabilities = wallpaper(
             source = ContentSource.PICSUM,

@@ -73,6 +73,7 @@ import com.freevibe.data.model.FavoriteIdentity
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.favoriteIdentity
+import com.freevibe.data.model.isPrivateToPhone
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.model.shouldShowCommunityContent
 import com.freevibe.data.repository.matchesHiddenIds
@@ -191,7 +192,7 @@ fun WallpapersScreen(
     val wallpaperIds = remember(feedWallpapers, communityProviderEnabled, communityGuidelinesAccepted) {
         if (communityProviderEnabled && communityGuidelinesAccepted) {
             // Votes are for pictures other people can see.
-            feedWallpapers.filter { it.source != ContentSource.SELF_HOSTED }.map { it.stableKey() }
+            feedWallpapers.filterNot { it.source.isPrivateToPhone }.map { it.stableKey() }
         } else {
             emptyList()
         }

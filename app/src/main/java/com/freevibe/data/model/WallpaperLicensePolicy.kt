@@ -144,6 +144,7 @@ fun normalizeWallpaperLicense(source: ContentSource, license: String): String {
     if (source == ContentSource.COMMUNITY && raw.isBlank()) return "User Upload"
     if (source == ContentSource.AI_GENERATED && raw.isBlank()) return "AI Generated"
     if (source == ContentSource.LOCAL && raw.isBlank()) return "Local User Content"
+    if (source == ContentSource.PROCEDURAL && raw.isBlank()) return "Made in Aura"
     if (raw.isBlank()) return WALLPAPER_UNKNOWN_LICENSE
 
     val key = raw.uppercase(Locale.ROOT)

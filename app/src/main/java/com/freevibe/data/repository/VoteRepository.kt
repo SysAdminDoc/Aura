@@ -3,6 +3,8 @@ package com.freevibe.data.repository
 import android.content.Context
 import android.util.Log
 import com.freevibe.data.local.PreferencesManager
+import com.freevibe.data.model.ContentSource
+import com.freevibe.data.model.isPrivateToPhone
 import com.freevibe.service.CommunityIdentityProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
@@ -38,6 +40,15 @@ private const val HIDDEN_LABELS_KEY = "hidden_labels"
 
 internal fun sanitizeVoteKey(id: String): String =
     id.replace(FIREBASE_KEY_REGEX, "_")
+
+/** True for a [com.freevibe.data.model.stableKey] whose item only this phone has. */
+internal fun isPrivateContentId(contentId: String): Boolean {
+    val source = contentId.split("::", limit = 3).takeIf { it.size == 3 }?.get(1) ?: return false
+    return ContentSource.entries.any { it.name == source && it.isPrivateToPhone }
+}
+
+/** An admin's Hide reaches everyone, except for an item nobody else can see. */
+internal fun mayModerate(contentId: String, isAdmin: Boolean): Boolean = isAdmin && !isPrivateContentId(contentId)
 
 /** Public per-item counts. Rules allow single-row reads and the [TOP_VOTED_MAX_LIMIT] leaderboard query. */
 internal const val VOTE_COUNTS_PATH = "vote_counts"
@@ -405,7 +416,11 @@ class VoteRepository @Inject constructor(
     // ── Voting ──
 
     fun getVoteCount(contentId: String): Flow<Int> = callbackFlow {
-        if (!isCommunityAccessEnabled()) { trySend(0); awaitClose {}; return@callbackFlow }
+        if (isPrivateContentId(contentId) || !isCommunityAccessEnabled()) {
+            trySend(0)
+            awaitClose {}
+            return@callbackFlow
+        }
         if (voteCountsRef == null) { trySend(0); awaitClose {}; return@callbackFlow }
         val stop = observeUpvotes(sanitizeKey(contentId)) { trySend(it) }
         awaitClose { stop() }
@@ -430,7 +445,7 @@ class VoteRepository @Inject constructor(
     }
 
     suspend fun upvote(contentId: String): Boolean {
-        if (!isCommunityAccessEnabled()) return false
+        if (isPrivateContentId(contentId) || !isCommunityAccessEnabled()) return false
         val safeId = sanitizeKey(contentId)
         identityProvider.ensureSignedIn()
         if (hasVoted(safeId, alreadySanitized = true)) return false
@@ -461,7 +476,7 @@ class VoteRepository @Inject constructor(
      * hides it for everyone. [label] names it in the hidden list. Returns true for a hide for everyone.
      */
     suspend fun downvote(contentId: String, label: HiddenItemLabel? = null): Boolean {
-        val moderate = isAdmin && isCommunityAccessEnabled()
+        val moderate = canModerate(contentId)
         if (com.freevibe.BuildConfig.DEBUG) {
             Log.d("VoteRepo", "downvote($contentId) userId=${identityProvider.currentUserId()} moderate=$moderate")
         }
@@ -472,6 +487,9 @@ class VoteRepository @Inject constructor(
         }
         return moderate
     }
+
+    private suspend fun canModerate(contentId: String): Boolean =
+        mayModerate(contentId, isAdmin) && isCommunityAccessEnabled()
 
     /** Local-only hide (regular users) */
     fun hideLocally(contentId: String, label: HiddenItemLabel? = null) {
@@ -538,7 +556,7 @@ class VoteRepository @Inject constructor(
 
     /** Reverse a [downvote]: mirrors its admin/local branch so an accidental hide is undoable. */
     suspend fun undoDownvote(contentId: String) {
-        if (isAdmin && isCommunityAccessEnabled()) moderateUnhide(contentId) else unhideLocally(contentId)
+        if (canModerate(contentId)) moderateUnhide(contentId) else unhideLocally(contentId)
     }
 
     fun isHidden(contentId: String): Boolean =
@@ -551,7 +569,7 @@ class VoteRepository @Inject constructor(
         if (!isCommunityAccessEnabled()) { trySend(emptyMap()); awaitClose {}; return@callbackFlow }
         if (voteCountsRef == null) { trySend(emptyMap()); awaitClose {}; return@callbackFlow }
         val counts = java.util.concurrent.ConcurrentHashMap<String, Int>()
-        val stops = contentIds.take(50).map { id ->
+        val stops = contentIds.filterNot(::isPrivateContentId).take(50).map { id ->
             observeUpvotes(sanitizeKey(id)) { upvotes ->
                 counts[id] = upvotes
                 trySend(counts.toMap())
@@ -604,7 +622,7 @@ class VoteRepository @Inject constructor(
         if (!isCommunityAccessEnabled()) return emptyMap()
         val countsRefInstance = voteCountsRef ?: return emptyMap()
         val legacyRefInstance = legacyVotesRef
-        return collectVoteCounts(contentIds) { id ->
+        return collectVoteCounts(contentIds.filterNot(::isPrivateContentId)) { id ->
             val key = sanitizeKey(id)
             upvotesWithLegacyFallback(
                 readCurrent = {

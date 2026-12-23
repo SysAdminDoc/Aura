@@ -48,6 +48,7 @@ import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperAction
 import com.freevibe.data.model.WallpaperCollectionEntity
 import com.freevibe.data.model.WallpaperTarget
+import com.freevibe.data.model.isPrivateToPhone
 import com.freevibe.data.model.isSourceUnavailable
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.model.rotationIdentity
@@ -284,7 +285,7 @@ fun WallpaperDetailScreen(
     var showDetailsPanel by remember { mutableStateOf(false) }
     val detailsScrollState = rememberScrollState()
     val isGeneratedWallpaper = wp.source == ContentSource.AI_GENERATED
-    val canReportWallpaper = wp.source != ContentSource.LOCAL
+    val canReportWallpaper = !wp.source.isPrivateToPhone
     var canDeleteUpload by remember(wp.stableKey(), communityProviderEnabled) { mutableStateOf(false) }
     LaunchedEffect(wp.stableKey(), communityProviderEnabled) {
         canDeleteUpload = if (communityProviderEnabled) viewModel.canDeleteCommunityWallpaper(wp) else false
@@ -697,7 +698,7 @@ fun WallpaperDetailScreen(
                                     onClick = { openExternalUrl(context, wp.sourcePageUrl, linkFailed) },
                                 )
                             }
-                            if (communityProviderEnabled) {
+                            if (communityProviderEnabled && !wp.source.isPrivateToPhone) {
                                 DetailActionPill(
                                     icon = Icons.Default.ThumbUp,
                                     label = stringResource(R.string.detail_like),

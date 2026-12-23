@@ -11,6 +11,7 @@ import com.freevibe.data.model.CommunityReportReason
 import com.freevibe.data.model.CommunityUploadRights
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Wallpaper
+import com.freevibe.data.model.isPrivateToPhone
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.model.webUrl
 import com.freevibe.data.repository.CommunityBlockRepository
@@ -72,6 +73,7 @@ internal class WallpaperCommunityActions(
     }
 
     fun reportWallpaper(wallpaper: Wallpaper, reason: CommunityReportReason, note: String = "") {
+        if (wallpaper.source.isPrivateToPhone) return
         val isGeneratedWallpaper = wallpaper.source == ContentSource.AI_GENERATED
         if (!isGeneratedWallpaper && communityActionBlocked()) return
         scope.launch {

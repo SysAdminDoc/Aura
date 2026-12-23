@@ -899,6 +899,8 @@ internal fun localizedSourceName(source: String): String {
         "local" -> ContentSource.LOCAL
         "ai_generated" -> ContentSource.AI_GENERATED
         "bundled" -> ContentSource.BUNDLED
+        "procedural" -> ContentSource.PROCEDURAL
+        "self_hosted" -> ContentSource.SELF_HOSTED
         else -> null
     }
     return if (own != null) LocalContext.current.resources.wallpaperSourceName(own) else sourceDisplayName(source)

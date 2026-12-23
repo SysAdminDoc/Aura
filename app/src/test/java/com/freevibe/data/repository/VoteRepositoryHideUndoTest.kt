@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.service.CommunityIdentityProvider
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
@@ -24,14 +25,15 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class VoteRepositoryHideUndoTest {
 
+    private val callable = mockk<CommunityCallableClient>(relaxed = true)
+    private val identity = mockk<CommunityIdentityProvider>(relaxed = true)
+
     private fun newRepository(communityOn: Boolean = true, guidelinesAccepted: Boolean = true): VoteRepository {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = mockk<PreferencesManager>(relaxed = true) {
             every { communityProviderEnabled } returns flowOf(communityOn)
             every { communityGuidelinesAccepted } returns flowOf(guidelinesAccepted)
         }
-        val identity = mockk<CommunityIdentityProvider>(relaxed = true)
-        val callable = mockk<CommunityCallableClient>(relaxed = true)
         return VoteRepository(context, identity, callable, prefs)
     }
 
@@ -67,6 +69,30 @@ class VoteRepositoryHideUndoTest {
             restarted.undoDownvote(id)
             assertFalse("undo brings it back", newRepository(communityOn, guidelinesAccepted).isHidden(id))
         }
+    }
+
+    @Test
+    fun `a Like for a picture only this phone has never reaches the community service`() = runTest {
+        every { identity.currentFirebaseUid() } returns null
+        val repo = newRepository()
+
+        for (source in listOf("SELF_HOSTED", "PROCEDURAL", "LOCAL")) {
+            assertFalse(repo.upvote("WALLPAPER::$source::own-0a1b2c"))
+        }
+        coVerify(exactly = 0) { callable.recordCommunityVote(any()) }
+        coVerify(exactly = 0) { identity.ensureSignedIn() }
+
+        repo.upvote("WALLPAPER::WALLHAVEN::own-0a1b2c")
+        coVerify(exactly = 1) { callable.recordCommunityVote("WALLPAPER::WALLHAVEN::own-0a1b2c") }
+    }
+
+    @Test
+    fun `an admin's Hide stays on the phone for a picture only the phone has`() {
+        assertFalse(mayModerate("WALLPAPER::SELF_HOSTED::own-0a1b2c", isAdmin = true))
+        assertFalse(mayModerate("WALLPAPER::LOCAL::content://media/1", isAdmin = true))
+        assertTrue(mayModerate("WALLPAPER::WALLHAVEN::abc", isAdmin = true))
+        assertTrue("an id with no source in it is a community sound", mayModerate("-Nabc123", isAdmin = true))
+        assertFalse(mayModerate("WALLPAPER::WALLHAVEN::abc", isAdmin = false))
     }
 
     @Test

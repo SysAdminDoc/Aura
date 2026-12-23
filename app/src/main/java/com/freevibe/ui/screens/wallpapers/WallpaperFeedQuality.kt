@@ -124,6 +124,8 @@ internal fun Resources.wallpaperSourceName(source: ContentSource): String = when
     ContentSource.LOCAL -> getString(R.string.wallpaper_source_local)
     ContentSource.AI_GENERATED -> getString(R.string.wallpaper_source_ai)
     ContentSource.BUNDLED -> getString(R.string.sound_shuffle_originals_title)
+    ContentSource.PROCEDURAL -> getString(R.string.settings_dialogs_source_patterns)
+    ContentSource.SELF_HOSTED -> getString(R.string.own_sources_title)
     else -> sourceDisplayName(source)
 }
 
