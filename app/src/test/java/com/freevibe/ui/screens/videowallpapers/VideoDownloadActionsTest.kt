@@ -84,7 +84,6 @@ class VideoDownloadActionsTest {
         videoRemote = VideoRemoteRepository(
             context,
             mockk { every { newCall(any()) } answers { throw IOException("offline") } },
-            mockk(),
         ),
         videoWallpaperStorage = storage,
         sourceMetrics = SourceMetrics(),
