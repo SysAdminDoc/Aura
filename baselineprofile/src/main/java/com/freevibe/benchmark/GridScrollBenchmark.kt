@@ -27,7 +27,7 @@ class GridScrollBenchmark {
     fun soundsScrollWithBaselineProfile() = measureTabScroll("Sounds", swipes = 3)
 
     @Test
-    fun favoritesScrollWithBaselineProfile() = measureTabScroll("Favorites", swipes = 1)
+    fun libraryScrollWithBaselineProfile() = measureTabScroll("Library", swipes = 1)
 
     private fun measureTabScroll(tabLabel: String, swipes: Int) {
         benchmarkRule.measureRepeated(
