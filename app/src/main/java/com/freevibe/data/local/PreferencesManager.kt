@@ -20,7 +20,6 @@ import com.freevibe.data.model.WALLPAPER_PRESENTATION_FILL
 import com.freevibe.data.model.normalizeWallpaperPresentation
 import com.freevibe.data.model.parseOwnSources
 import com.freevibe.data.model.toOwnSourcesJson
-import com.freevibe.data.model.normalized
 import com.freevibe.data.model.hasAcceptedCommunityGuidelinesVersion
 import com.freevibe.service.ADAPTIVE_TINT_ENABLED_PREF
 import com.freevibe.service.ADAPTIVE_TINT_INTENSITY_PREF

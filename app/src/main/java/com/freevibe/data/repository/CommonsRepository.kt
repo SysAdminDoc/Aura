@@ -3,7 +3,6 @@ package com.freevibe.data.repository
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
-import com.freevibe.data.model.isMarkedAdult
 import com.freevibe.data.remote.toWallpaper
 import com.freevibe.data.remote.wikimedia.CommonsAnswer
 import com.freevibe.data.remote.wikimedia.CommonsMember
@@ -117,3 +116,7 @@ private const val COMMONS_HOLD_SECONDS = 60L
 private const val COMMONS_MAX_HOLD_SECONDS = 60 * 60L
 private val COMMONS_BUSY_STATUSES = setOf(429, 503)
 private val COMMONS_BUSY_CODES = listOf("ratelimited", "maxlag", "too-busy")
+
+private val ADULT_TITLE_MARKER = Regex("""(?i)\b(?:nsfw|nsfl|nudes?|nudity|porn\w*|hentai|lewd)\b|\b18\+""")
+
+private fun isMarkedAdult(title: String): Boolean = ADULT_TITLE_MARKER.containsMatchIn(title)

@@ -20,7 +20,6 @@ import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperHistoryEntity
 import com.freevibe.data.model.WallpaperTarget
-import com.freevibe.data.model.presetsOf
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.model.webUrl
 import com.freevibe.data.remote.toWallpaper

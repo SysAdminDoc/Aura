@@ -13,7 +13,6 @@ import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.FitCanvasMode
 import com.freevibe.data.model.FitCanvasPreferences
 import com.freevibe.data.model.FitCanvasStyle
-import com.freevibe.data.model.mergeImported
 import com.freevibe.data.model.LocalMediaStatus
 import com.freevibe.data.model.MEDIA_TYPE_VIDEO
 import com.freevibe.data.model.LocalWallpaperEntity
