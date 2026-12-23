@@ -89,7 +89,7 @@ class BackgroundWorkDiagnosticsReaderTest {
                 uniqueWorkName = DailyWallpaperWorker.WORK_NAME,
                 workInfoStatus = "ENQUEUED=1",
                 lastResult = "retry",
-                lastDeferralReason = "no eligible Bing or Wallhaven daily wallpaper was available",
+                lastDeferralReason = DailyWallpaperWorker.NO_PICTURE_REASON,
             ),
             network = BackgroundNetworkDiagnostics(
                 activeNetworkMetered = true,
@@ -131,7 +131,7 @@ class BackgroundWorkDiagnosticsReaderTest {
                 uniqueWorkName = DailyWallpaperWorker.WORK_NAME,
                 workInfoStatus = "RUNNING=1",
                 lastResult = "retry",
-                lastDeferralReason = "no eligible Bing or Wallhaven daily wallpaper was available",
+                lastDeferralReason = DailyWallpaperWorker.NO_PICTURE_REASON,
             ),
             network = BackgroundNetworkDiagnostics(
                 activeNetworkMetered = false,
@@ -140,7 +140,29 @@ class BackgroundWorkDiagnosticsReaderTest {
         )
 
         assertEquals(
-            "No daily wallpaper was available from Bing or Wallhaven; check enabled providers or wait for the next run.",
+            "None of the sources that are on had a new daily picture. Aura tries again by itself.",
+            hint,
+        )
+    }
+
+    @Test
+    fun backgroundWorkActionHintSaysWhichSourcesTheDailyPictureNeeds() {
+        val hint = backgroundWorkActionHint(
+            row = BackgroundWorkStatusRow(
+                label = "Daily wallpaper notification",
+                uniqueWorkName = DailyWallpaperWorker.WORK_NAME,
+                workInfoStatus = "ENQUEUED=1",
+                lastResult = "deferred",
+                lastDeferralReason = DailyWallpaperWorker.NO_SOURCE_REASON,
+            ),
+            network = BackgroundNetworkDiagnostics(
+                activeNetworkMetered = false,
+                restrictBackgroundStatus = "disabled",
+            ),
+        )
+
+        assertEquals(
+            "Every source of the daily picture is off. Turn on Wikimedia, NASA, Bing or Wallhaven under Advanced external services.",
             hint,
         )
     }

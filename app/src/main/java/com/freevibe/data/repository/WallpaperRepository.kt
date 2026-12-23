@@ -1,6 +1,7 @@
 package com.freevibe.data.repository
 
 import com.freevibe.data.legal.ProviderMediaType
+import com.freevibe.data.legal.dailyPickSources
 import com.freevibe.data.legal.searchReach
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.WallpaperCacheManager
@@ -8,6 +9,7 @@ import com.freevibe.util.rethrowIfCancelled
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
+import com.freevibe.data.model.stableKey
 import com.freevibe.data.remote.bing.BingDailyApi
 import com.freevibe.data.remote.lemmy.LemmyApi
 import com.freevibe.data.remote.lemmy.LemmyPost
@@ -129,6 +131,21 @@ private fun LemmyPost.publishedAt(): Instant? =
 /** Wallhaven writes UTC times with a space in the middle and no zone. */
 private fun WallhavenWallpaper.uploadedAt(): Instant? =
     runCatching { Instant.parse("${createdAt.trim().replace(' ', 'T')}Z") }.getOrNull()
+
+private val WIKIMEDIA_RESIZED_PREFIX = Regex("""^\d+px-""")
+
+/**
+ * Tells one daily pick from another. Wikipedia's picture of the day and Commons give the same photo
+ * different ids, so a Wikimedia picture goes by its file name.
+ */
+fun Wallpaper.dailyPickKey(): String {
+    if (source != ContentSource.WIKIMEDIA) return stableKey()
+    val fileName = fullUrl.substringBefore('?').substringAfterLast('/')
+    return "${source.name}::${fileName.replace(WIKIMEDIA_RESIZED_PREFIX, "")}"
+}
+
+/** One place to look for the picture of the day, and the name [SourceMetrics] knows it by. */
+private class DailyRead(val metric: String, val pictures: suspend () -> SearchResult<Wallpaper>)
 
 internal fun shouldRetryBingHost(error: Throwable): Boolean = when (error) {
     is UnknownHostException,
@@ -645,20 +662,22 @@ class WallpaperRepository @Inject constructor(
         }
         return try {
             sourceMetrics.measure(SOURCE_WIKI_POTD) {
-                val cached = cacheManager.getCached("wiki_potd_today", ContentSource.WIKIMEDIA)
-                if (!cached.isNullOrEmpty()) return@measure cached.first()
                 // The en-featured feed keys entries by UTC date; a device-local date can
                 // 404 for hours each morning in UTC+ timezones.
                 val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
                 val year = String.format(Locale.ROOT, "%04d", cal.get(Calendar.YEAR))
                 val month = String.format(Locale.ROOT, "%02d", cal.get(Calendar.MONTH) + 1)
                 val day = String.format(Locale.ROOT, "%02d", cal.get(Calendar.DAY_OF_MONTH))
+                // Saved under its date, so a copy from last night isn't taken for today's.
+                val cacheKey = "wiki_potd_$year-$month-$day"
+                val cached = cacheManager.getCached(cacheKey, ContentSource.WIKIMEDIA)
+                if (!cached.isNullOrEmpty()) return@measure cached.first()
                 val response = withTimeoutOrNull(8_000L) {
                     wikimediaPotdApi.getFeatured(year, month, day)
                 } ?: throw SocketTimeoutException("Wikipedia POTD request timed out")
                 val wallpaper = response.image?.toWallpaper("$year-$month-$day")
                     ?: return@measure null
-                cacheManager.cache("wiki_potd_today", listOf(wallpaper))
+                cacheManager.cache(cacheKey, listOf(wallpaper))
                 wallpaper
             }
         } catch (e: Exception) {
@@ -730,36 +749,34 @@ class WallpaperRepository @Inject constructor(
         withTimeoutOrNull(8_000L) { lemmyApi.getPosts(communityName = community, page = page) }?.posts
             ?: throw SocketTimeoutException("Lemmy request timed out")
 
-    suspend fun getWallpaperOfTheDay(): Wallpaper? {
-        val bingDegraded = sourceMetrics.isDegraded(SOURCE_BING)
-        val wallhavenDegraded = sourceMetrics.isDegraded(SOURCE_WALLHAVEN)
-
-        if (!bingDegraded) {
-            loadSourceSafely { getBingDaily(page = 1) }
+    /**
+     * Today's picture from the first daily source that's switched on and has one. A source that keeps
+     * failing is asked last. [notAgain] is the [dailyPickKey] of a picture to pass over.
+     */
+    suspend fun getWallpaperOfTheDay(notAgain: String? = null): Wallpaper? {
+        val reads = prefs.providerSetup.first().dailyPickSources()
+            .flatMap(::dailyReads)
+            .sortedBy { sourceMetrics.isDegraded(it.metric) }
+        for (read in reads) {
+            attemptWithin(SEARCH_PER_SOURCE_TIMEOUT_MS, read.pictures).getOrNull()
                 ?.items
-                ?.firstOrNull()
+                ?.firstOrNull { it.dailyPickKey() != notAgain }
                 ?.let { return it }
         }
-
-        if (!wallhavenDegraded) {
-            loadSourceSafely { getWallhaven(page = 1, topRange = "1d") }
-                ?.items
-                ?.firstOrNull()
-                ?.let { return it }
-        }
-
-        // Both degraded — try anyway as last resort
-        if (bingDegraded && wallhavenDegraded) {
-            loadSourceSafely { getBingDaily(page = 1) }
-                ?.items
-                ?.firstOrNull()
-                ?.let { return it }
-            return loadSourceSafely { getWallhaven(page = 1, topRange = "1d") }
-                ?.items
-                ?.firstOrNull()
-        }
-
         return null
+    }
+
+    private fun dailyReads(source: ContentSource): List<DailyRead> = when (source) {
+        ContentSource.WIKIMEDIA -> listOf(
+            DailyRead(SOURCE_WIKI_POTD) { cachedSourceResult(listOfNotNull(getWikipediaPotd()), page = 1) },
+            DailyRead(SOURCE_COMMONS) { getCommonsFeatured() },
+        )
+        ContentSource.NASA -> listOf(
+            DailyRead(SOURCE_APOD) { cachedSourceResult(listOfNotNull(getNasaApod()), page = 1) },
+        )
+        ContentSource.BING -> listOf(DailyRead(SOURCE_BING) { getBingDaily(page = 1) })
+        ContentSource.WALLHAVEN -> listOf(DailyRead(SOURCE_WALLHAVEN) { getWallhaven(page = 1, topRange = "1d") })
+        else -> emptyList()
     }
 
     // -- Pixabay --

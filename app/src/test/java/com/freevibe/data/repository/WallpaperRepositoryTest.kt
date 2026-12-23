@@ -12,7 +12,11 @@ import com.freevibe.data.remote.lemmy.LemmyPost
 import com.freevibe.data.remote.lemmy.LemmyPostListResponse
 import com.freevibe.data.remote.lemmy.LemmyPostView
 import com.freevibe.data.remote.nasa.NasaApodApi
+import com.freevibe.data.remote.nasa.NasaApodEntry
+import com.freevibe.data.remote.wikimedia.WikimediaFeaturedResponse
 import com.freevibe.data.remote.wikimedia.WikimediaPotdApi
+import com.freevibe.data.remote.wikimedia.WikimediaPotdImage
+import com.freevibe.data.remote.wikimedia.WikimediaThumbnail
 import com.freevibe.data.remote.bing.BingImage
 import com.freevibe.data.remote.bing.BingImageResponse
 import com.freevibe.data.remote.pexels.PexelsApi
@@ -492,41 +496,140 @@ class WallpaperRepositoryTest {
     }
 
     @Test
-    fun `getWallpaperOfTheDay prefers Bing daily over Wallhaven`() = runTest {
-        val bingApi = mockk<BingDailyApi>()
-        val wallhavenApi = mockk<WallhavenApi>()
-        coEvery { bingApi.getImages(any(), any(), any(), any(), any()) } returns bingResponse("daily_bing")
+    fun `the daily pick asks Wikimedia, then NASA, Bing and Wallhaven`() = runTest {
+        val potd = pictureOfTheDay("https://upload.wikimedia.org/wikipedia/commons/a/ab/Today.jpg")
+        val commons = mockk<CommonsRepository> {
+            coEvery { getPictures(any(), any()) } returns featuredCommons("Featured.jpg")
+        }
+        val nasa = mockk<NasaApodApi> { coEvery { getEntries(any(), any(), any()) } returns listOf(apodEntry()) }
+        val bing = mockk<BingDailyApi> {
+            coEvery { getImages(any(), any(), any(), any(), any()) } returns bingResponse("daily_bing")
+        }
+        val wallhaven = mockk<WallhavenApi> {
+            coEvery {
+                search(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns wallhavenResponse("daily_wh")
+        }
         val repo = wallpaperRepository(
-            bingApi = bingApi,
-            wallhavenApi = wallhavenApi,
+            wikimediaPotdApi = potd,
+            commons = commons,
+            nasaApodApi = nasa,
+            bingApi = bing,
+            wallhavenApi = wallhaven,
         )
 
-        val result = repo.getWallpaperOfTheDay()
+        assertTrue(repo.getWallpaperOfTheDay()?.id.orEmpty().startsWith("wiki_potd_"))
 
-        assertEquals(ContentSource.BING, result?.source)
-        assertTrue(result?.id.orEmpty().startsWith("bing_20260611_"))
-        coVerify(exactly = 0) {
-            wallhavenApi.search(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        }
+        coEvery { potd.getFeatured(any(), any(), any()) } throws UnknownHostException("dns")
+        assertEquals("commons_Featured.jpg", repo.getWallpaperOfTheDay()?.id)
+
+        coEvery { commons.getPictures(any(), any()) } throws UnknownHostException("dns")
+        assertEquals("nasa_apod_2026-12-23", repo.getWallpaperOfTheDay()?.id)
+
+        coEvery { nasa.getEntries(any(), any(), any()) } throws UnknownHostException("dns")
+        assertEquals(ContentSource.BING, repo.getWallpaperOfTheDay()?.source)
+
+        coEvery { bing.getImages(any(), any(), any(), any(), any()) } throws UnknownHostException("dns")
+        assertEquals("wh_daily_wh", repo.getWallpaperOfTheDay()?.id)
     }
 
     @Test
-    fun `getWallpaperOfTheDay falls back to Wallhaven when Bing is unavailable`() = runTest {
-        val bingApi = mockk<BingDailyApi>()
-        val wallhavenApi = mockk<WallhavenApi>()
-        coEvery { bingApi.getImages(any(), any(), any(), any(), any()) } throws UnknownHostException("dns")
-        coEvery {
-            wallhavenApi.search(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } returns wallhavenResponse("daily_wh")
+    fun `the daily pick only asks sources that are on`() = runTest {
+        val potd = mockk<WikimediaPotdApi>()
+        val commons = mockk<CommonsRepository>()
+        val nasa = mockk<NasaApodApi>()
+        val bing = mockk<BingDailyApi> {
+            coEvery { getImages(any(), any(), any(), any(), any()) } returns bingResponse("daily_bing")
+        }
+
+        val bingOnly = wallpaperRepository(
+            wikimediaPotdApi = potd,
+            commons = commons,
+            nasaApodApi = nasa,
+            bingApi = bing,
+            wikimediaProviderEnabled = false,
+            nasaProviderEnabled = false,
+            wallhavenProviderEnabled = false,
+        )
+        assertEquals(ContentSource.BING, bingOnly.getWallpaperOfTheDay()?.source)
+
+        val metrics = SourceMetrics()
+        val allOff = wallpaperRepository(
+            wikimediaPotdApi = potd,
+            commons = commons,
+            nasaApodApi = nasa,
+            bingApi = bing,
+            sourceMetrics = metrics,
+            wikimediaProviderEnabled = false,
+            nasaProviderEnabled = false,
+            bingProviderEnabled = false,
+            wallhavenProviderEnabled = false,
+        )
+        assertNull(allOff.getWallpaperOfTheDay())
+
+        coVerify(exactly = 0) {
+            potd.getFeatured(any(), any(), any())
+            commons.getPictures(any(), any())
+            nasa.getEntries(any(), any(), any())
+        }
+        coVerify(exactly = 1) { bing.getImages(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `yesterday's picture is passed over, under its Commons id and as a resized copy too`() = runTest {
+        val folder = "https://upload.wikimedia.org/wikipedia/commons"
+        val potd = pictureOfTheDay("$folder/a/ab/Lake.jpg")
+        val commons = mockk<CommonsRepository> {
+            coEvery { getPictures(any(), any()) } returns featuredCommons("Lake.jpg", "Hills.jpg")
+        }
+        val repo = wallpaperRepository(wikimediaPotdApi = potd, commons = commons)
+
+        val yesterday = repo.getWallpaperOfTheDay()?.dailyPickKey()
+
+        assertEquals("commons_Hills.jpg", repo.getWallpaperOfTheDay(notAgain = yesterday)?.id)
+
+        coEvery { potd.getFeatured(any(), any(), any()) } returns
+            featuredFeed("$folder/thumb/a/ab/Lake.jpg/3840px-Lake.jpg")
+        assertEquals("commons_Hills.jpg", repo.getWallpaperOfTheDay(notAgain = yesterday)?.id)
+    }
+
+    @Test
+    fun `a daily source that keeps failing is asked last`() = runTest {
+        val metrics = SourceMetrics()
+        repeat(10) {
+            metrics.recordFailure("wiki_potd", UnknownHostException("dns"))
+            metrics.recordFailure("commons", UnknownHostException("dns"))
+        }
+        val potd = pictureOfTheDay("https://upload.wikimedia.org/wikipedia/commons/a/ab/Today.jpg")
+        val nasa = mockk<NasaApodApi> { coEvery { getEntries(any(), any(), any()) } returns listOf(apodEntry()) }
         val repo = wallpaperRepository(
-            bingApi = bingApi,
-            wallhavenApi = wallhavenApi,
+            wikimediaPotdApi = potd,
+            nasaApodApi = nasa,
+            sourceMetrics = metrics,
+            bingProviderEnabled = false,
+            wallhavenProviderEnabled = false,
         )
 
-        val result = repo.getWallpaperOfTheDay()
+        assertEquals(ContentSource.NASA, repo.getWallpaperOfTheDay()?.source)
 
-        assertEquals(ContentSource.WALLHAVEN, result?.source)
-        assertEquals("wh_daily_wh", result?.id)
+        coEvery { nasa.getEntries(any(), any(), any()) } throws UnknownHostException("dns")
+        assertEquals(ContentSource.WIKIMEDIA, repo.getWallpaperOfTheDay()?.source)
+    }
+
+    @Test
+    fun `Wikipedia's picture is saved under its own day`() = runTest {
+        val cacheManager = mockk<WallpaperCacheManager>(relaxed = true)
+        val repo = wallpaperRepository(
+            wikimediaPotdApi = pictureOfTheDay("https://upload.wikimedia.org/wikipedia/commons/a/ab/Today.jpg"),
+            cacheManager = cacheManager,
+        )
+
+        val picture = checkNotNull(repo.getWikipediaPotd())
+
+        // The id ends with the day the picture was asked for.
+        assertTrue(picture.id, picture.id.matches(Regex("""wiki_potd_\d{4}-\d{2}-\d{2}""")))
+        coVerify { cacheManager.getCached(picture.id, ContentSource.WIKIMEDIA) }
+        coVerify { cacheManager.cache(picture.id, listOf(picture)) }
     }
 
     @Test
@@ -842,6 +945,39 @@ class WallpaperRepositoryTest {
         hasMore = hasMore,
     )
 
+    private fun featuredFeed(address: String) = WikimediaFeaturedResponse(
+        image = WikimediaPotdImage(
+            title = "File:Today.jpg",
+            image = WikimediaThumbnail(source = address, width = 4000, height = 3000),
+        ),
+    )
+
+    private fun pictureOfTheDay(address: String): WikimediaPotdApi = mockk {
+        coEvery { getFeatured(any(), any(), any()) } returns featuredFeed(address)
+    }
+
+    private fun featuredCommons(vararg files: String) = SearchResult(
+        items = files.map { file ->
+            Wallpaper(
+                id = "commons_$file",
+                source = ContentSource.WIKIMEDIA,
+                thumbnailUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/$file/640px-$file",
+                fullUrl = "https://upload.wikimedia.org/wikipedia/commons/a/ab/$file",
+                width = 3000,
+                height = 4000,
+            )
+        },
+        totalCount = files.size,
+        currentPage = 1,
+        hasMore = false,
+    )
+
+    private fun apodEntry() = NasaApodEntry(
+        date = "2026-12-23",
+        mediaType = "image",
+        hdUrl = "https://example.com/galaxy.jpg",
+    )
+
     private fun quietCommons(): CommonsRepository = mockk {
         coEvery { getPictures(any(), any()) } returns SearchResult(emptyList(), 0, 1, false)
     }
@@ -878,6 +1014,8 @@ class WallpaperRepositoryTest {
                 enabled = mapOf(
                     ContentSource.WALLHAVEN to wallhavenProviderEnabled,
                     ContentSource.WIKIMEDIA to wikimediaProviderEnabled,
+                    ContentSource.NASA to nasaProviderEnabled,
+                    ContentSource.BING to bingProviderEnabled,
                     ContentSource.PEXELS to pexelsProviderEnabled,
                     ContentSource.PIXABAY to pixabayProviderEnabled,
                 ),

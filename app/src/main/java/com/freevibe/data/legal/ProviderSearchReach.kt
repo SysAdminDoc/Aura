@@ -48,6 +48,16 @@ fun searchSourcesFor(
     return (filtered + searchable).distinct()
 }
 
+/** Where the picture of the day comes from, in the order they're asked. */
+private val DAILY_PICK_SOURCES =
+    listOf(ContentSource.WIKIMEDIA, ContentSource.NASA, ContentSource.BING, ContentSource.WALLHAVEN)
+
+/** The daily sources that can be asked right now. */
+fun ProviderSetup.dailyPickSources(
+    build: ProviderBuild = currentProviderBuild,
+    channel: ProviderChannel = currentProviderChannel,
+): List<ContentSource> = DAILY_PICK_SOURCES.filter { blockFor(it, build, channel) == null }
+
 /** Sources that only add to a feed; on their own the feed drops them (`keepPexelsVideosAsEnhancement`). */
 private val ENHANCEMENT_ONLY: Map<ProviderMediaType, Set<ContentSource>> = mapOf(
     ProviderMediaType.VIDEO to setOf(ContentSource.PEXELS),

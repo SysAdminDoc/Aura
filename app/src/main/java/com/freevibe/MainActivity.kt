@@ -50,6 +50,9 @@ private const val EXTRA_DAILY_WALLPAPER_THUMB = "daily_wallpaper_thumb"
 private const val EXTRA_DAILY_WALLPAPER_SOURCE = "daily_wallpaper_source"
 private const val EXTRA_DAILY_WALLPAPER_WIDTH = "daily_wallpaper_width"
 private const val EXTRA_DAILY_WALLPAPER_HEIGHT = "daily_wallpaper_height"
+private const val EXTRA_DAILY_WALLPAPER_AUTHOR = "daily_wallpaper_author"
+private const val EXTRA_DAILY_WALLPAPER_LICENSE = "daily_wallpaper_license"
+private const val EXTRA_DAILY_WALLPAPER_PAGE = "daily_wallpaper_page"
 private const val EXTRA_NAVIGATE_TO = "navigate_to"
 internal const val ACTION_SHORTCUT_SEARCH = "com.freevibe.action.SEARCH"
 internal const val ACTION_SHORTCUT_DOWNLOADS = "com.freevibe.action.DOWNLOADS"
@@ -75,6 +78,18 @@ internal fun buildExternalMediaNavigation(media: IngestedExternalMedia): LaunchN
             LaunchNavigation(route = Screen.SoundEditor.createLocalRoute(media.uri))
     }
 
+/** Has the app open on [wallpaper], credit included. */
+internal fun Intent.putLaunchWallpaper(wallpaper: Wallpaper): Intent =
+    putExtra(EXTRA_DAILY_WALLPAPER_ID, wallpaper.id)
+        .putExtra(EXTRA_DAILY_WALLPAPER_URL, wallpaper.fullUrl)
+        .putExtra(EXTRA_DAILY_WALLPAPER_THUMB, wallpaper.thumbnailUrl)
+        .putExtra(EXTRA_DAILY_WALLPAPER_SOURCE, wallpaper.source.name)
+        .putExtra(EXTRA_DAILY_WALLPAPER_WIDTH, wallpaper.width)
+        .putExtra(EXTRA_DAILY_WALLPAPER_HEIGHT, wallpaper.height)
+        .putExtra(EXTRA_DAILY_WALLPAPER_AUTHOR, wallpaper.uploaderName)
+        .putExtra(EXTRA_DAILY_WALLPAPER_LICENSE, wallpaper.license)
+        .putExtra(EXTRA_DAILY_WALLPAPER_PAGE, wallpaper.sourcePageUrl)
+
 internal fun consumeLaunchNavigation(intent: Intent?): LaunchNavigation? {
     val navigation = parseLaunchNavigation(intent)
     intent?.removeExtra(EXTRA_DAILY_WALLPAPER_ID)
@@ -83,6 +98,9 @@ internal fun consumeLaunchNavigation(intent: Intent?): LaunchNavigation? {
     intent?.removeExtra(EXTRA_DAILY_WALLPAPER_SOURCE)
     intent?.removeExtra(EXTRA_DAILY_WALLPAPER_WIDTH)
     intent?.removeExtra(EXTRA_DAILY_WALLPAPER_HEIGHT)
+    intent?.removeExtra(EXTRA_DAILY_WALLPAPER_AUTHOR)
+    intent?.removeExtra(EXTRA_DAILY_WALLPAPER_LICENSE)
+    intent?.removeExtra(EXTRA_DAILY_WALLPAPER_PAGE)
     intent?.removeExtra(EXTRA_NAVIGATE_TO)
     return navigation
 }
@@ -107,6 +125,9 @@ internal fun buildLaunchNavigation(
     sourceName: String? = null,
     width: Int = 0,
     height: Int = 0,
+    uploaderName: String = "",
+    license: String = "",
+    sourcePageUrl: String = "",
 ): LaunchNavigation? {
     val wallpaper = buildLaunchWallpaper(
         wallpaperId = wallpaperId,
@@ -115,6 +136,9 @@ internal fun buildLaunchNavigation(
         sourceName = sourceName,
         width = width,
         height = height,
+        uploaderName = uploaderName,
+        license = license,
+        sourcePageUrl = sourcePageUrl,
     )
 
     val resolvedRoute = wallpaper?.let { Screen.WallpaperDetail.createRoute(it) } ?: route
@@ -142,6 +166,9 @@ internal fun buildLaunchWallpaper(
     sourceName: String? = null,
     width: Int = 0,
     height: Int = 0,
+    uploaderName: String = "",
+    license: String = "",
+    sourcePageUrl: String = "",
 ): Wallpaper? {
     val normalizedThumb = thumbnailUrl.ifBlank { fullUrl }
     return if (!wallpaperId.isNullOrBlank() && fullUrl.isNotBlank() && isAllowedLaunchUrl(fullUrl)) {
@@ -157,6 +184,9 @@ internal fun buildLaunchWallpaper(
             width = width,
             height = height,
             category = "Wallpaper of the Day",
+            uploaderName = uploaderName,
+            license = license,
+            sourcePageUrl = sourcePageUrl.takeIf(::isAllowedLaunchUrl).orEmpty(),
         )
     } else {
         null
@@ -176,6 +206,9 @@ internal fun parseLaunchNavigation(intent: Intent?): LaunchNavigation? {
         sourceName = intent.getStringExtra(EXTRA_DAILY_WALLPAPER_SOURCE),
         width = intent.getIntExtra(EXTRA_DAILY_WALLPAPER_WIDTH, 0),
         height = intent.getIntExtra(EXTRA_DAILY_WALLPAPER_HEIGHT, 0),
+        uploaderName = intent.getStringExtra(EXTRA_DAILY_WALLPAPER_AUTHOR).orEmpty(),
+        license = intent.getStringExtra(EXTRA_DAILY_WALLPAPER_LICENSE).orEmpty(),
+        sourcePageUrl = intent.getStringExtra(EXTRA_DAILY_WALLPAPER_PAGE).orEmpty(),
     )
 }
 

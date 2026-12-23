@@ -36,6 +36,9 @@ internal fun isLiveWallpaperDimEnabled(context: Context): Boolean =
     context.getSharedPreferences(WEATHER_WALLPAPER_PREFS_NAME, Context.MODE_PRIVATE)
         .getBoolean(LIVE_WALLPAPER_DIM_ENABLED_PREF, false)
 const val DAILY_WALLPAPER_ENABLED_PREF = "daily_wallpaper_enabled"
+
+/** The last picture the daily notification announced, so the next one is a different one. */
+const val DAILY_WALLPAPER_LAST_SENT_PREF = "daily_wallpaper_last_sent"
 const val WEATHER_VFX_EFFECT_PREF = "vfx_effect"
 const val TOUCH_EFFECT_STRENGTH_PREF = "touch_effect_strength"
 

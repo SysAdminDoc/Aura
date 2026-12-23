@@ -58,6 +58,7 @@ internal fun SmartLiveWallpaperSettingsSection(
     context: Context,
     viewModel: SettingsViewModel,
     dailyWallpaperEnabled: Boolean,
+    dailyPickUsable: Boolean,
     adaptiveTint: Boolean,
     adaptiveTintIntensity: Float,
     weatherEffects: Boolean,
@@ -93,7 +94,9 @@ internal fun SmartLiveWallpaperSettingsSection(
         SettingsToggle(
             icon = Icons.Default.Today,
             title = stringResource(R.string.settings_smart_daily_wp_title),
-            subtitle = stringResource(R.string.settings_smart_daily_wp_subtitle),
+            subtitle = stringResource(
+                if (dailyPickUsable) R.string.settings_smart_daily_wp_subtitle else R.string.settings_smart_daily_wp_no_source,
+            ),
             checked = dailyWallpaperEnabled,
             onCheckedChange = { enabled ->
                 if (!enabled) {

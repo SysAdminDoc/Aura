@@ -376,6 +376,7 @@ fun SettingsScreen(
                 context = context,
                 viewModel = viewModel,
                 dailyWallpaperEnabled = dailyWallpaperEnabled,
+                dailyPickUsable = dailyPickUsable,
                 adaptiveTint = adaptiveTint,
                 adaptiveTintIntensity = adaptiveTintIntensity,
                 weatherEffects = weatherEffects,

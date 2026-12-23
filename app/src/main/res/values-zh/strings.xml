@@ -1404,6 +1404,9 @@
     <string name="settings_theme_pack_instruction_row">- %1$s</string>
     <string name="settings_smart_daily_wp_title">每日壁纸</string>
     <string name="settings_smart_daily_wp_subtitle">接收每日壁纸推荐通知</string>
+    <string name="settings_smart_daily_wp_no_source">每日图片的来源都已关闭。请在高级外部服务中启用维基共享资源、NASA、Bing 或 Wallhaven。</string>
+    <string name="daily_pick_notification_title">今日壁纸</string>
+    <string name="daily_pick_notification_text">来自 %1$s。点按即可预览。</string>
     <string name="settings_smart_tint_title">时段色调</string>
     <string name="settings_smart_tint_subtitle">日出/日落时使用暖色调，夜间使用冷色调</string>
     <string name="settings_smart_tint_intensity">强度</string>
@@ -2516,7 +2519,7 @@
     <string name="settings_diag_hint_nothing_to_fix">无需处理。上次运行在等待连接，下次运行会自动重试。</string>
     <string name="settings_diag_hint_excluded">请在“设置 &gt; 壁纸轮换 &gt; 轮换排除项”中恢复该项目，然后再次切换主题。</string>
     <string name="settings_diag_hint_no_records">暂时看不到 WorkInfo 记录。请在重启后打开一次 Aura，等到下一个计划时段，然后刷新诊断信息。</string>
-    <string name="settings_diag_hint_no_daily">Bing 和 Wallhaven 都没有可用的每日壁纸。请检查已启用的来源，或等待下次运行。</string>
+    <string name="settings_diag_hint_no_daily">已启用的来源都没有新的每日图片。Aura 会自动重试。</string>
     <string name="settings_diag_hint_originals">Aura Originals 会重试。如果反复失败，问题可能出在资源包的下载、大小、哈希校验或文件写入上。</string>
     <string name="settings_diag_hint_network">请检查网络连接和来源是否可用。WorkManager 会以指数退避方式重试。</string>
     <string name="settings_diag_hint_permission">请查看列出的 Android 权限，授予或更改后刷新诊断信息。</string>

@@ -31,12 +31,14 @@ import kotlinx.coroutines.flow.first
 import com.freevibe.R
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.WallpaperTarget
+import com.freevibe.data.model.toWallpaper
 import com.freevibe.data.repository.WallpaperRepository
 import com.freevibe.data.repository.RotationExclusionRepository
 import com.freevibe.service.RotationNetworkAccess
 import com.freevibe.service.RotationNetworkGate
 import com.freevibe.service.WallpaperApplier
 import com.freevibe.service.WallpaperHistoryManager
+import com.freevibe.putLaunchWallpaper
 import com.freevibe.util.appLaunchIntent
 import com.freevibe.util.tryStartActivity
 import dagger.hilt.EntryPoint
@@ -401,12 +403,7 @@ class OpenCurrentWallpaperAction : ActionCallback {
         }
         val intent = appLaunchIntent(context)
         if (entry != null) {
-            intent.putExtra("daily_wallpaper_id", entry.wallpaperId)
-            intent.putExtra("daily_wallpaper_url", entry.fullUrl)
-            intent.putExtra("daily_wallpaper_thumb", entry.thumbnailUrl)
-            intent.putExtra("daily_wallpaper_source", entry.source)
-            intent.putExtra("daily_wallpaper_width", entry.width)
-            intent.putExtra("daily_wallpaper_height", entry.height)
+            intent.putLaunchWallpaper(entry.toWallpaper())
         }
         openFromWidget(context, intent, "current wallpaper")
     }

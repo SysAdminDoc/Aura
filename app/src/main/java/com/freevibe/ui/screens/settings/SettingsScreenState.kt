@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freevibe.data.legal.ProviderMediaType
 import com.freevibe.data.legal.ProviderSetup
 import com.freevibe.data.legal.blockFor
+import com.freevibe.data.legal.dailyPickSources
 import com.freevibe.data.legal.searchReach
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.LocalWallpaperEntity
@@ -163,6 +164,9 @@ internal data class SettingsScreenState(
 
     /** The user added a source of their own and has it switched on. */
     val ownSourcesUsable: Boolean get() = providerSetup.blockFor(ContentSource.SELF_HOSTED) == null
+
+    /** False when every source of the daily picture is off, so the notification has nothing to send. */
+    val dailyPickUsable: Boolean get() = providerSetup.dailyPickSources().isNotEmpty()
 
     /** A wallpaper search reaches at least one source, which the category browser runs on. */
     val wallpaperSearchReachable: Boolean

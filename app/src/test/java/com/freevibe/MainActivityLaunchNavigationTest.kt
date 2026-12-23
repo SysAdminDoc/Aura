@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import com.freevibe.data.model.ContentSource
+import com.freevibe.data.model.Wallpaper
 import com.freevibe.service.ExternalAutomationGate
 import com.freevibe.service.ExternalMediaKind
 import com.freevibe.service.IngestedExternalMedia
@@ -46,6 +47,39 @@ class MainActivityLaunchNavigationTest {
         assertEquals(1440, wallpaper?.width)
         assertEquals(3200, wallpaper?.height)
         assertEquals("https://example.com/thumb.jpg", wallpaper?.thumbnailUrl)
+    }
+
+    @Test
+    fun `a wallpaper opened from an intent keeps its credit, and the intent only opens it once`() {
+        val picture = Wallpaper(
+            id = "commons_1",
+            source = ContentSource.WIKIMEDIA,
+            thumbnailUrl = "https://upload.wikimedia.org/640px-Lake.jpg",
+            fullUrl = "https://upload.wikimedia.org/Lake.jpg",
+            width = 4000,
+            height = 3000,
+            uploaderName = "Ada Example",
+            license = "CC BY-SA 4.0",
+            sourcePageUrl = "https://commons.wikimedia.org/wiki/File:Lake.jpg",
+        )
+        val intent = Intent().putLaunchWallpaper(picture)
+
+        val opened = consumeLaunchNavigation(intent)?.wallpaper
+
+        assertEquals(picture, opened?.copy(category = ""))
+        assertNull(consumeLaunchNavigation(intent))
+        assertTrue("left in the intent: ${intent.extras?.keySet()}", intent.extras?.isEmpty != false)
+    }
+
+    @Test
+    fun `a source page that isn't https is left out`() {
+        val wallpaper = buildLaunchWallpaper(
+            wallpaperId = "commons_1",
+            fullUrl = "https://upload.wikimedia.org/Lake.jpg",
+            sourcePageUrl = "javascript:alert(1)",
+        )
+
+        assertEquals("", wallpaper?.sourcePageUrl)
     }
 
     @Test

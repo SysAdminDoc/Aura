@@ -268,6 +268,9 @@ internal fun backgroundWorkActionHint(
             batteryGuidance,
         )
     }
+    if (row.lastDeferralReason == DailyWallpaperWorker.NO_SOURCE_REASON) {
+        return uiText(R.string.settings_smart_daily_wp_no_source)
+    }
     if (row.lastResult.equals("deferred", ignoreCase = true)) {
         // The reason line already says what the run is waiting for, and none of the fixes below apply.
         return uiText(R.string.settings_diag_hint_nothing_to_fix)
@@ -285,7 +288,7 @@ internal fun backgroundWorkActionHint(
         )
     }
 
-    if (reason.contains("no eligible bing or wallhaven")) {
+    if (row.lastDeferralReason == DailyWallpaperWorker.NO_PICTURE_REASON) {
         return uiText(R.string.settings_diag_hint_no_daily)
     }
     if (reason.contains("hash") || reason.contains("bundle")) {

@@ -12,24 +12,28 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorker
 import com.freevibe.data.remote.RequestPurpose
 import com.freevibe.data.remote.purpose
-import java.util.Locale
 import androidx.work.*
 import com.freevibe.MainActivity
 import com.freevibe.R
-import com.freevibe.data.model.ContentSource
-import com.freevibe.data.model.Wallpaper
+import com.freevibe.data.legal.dailyPickSources
+import com.freevibe.data.legal.providerDisplayName
+import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.repository.WallpaperRepository
+import com.freevibe.data.repository.dailyPickKey
+import com.freevibe.putLaunchWallpaper
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /**
- * Daily wallpaper notification. Uses Bing Daily first, then Wallhaven toplist
- * as a fallback.
+ * Daily wallpaper notification. The picture comes from the daily sources that are
+ * switched on, and never the one announced last time. With none of them on there is
+ * nothing to wait for, so the run ends without a retry.
  *
  * Unlike [AutoWallpaperWorker], this work keeps its connected-network constraint
  * and has no saved-ahead path, on purpose. It never changes the wallpaper. It
@@ -47,12 +51,19 @@ class DailyWallpaperWorker @AssistedInject constructor(
     private val wallpaperRepository: WallpaperRepository,
     private val okHttpClient: OkHttpClient,
     private val receiptStore: BackgroundWorkReceiptStore,
+    private val prefs: PreferencesManager,
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
         return try {
-            val wallpaper = wallpaperRepository.getWallpaperOfTheDay()
-                ?: return retryReceipt("no eligible Bing or Wallhaven daily wallpaper was available")
+            if (prefs.providerSetup.first().dailyPickSources().isEmpty()) {
+                receiptStore.recordDeferred(WORK_NAME, NO_SOURCE_REASON)
+                return Result.success()
+            }
+            val sent = applicationContext.getSharedPreferences(WEATHER_WALLPAPER_PREFS_NAME, Context.MODE_PRIVATE)
+            val wallpaper = wallpaperRepository
+                .getWallpaperOfTheDay(notAgain = sent.getString(DAILY_WALLPAPER_LAST_SENT_PREF, null))
+                ?: return retryReceipt(NO_PICTURE_REASON)
 
             // Download thumbnail for notification
             val thumbUrl = wallpaper.thumbnailUrl.takeIf { it.startsWith("http") }
@@ -84,29 +95,26 @@ class DailyWallpaperWorker @AssistedInject constructor(
 
                 val intent = Intent(applicationContext, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    putExtra("daily_wallpaper_id", wallpaper.id)
-                    putExtra("daily_wallpaper_url", wallpaper.fullUrl)
-                    putExtra("daily_wallpaper_thumb", wallpaper.thumbnailUrl)
-                    putExtra("daily_wallpaper_source", wallpaper.source.name)
-                    putExtra("daily_wallpaper_width", wallpaper.width)
-                    putExtra("daily_wallpaper_height", wallpaper.height)
+                    putLaunchWallpaper(wallpaper)
                 }
                 val pendingIntent = PendingIntent.getActivity(
                     applicationContext, 0, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
 
-                val sourceName = wallpaper.dailySourceName()
-                val sizeText = if (wallpaper.width > 0 && wallpaper.height > 0) {
-                    "${wallpaper.width}x${wallpaper.height} "
-                } else {
-                    ""
-                }
+                val sourceName = wallpaper.source.providerDisplayName()
+                val size = "${wallpaper.width}x${wallpaper.height}".takeIf { wallpaper.width > 0 && wallpaper.height > 0 }
+                val credit = listOf(wallpaper.uploaderName, wallpaper.license).filter { it.isNotBlank() }
 
                 val notification = NotificationCompat.Builder(applicationContext, NotificationChannels.DAILY_WALLPAPER)
                     .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle("Wallpaper of the Day")
-                    .setContentText("$sourceName daily pick ${sizeText}- tap to preview")
+                    .setContentTitle(applicationContext.getString(R.string.daily_pick_notification_title))
+                    .setContentText(
+                        applicationContext.getString(
+                            R.string.daily_pick_notification_text,
+                            listOfNotNull(sourceName, size).joinToString(", "),
+                        ),
+                    )
                     .setContentIntent(pendingIntent)
                     .setAutoCancel(true)
                     .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -115,12 +123,13 @@ class DailyWallpaperWorker @AssistedInject constructor(
                             setLargeIcon(it)
                             setStyle(NotificationCompat.BigPictureStyle()
                                 .bigPicture(it)
-                                .setSummaryText("$sourceName daily pick"))
+                                .setSummaryText(credit.joinToString(", ").ifEmpty { sourceName }))
                         }
                     }
                     .build()
 
                 NotificationManagerCompat.from(applicationContext).notify(NOTIFICATION_ID, notification)
+                sent.edit().putString(DAILY_WALLPAPER_LAST_SENT_PREF, wallpaper.dailyPickKey()).apply()
             } finally {
                 bitmap?.recycle()
             }
@@ -130,7 +139,7 @@ class DailyWallpaperWorker @AssistedInject constructor(
             receiptStore.recordRetry(
                 uniqueWorkName = WORK_NAME,
                 errorClass = e.javaClass.simpleName,
-                deferralReason = "daily wallpaper worker failed; check Bing/Wallhaven provider availability and network state",
+                deferralReason = "the daily picture couldn't be fetched or announced",
             )
             Result.retry()
         }
@@ -149,16 +158,11 @@ class DailyWallpaperWorker @AssistedInject constructor(
         return Result.retry()
     }
 
-
-    private fun Wallpaper.dailySourceName(): String = when (source) {
-        ContentSource.BING -> "Bing"
-        ContentSource.WALLHAVEN -> "Wallhaven"
-        else -> source.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) }
-    }
-
     companion object {
         const val WORK_NAME = "daily_wallpaper"
         const val NOTIFICATION_ID = 42
+        internal const val NO_SOURCE_REASON = "no daily wallpaper source is on"
+        internal const val NO_PICTURE_REASON = "no source that is on had a new daily picture"
         private const val DAILY_THUMB_MAX_BYTES = 4L * 1024L * 1024L
         private const val DAILY_THUMB_MAX_LONG_EDGE = 1024
 

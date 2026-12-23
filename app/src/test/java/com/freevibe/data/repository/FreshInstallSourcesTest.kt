@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.freevibe.data.legal.ProviderBuild
 import com.freevibe.data.legal.ProviderChannel
 import com.freevibe.data.legal.ProviderMediaType
+import com.freevibe.data.legal.dailyPickSources
 import com.freevibe.data.legal.searchReach
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.WallpaperCacheManager
@@ -24,7 +25,6 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -141,9 +141,14 @@ class FreshInstallSourcesTest {
     }
 
     @Test
-    fun `the daily pick has a source`() = runBlocking {
-        wallhavenAnswers()
+    fun `the daily pick has a source, and it's Commons when Wikipedia has nothing`() = runBlocking {
+        val setup = prefs.providerSetup.first()
+        for (build in ProviderBuild.entries) {
+            val sources = setup.dailyPickSources(build, ProviderChannel.GITHUB)
+            assertEquals("$build", listOf(ContentSource.WIKIMEDIA, ContentSource.NASA), sources.take(2))
+        }
 
-        assertNotNull(repository.getWallpaperOfTheDay())
+        commonsAnswers()
+        assertEquals("commons_0", repository.getWallpaperOfTheDay()?.id)
     }
 }

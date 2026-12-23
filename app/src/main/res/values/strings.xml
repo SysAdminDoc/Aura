@@ -1559,6 +1559,9 @@
     <string name="settings_theme_pack_import_failed">Theme pack import failed: %1$s</string>
     <string name="settings_smart_daily_wp_title">Daily wallpaper</string>
     <string name="settings_smart_daily_wp_subtitle">Get a daily wallpaper recommendation notification</string>
+    <string name="settings_smart_daily_wp_no_source">Every source of the daily picture is off. Turn on Wikimedia, NASA, Bing or Wallhaven under Advanced external services.</string>
+    <string name="daily_pick_notification_title">Wallpaper of the day</string>
+    <string name="daily_pick_notification_text">From %1$s. Tap to preview.</string>
     <string name="settings_smart_tint_title">Time-of-day tint</string>
     <string name="settings_smart_tint_subtitle">Warm tones at sunrise/sunset, cool at night</string>
     <string name="settings_smart_tint_intensity">Intensity</string>
@@ -2738,7 +2741,7 @@
     <string name="settings_diag_hint_nothing_to_fix">Nothing to fix. The last run waited for a connection, and the next one tries again on its own.</string>
     <string name="settings_diag_hint_excluded">Restore the item in Settings &gt; Wallpaper rotation &gt; Rotation exclusions, then change theme again.</string>
     <string name="settings_diag_hint_no_records">No WorkInfo records are visible yet; open Aura once after reboot, wait for the next schedule window, then refresh diagnostics.</string>
-    <string name="settings_diag_hint_no_daily">No daily wallpaper was available from Bing or Wallhaven; check enabled providers or wait for the next run.</string>
+    <string name="settings_diag_hint_no_daily">None of the sources that are on had a new daily picture. Aura tries again by itself.</string>
     <string name="settings_diag_hint_originals">Aura Originals will retry; repeated failures point to a bundle download, size, hash, or file-write validation problem.</string>
     <string name="settings_diag_hint_network">Check connection and provider availability; WorkManager will retry with exponential backoff.</string>
     <string name="settings_diag_hint_permission">Review the listed Android permission, then refresh diagnostics after granting or changing it.</string>

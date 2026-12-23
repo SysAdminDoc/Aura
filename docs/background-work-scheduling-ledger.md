@@ -80,7 +80,7 @@ worker receipts:
 - Battery-not-low, charging, or idle constraints are not met.
 - Location permission or last-known location is missing for weather effects.
 - Notification permission is denied for daily wallpaper notifications.
-- Bing and Wallhaven are both off for daily wallpaper notifications.
+- Every daily picture source (Wikimedia, NASA, Bing, Wallhaven) is off.
 - Expedited quota is exhausted and the work was downgraded to a normal
   WorkRequest.
 - Unique KEEP coalesced a pending one-shot.

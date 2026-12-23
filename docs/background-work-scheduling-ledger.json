@@ -200,7 +200,7 @@
       "cancelTrigger": "Disable daily wallpaper",
       "deferralReasons": [
         "network unavailable",
-        "Bing and Wallhaven both turned off",
+        "every daily picture source turned off",
         "notification permission denied",
         "no eligible daily picture",
         "Doze or App Standby maintenance window delay"
