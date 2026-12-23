@@ -57,11 +57,20 @@ class ProviderNetworkPolicyTest {
                 assertEquals(null, policy.mediaUrlTtlMs)
                 assertEquals(RetryAfterHandling.NONE, policy.retryAfterHandling)
                 assertFalse(policy.allowsAutomaticPrefetch(1))
-                assertFalse(policy.allowsBatchDownload(1))
                 assertTrue(policy.quotaSummary.startsWith("Legacy attribution only."))
                 assertTrue(policy.diagnosticSummary.contains("prefetch blocked"))
-                assertTrue(policy.diagnosticSummary.contains("batch blocked"))
+                if (policy.source != ContentSource.REDDIT) {
+                    assertTrue("${policy.source}", policy.savedMediaHostSuffixes.isEmpty())
+                    assertFalse("${policy.source}", policy.allowsBatchDownload(1))
+                    assertTrue("${policy.source}", policy.diagnosticSummary.contains("batch blocked"))
+                }
             }
+
+        // Files people saved from Reddit still load from redd.it, so a batch of them downloads too.
+        val reddit = providerNetworkPoliciesBySource.getValue(ContentSource.REDDIT)
+        assertEquals(setOf("redd.it"), reddit.savedMediaHostSuffixes)
+        assertTrue(reddit.allowsBatchDownload(10))
+        assertFalse(reddit.allowsBatchDownload(11))
 
         val freesound = providerNetworkPoliciesBySource.getValue(ContentSource.FREESOUND)
         assertSame(freesound, providerNetworkPolicyForSourceKey("freesound"))

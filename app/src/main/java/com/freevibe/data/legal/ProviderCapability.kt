@@ -155,8 +155,9 @@ private val ALL_CHANNELS = setOf(ProviderChannel.GITHUB, ProviderChannel.PLAY)
 private val GITHUB_ONLY = setOf(ProviderChannel.GITHUB)
 
 /**
- * Shorthand for the many sources that are dormant: no feed, no endpoints, no
- * switch, present only so saved records keep their provenance.
+ * Shorthand for the many sources that are dormant: no feed and no switch, present only so saved
+ * records keep their provenance. One whose saved items still load from their own host lists that
+ * host's endpoint in [ProviderCapability.endpointIds].
  */
 private const val LEGACY_PRIORITY = 1_000
 
@@ -170,6 +171,7 @@ private fun legacy(
     source: ContentSource,
     vararg mediaTypes: ProviderMediaType,
     savedItemActions: Set<ProviderAction> = emptySet(),
+    savedMediaEndpointIds: Set<String> = emptySet(),
 ) = ProviderCapability(
     source = source,
     mediaTypes = mediaTypes.toSet(),
@@ -184,7 +186,7 @@ private fun legacy(
     requiresAttribution = true,
     enabledByDefault = false,
     killSwitchKey = null,
-    endpointIds = emptySet(),
+    endpointIds = savedMediaEndpointIds,
 )
 
 val providerCapabilities: List<ProviderCapability> = listOf(
@@ -276,6 +278,7 @@ val providerCapabilities: List<ProviderCapability> = listOf(
             ProviderAction.APPLY,
             ProviderAction.SHARE,
         ),
+        savedMediaEndpointIds = setOf("reddit-saved-media"),
     ),
     ProviderCapability(
         source = ContentSource.NASA,

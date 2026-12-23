@@ -134,18 +134,34 @@ class ProviderCapabilityContractTest {
 
     @Test
     fun `legacy providers expose saved attribution actions only`() {
+        val attributionOnly = setOf(
+            ProviderAction.VIEW_SAVED,
+            ProviderAction.REMOVE_SAVED,
+            ProviderAction.OPEN_SOURCE,
+        )
+        // What people saved from Reddit still loads from redd.it, so those items keep working.
+        val savedRedditItems = setOf(
+            ProviderAction.PREVIEW,
+            ProviderAction.FAVORITE,
+            ProviderAction.DOWNLOAD,
+            ProviderAction.APPLY,
+            ProviderAction.SHARE,
+        )
         providerCapabilities
             .filter { it.lifecycle == ProviderLifecycle.LEGACY }
             .forEach { capability ->
+                val isReddit = capability.source == ContentSource.REDDIT
                 assertEquals(ProviderConfiguration.NONE, capability.configuration)
                 assertEquals(ProviderHealth.OFFLINE, capability.health)
                 assertEquals(
-                    setOf(
-                        ProviderAction.VIEW_SAVED,
-                        ProviderAction.REMOVE_SAVED,
-                        ProviderAction.OPEN_SOURCE,
-                    ),
+                    "${capability.source}",
+                    if (isReddit) attributionOnly + savedRedditItems else attributionOnly,
                     capability.permittedActions,
+                )
+                assertEquals(
+                    "${capability.source}",
+                    if (isReddit) setOf("reddit-saved-media") else emptySet(),
+                    capability.endpointIds,
                 )
             }
     }

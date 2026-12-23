@@ -141,8 +141,8 @@ class VideoWallpapersViewModelTest {
             channel = ProviderChannel.PLAY,
         )
 
-        assertEquals(listOf("reddit", "pexels"), filtered.items.map { it.id })
-        assertEquals(setOf("reddit", "pexels"), filtered.streamUrls.keys)
+        assertEquals(listOf("pexels"), filtered.items.map { it.id })
+        assertEquals(setOf("pexels"), filtered.streamUrls.keys)
     }
 
     @Test

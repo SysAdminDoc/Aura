@@ -32,6 +32,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.Headers
 import okhttp3.Protocol
@@ -71,8 +72,9 @@ class WallpaperRepositoryTest {
         coVerify(exactly = 0) { potd.getFeatured(any(), any(), any()) }
     }
 
+    // Real time: the scripted answers come from OkHttp's own threads, which a virtual clock runs past.
     @Test
-    fun `NASA's picture of the day comes from its new feed without a key`() = runTest {
+    fun `NASA's picture of the day comes from its new feed without a key`() = runBlocking {
         val http = ScriptedHttp().apply { enqueue { it.answer(200, nasaRecording()) } }
         val cache = mockk<WallpaperCacheManager>(relaxed = true) {
             coEvery { getCached(any(), any()) } returns null
@@ -87,8 +89,9 @@ class WallpaperRepositoryTest {
         assertNull(asked.queryParameter("api_key"))
     }
 
+    // Real time: the scripted answers come from OkHttp's own threads, which a virtual clock runs past.
     @Test
-    fun `NASA's videos are left out and the credit and page link are kept`() = runTest {
+    fun `NASA's videos are left out and the credit and page link are kept`() = runBlocking {
         val http = ScriptedHttp().apply { enqueue { it.answer(200, nasaRecording()) } }
 
         val pictures = wallpaperRepository(nasaApodApi = nasaApi(http)).getNasaApodRandom().items

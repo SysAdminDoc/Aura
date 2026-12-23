@@ -418,7 +418,9 @@ def _parse_runtime_registry(source: str) -> dict[str, dict[str, Any]]:
                 "requiresAttribution": True,
                 "enabledByDefault": False,
                 "killSwitchKey": None,
-                "endpointIds": set(),
+                "endpointIds": _string_set(_field_expression(block, "savedMediaEndpointIds"))
+                if "savedMediaEndpointIds" in block
+                else set(),
             }
         )
     ids = [entry["id"] for entry in entries]

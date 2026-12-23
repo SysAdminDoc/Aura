@@ -357,7 +357,7 @@
       "requiresAttribution": true,
       "enabledByDefault": false,
       "killSwitchKey": null,
-      "endpointIds": []
+      "endpointIds": ["reddit-saved-media"]
     },
     {
       "id": "PICSUM",
