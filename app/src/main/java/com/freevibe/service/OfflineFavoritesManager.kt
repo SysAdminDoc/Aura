@@ -36,6 +36,9 @@ class OfflineFavoritesManager @Inject constructor(
         /** Max bytes for a single offline-cached favorite (wallpaper or sound). Prevents one
          *  hostile URL from consuming the entire 512 MB budget in one shot. */
         private const val MAX_PER_FILE_BYTES = 80L * 1024L * 1024L
+
+        /** How long a file may sit here before it counts as one nothing will ever record. */
+        private const val UNRECORDED_FILE_GRACE_MS = 10L * 60L * 1000L
     }
 
     private val offlineDir = File(context.filesDir, "offline_favorites").apply { mkdirs() }
@@ -139,12 +142,15 @@ class OfflineFavoritesManager @Inject constructor(
 
     /** Remove orphaned temp/files and clear stale DB references. */
     suspend fun pruneOrphans() = withContext(Dispatchers.IO) {
+        // A picture being saved right now isn't in the database yet, so a file this new isn't an
+        // orphan. If it really is one, the next start removes it.
+        val newerThan = System.currentTimeMillis() - UNRECORDED_FILE_GRACE_MS
         val favorites = favoriteDao.getAll().first()
         val validPaths = favorites.mapNotNull { it.offlinePath.takeIf { path -> path.isNotBlank() } }.toSet()
 
         offlineDir.listFiles()?.forEach { file ->
-            val shouldDelete = file.extension.equals("tmp", true) || file.absolutePath !in validPaths
-            if (shouldDelete) file.delete()
+            val unrecorded = file.extension.equals("tmp", true) || file.absolutePath !in validPaths
+            if (unrecorded && file.lastModified() < newerThan) file.delete()
         }
 
         favorites

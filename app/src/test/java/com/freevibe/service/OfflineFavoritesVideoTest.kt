@@ -4,10 +4,13 @@ import android.content.Context
 import com.freevibe.data.local.FavoriteDao
 import com.freevibe.data.model.FavoriteEntity
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,5 +57,24 @@ class OfflineFavoritesVideoTest {
         manager.cacheOffline(video.copy(type = "WALLPAPER"), video.thumbnailUrl)
 
         verify(exactly = 1) { client.newCall(any()) }
+    }
+
+    @Test
+    fun `the start-up cleanup leaves a picture that is still being saved`() = runTest {
+        every { dao.getAll() } returns flowOf(emptyList())
+        val manager = OfflineFavoritesManager(context, client, dao)
+        val folder = File(context.filesDir, "offline_favorites")
+        val saving = File(folder, "WALLPAPER__REDDIT__new.png").apply { writeText("new") }
+        val download = File(folder, "WALLPAPER__REDDIT__newer.png.tmp").apply { writeText("part") }
+        val old = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+        val orphan = File(folder, "WALLPAPER__REDDIT__old.png").apply { writeText("old"); setLastModified(old) }
+        val stale = File(folder, "WALLPAPER__REDDIT__older.png.tmp").apply { writeText("part"); setLastModified(old) }
+
+        manager.pruneOrphans()
+
+        assertTrue(saving.exists())
+        assertTrue(download.exists())
+        assertFalse(orphan.exists())
+        assertFalse(stale.exists())
     }
 }
