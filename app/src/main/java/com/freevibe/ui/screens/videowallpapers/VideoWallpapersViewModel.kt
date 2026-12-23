@@ -255,7 +255,7 @@ class VideoWallpapersViewModel @Inject constructor(
     fun getStreamUrl(id: String): String? = streamUrls[id]
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    fun previewMediaSourceFactory() = videoPreviewCache.mediaSourceFactory()
+    fun previewDataSourceFactory() = videoPreviewCache.previewDataSourceFactory()
 
     fun ensureStreamResolved(item: VideoWallpaperItem) {
         if (!canPreviewVideoInCurrentArtifact(item)) {

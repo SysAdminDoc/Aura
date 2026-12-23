@@ -587,10 +587,14 @@ class ReleasePolishContractTest {
     @Test
     fun `video previews keep one fixed size surface active`() {
         val videos = File("src/main/java/com/freevibe/ui/screens/videowallpapers/VideoWallpapersScreen.kt").readText()
+        val players = File("src/main/java/com/freevibe/ui/screens/videowallpapers/VideoPreviewPlayers.kt").readText()
 
-        assertTrue(!videos.contains("RESIZE_MODE_ZOOM"))
-        assertTrue(Regex("RESIZE_MODE_FILL").findAll(videos).count() == 2)
-        assertTrue(Regex("VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING").findAll(videos).count() == 2)
+        // One place builds the players and their view, so the feed and the full-screen preview can't differ.
+        assertTrue(!videos.contains("PlayerView("))
+        assertTrue(!videos.contains("ExoPlayer.Builder("))
+        assertTrue(!players.contains("RESIZE_MODE_ZOOM"))
+        assertTrue(Regex("RESIZE_MODE_FILL").findAll(players).count() == 1)
+        assertTrue(Regex("VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING").findAll(players).count() == 1)
         assertTrue(videos.contains("shouldPreview = immersiveVideoIndex < 0 && item.id == activePreviewId"))
     }
 

@@ -46,7 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.datasource.DefaultDataSource
 import com.freevibe.R
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.DownloadEntity
@@ -91,6 +91,7 @@ import com.freevibe.ui.screens.sounds.DetailWaveform
 import com.freevibe.ui.screens.sounds.PreviewPlaybackStatus
 import com.freevibe.ui.screens.videowallpapers.VideoCard
 import com.freevibe.ui.screens.videowallpapers.VideoWallpaperItem
+import com.freevibe.ui.screens.videowallpapers.rememberVideoPreviewPlayers
 import com.freevibe.ui.screens.wallpapers.WallpaperGrid
 import com.freevibe.ui.screens.wallpapers.WallpaperStateAction
 import com.freevibe.ui.screens.wallpapers.WallpaperStateCard
@@ -407,7 +408,7 @@ private fun SettingsCredentialRecoveryState() {
 @Composable
 private fun VideoWallpapersState() {
     val context = LocalContext.current
-    val mediaSourceFactory = remember(context) { DefaultMediaSourceFactory(context) }
+    val players = rememberVideoPreviewPlayers { DefaultDataSource.Factory(context) }
     RouteColumn {
         Text(stringResource(R.string.nav_videos), style = MaterialTheme.typography.headlineSmall)
         AuraStatusBanner(
@@ -433,7 +434,7 @@ private fun VideoWallpapersState() {
                 contentSource = ContentSource.PIXABAY,
             ),
             streamUrl = null,
-            mediaSourceFactory = mediaSourceFactory,
+            players = players,
             shouldPreview = false,
             isApplying = false,
             onApply = {},

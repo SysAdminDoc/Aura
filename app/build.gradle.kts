@@ -353,12 +353,14 @@ dependencies {
     implementation(libs.coil.network.okhttp)
 
     // Media Playback
+    implementation(libs.media3.common.ktx)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.muxer)
     implementation(libs.media3.session)
     implementation(libs.media3.transformer)
     implementation(libs.media3.ui)
+    implementation(libs.media3.ui.compose)
 
     // WorkManager
     implementation(libs.work.runtime)

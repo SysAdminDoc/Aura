@@ -92,7 +92,7 @@ class VideoItemActionsTest {
                 VideoCard(
                     item = reddit,
                     streamUrl = null,
-                    mediaSourceFactory = mockk(relaxed = true),
+                    players = mockk(relaxed = true),
                     shouldPreview = false,
                     isApplying = false,
                     onApply = {},
@@ -148,7 +148,7 @@ class VideoItemActionsTest {
                 VideoCard(
                     item = reddit,
                     streamUrl = null,
-                    mediaSourceFactory = mockk(relaxed = true),
+                    players = mockk(relaxed = true),
                     shouldPreview = false,
                     isApplying = false,
                     onApply = {},
@@ -186,7 +186,7 @@ class VideoItemActionsTest {
                 VideoCard(
                     item = reddit,
                     streamUrl = null,
-                    mediaSourceFactory = mockk(relaxed = true),
+                    players = mockk(relaxed = true),
                     shouldPreview = false,
                     isApplying = false,
                     onApply = {},
@@ -218,7 +218,7 @@ class VideoItemActionsTest {
                 VideoCard(
                     item = gallery,
                     streamUrl = null,
-                    mediaSourceFactory = mockk(relaxed = true),
+                    players = mockk(relaxed = true),
                     shouldPreview = false,
                     isApplying = false,
                     onApply = {},

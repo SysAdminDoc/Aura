@@ -103,13 +103,16 @@ class AccessibilitySemanticsContractTest {
                 ),
             ),
             SemanticsRequirement(
+                path = "src/main/java/com/freevibe/ui/screens/videowallpapers/VideoPreviewPlayers.kt",
+                tokens = listOf("IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS"),
+            ),
+            SemanticsRequirement(
                 path = "src/main/java/com/freevibe/ui/screens/videowallpapers/VideoWallpapersScreen.kt",
                 tokens = listOf(
                     "stateDescription = videoStateDescription",
                     "clickable(onClickLabel = openVideoPreviewLabel",
                     "contentDescription = openVideoPreviewLabel",
                     "contentDescription = immersivePreviewDescription",
-                    "IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS",
                     "onClick(label = applyVideoLabel",
                     "feedTraversalRoot()",
                     "feedSection(AuraFeedSection.Header)",

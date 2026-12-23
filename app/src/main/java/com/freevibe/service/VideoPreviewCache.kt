@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -13,7 +14,6 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.freevibe.data.legal.isProviderAvailableInCurrentArtifact
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.remote.AURA_USER_AGENT
@@ -100,8 +100,7 @@ class VideoPreviewCache @Inject constructor(
         }
     }
 
-    fun mediaSourceFactory(): DefaultMediaSourceFactory =
-        DefaultMediaSourceFactory(DefaultDataSource.Factory(context, dataSourceFactory))
+    fun previewDataSourceFactory(): DataSource.Factory = DefaultDataSource.Factory(context, dataSourceFactory)
 
     suspend fun prebuffer(cacheKey: String, url: String): Boolean {
         if (!shouldPrebufferVideoPreview(url)) return false

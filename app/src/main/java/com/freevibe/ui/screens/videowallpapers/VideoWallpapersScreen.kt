@@ -45,16 +45,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.MediaSource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImageContent
 import com.freevibe.R
@@ -361,7 +355,7 @@ fun VideoWallpapersScreen(
     }
     var immersiveVideoIndex by rememberSaveable { mutableIntStateOf(-1) }
     var immersiveVideoItems by remember { mutableStateOf<List<VideoWallpaperItem>>(emptyList()) }
-    val previewMediaSourceFactory = remember(viewModel) { viewModel.previewMediaSourceFactory() }
+    val previewPlayers = rememberVideoPreviewPlayers(viewModel::previewDataSourceFactory)
     var showOrientationMenu by remember { mutableStateOf(false) }
     var showFiltersSheet by remember { mutableStateOf(false) }
     val videoFilterCount = remember(state.focusFilter) {
@@ -715,6 +709,15 @@ fun VideoWallpapersScreen(
                                     ?.first
                             }
                         }
+                        if (immersiveVideoIndex < 0) {
+                            VideoPreviewPreload(
+                                players = previewPlayers,
+                                items = visibleItems,
+                                resolvedIds = resolvedIds,
+                                streamUrlFor = viewModel::getStreamUrl,
+                                playingIndex = { visibleItems.indexOfFirst { it.id == activePreviewId } },
+                            )
+                        }
 
                         if (visibleItems.isEmpty()) {
                             // Hides outlive a refresh and a restart, so this state says so and offers the way back.
@@ -754,7 +757,7 @@ fun VideoWallpapersScreen(
                                     VideoCard(
                                         item = item,
                                         streamUrl = resolvedUrl,
-                                        mediaSourceFactory = previewMediaSourceFactory,
+                                        players = previewPlayers,
                                         shouldPreview = immersiveVideoIndex < 0 && item.id == activePreviewId,
                                         isApplying = state.isApplying == item.id,
                                         isDownloading = item.id in state.downloadingIds,
@@ -846,7 +849,7 @@ fun VideoWallpapersScreen(
             items = immersiveVideoItems,
             initialPage = immersiveVideoIndex.coerceIn(0, immersiveVideoItems.lastIndex),
             resolvedIds = resolvedIds,
-            mediaSourceFactory = previewMediaSourceFactory,
+            players = previewPlayers,
             streamUrlFor = viewModel::getStreamUrl,
             onResolve = viewModel::ensureStreamResolved,
             onLoadMore = viewModel::loadMore,
@@ -1204,7 +1207,7 @@ fun SavedVideoPreview(
     val context = LocalContext.current
     // Reading a string off LocalContext is not a composition read. LocalResources is.
     val resources = LocalResources.current
-    val previewMediaSourceFactory = remember(viewModel) { viewModel.previewMediaSourceFactory() }
+    val previewPlayers = rememberVideoPreviewPlayers(viewModel::previewDataSourceFactory)
     // The pages are the rows saved when the preview opened. Removing one here keeps its page, so it
     // can be put straight back.
     val saved = remember {
@@ -1246,7 +1249,7 @@ fun SavedVideoPreview(
         items = items,
         initialPage = items.indexOfFirst { it.id == startId }.coerceAtLeast(0),
         resolvedIds = resolvedIds,
-        mediaSourceFactory = previewMediaSourceFactory,
+        players = previewPlayers,
         streamUrlFor = viewModel::getStreamUrl,
         onResolve = { item -> rowsById[item.id]?.let(viewModel::resolveSavedVideo) },
         // Every saved video is already a page, so there is no next batch to fetch.
@@ -1395,7 +1398,7 @@ private fun VideoImmersivePager(
     items: List<VideoWallpaperItem>,
     initialPage: Int,
     resolvedIds: Set<String>,
-    mediaSourceFactory: MediaSource.Factory,
+    players: VideoPreviewPlayers,
     streamUrlFor: (String) -> String?,
     onResolve: (VideoWallpaperItem) -> Unit,
     onLoadMore: () -> Unit,
@@ -1425,6 +1428,13 @@ private fun VideoImmersivePager(
             items.getOrNull(pagerState.settledPage + 1)?.let(onResolve)
             if (pagerState.settledPage >= items.lastIndex - 2) onLoadMore()
         }
+        VideoPreviewPreload(
+            players = players,
+            items = items,
+            resolvedIds = resolvedIds,
+            streamUrlFor = streamUrlFor,
+            playingIndex = { pagerState.currentPage },
+        )
 
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             VerticalPager(
@@ -1438,7 +1448,7 @@ private fun VideoImmersivePager(
                     item = item,
                     streamUrl = if (item.id in resolvedIds) streamUrlFor(item.id) else null,
                     isActive = page == pagerState.currentPage && !playbackPaused,
-                    mediaSourceFactory = mediaSourceFactory,
+                    players = players,
                     isDownloading = item.id in downloadingIds,
                     onDownload = { onDownload(item) },
                     onShare = { onShare(item) },
@@ -1481,18 +1491,13 @@ private fun VideoImmersivePager(
     }
 }
 
-// Media3 1.11 reclassified experimentalSetDynamicSchedulingEnabled from UnstableApi
-// to ExperimentalApi, so opting into UnstableApi alone no longer covers it.
-@androidx.annotation.OptIn(
-    androidx.media3.common.util.UnstableApi::class,
-    androidx.media3.common.util.ExperimentalApi::class,
-)
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun ImmersiveVideoPage(
     item: VideoWallpaperItem,
     streamUrl: String?,
     isActive: Boolean,
-    mediaSourceFactory: MediaSource.Factory,
+    players: VideoPreviewPlayers,
     isDownloading: Boolean,
     onDownload: () -> Unit,
     onShare: () -> Unit,
@@ -1503,13 +1508,23 @@ private fun ImmersiveVideoPage(
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
     // Reading a string off LocalContext is not a composition read. LocalResources is.
     val resources = LocalResources.current
     val immersivePreviewDescription = stringResource(R.string.a11y_immersive_video_preview, item.title)
     val isAnimatedStream = streamUrl?.isAnimatedImageStream() == true
-    var isBuffering by remember(item.id, streamUrl) { mutableStateOf(streamUrl != null && !isAnimatedStream) }
-    var playbackFailed by remember(item.id, streamUrl) { mutableStateOf(false) }
+    val previewItem = remember(item.id, streamUrl) { previewMediaItem(item, streamUrl) }
+    var isBuffering by remember(previewItem, isActive) { mutableStateOf(previewItem != null) }
+    var playbackFailed by remember(previewItem, isActive) { mutableStateOf(false) }
+    val player = if (previewItem != null && isActive) {
+        rememberVideoPreviewPlayer(
+            players = players,
+            item = previewItem,
+            onBuffering = { isBuffering = it },
+            onFailed = { playbackFailed = true },
+        )
+    } else {
+        null
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -1537,56 +1552,9 @@ private fun ImmersiveVideoPage(
                     }
                 }
             } else {
-                val player = remember(item.id, streamUrl) {
-                    ExoPlayer.Builder(context)
-                        .setMediaSourceFactory(mediaSourceFactory)
-                        .experimentalSetDynamicSchedulingEnabled(true)
-                        .build()
-                        .apply {
-                            setMediaItem(
-                                MediaItem.Builder()
-                                    .setUri(streamUrl)
-                                    .setCustomCacheKey(item.id)
-                                    .build(),
-                            )
-                            repeatMode = Player.REPEAT_MODE_ALL
-                            setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-                            volume = 0f
-                            addListener(VideoPreviewTimer())
-                            prepare()
-                            play()
-                        }
-                }
-                DisposableEffect(player) {
-                    val listener = object : Player.Listener {
-                        override fun onPlaybackStateChanged(playbackState: Int) {
-                            isBuffering = playbackState == Player.STATE_IDLE || playbackState == Player.STATE_BUFFERING
-                        }
-
-                        override fun onPlayerError(error: PlaybackException) {
-                            isBuffering = false
-                            playbackFailed = true
-                        }
-                    }
-                    player.addListener(listener)
-                    onDispose {
-                        player.removeListener(listener)
-                        player.release()
-                    }
-                }
-                AndroidView(
-                    factory = { context ->
-                        androidx.media3.ui.PlayerView(context).apply {
-                            this.player = player
-                            useController = false
-                            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                            // Let the codec crop into fixed view bounds. PlayerView zoom
-                            // resizes its SurfaceView after format discovery, which can
-                            // exhaust Qualcomm BufferQueues on large aspect-ratio changes.
-                            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-                            setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_ALWAYS)
-                        }
-                    },
+                VideoPreviewSurface(
+                    player = player,
+                    showBuffering = androidx.media3.ui.PlayerView.SHOW_BUFFERING_ALWAYS,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -1715,15 +1683,12 @@ private fun VideoPreviewUnavailableIndicator(modifier: Modifier = Modifier) {
     }
 }
 
-@androidx.annotation.OptIn(
-    androidx.media3.common.util.UnstableApi::class,
-    androidx.media3.common.util.ExperimentalApi::class,
-)
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 internal fun VideoCard(
     item: VideoWallpaperItem,
     streamUrl: String?,
-    mediaSourceFactory: MediaSource.Factory,
+    players: VideoPreviewPlayers,
     shouldPreview: Boolean,
     isApplying: Boolean,
     voteCount: Int = 0,
@@ -1742,7 +1707,6 @@ internal fun VideoCard(
     /** Null leaves the favorite entry out of the menu, as for a video that can't be saved. */
     onToggleFavorite: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
     // Reading a string off LocalContext is not a composition read. LocalResources is.
     val resources = LocalResources.current
     val feedPreviewHeight = 260.dp
@@ -1764,6 +1728,7 @@ internal fun VideoCard(
     val readyLabel = stringResource(R.string.a11y_ready)
     val voteStateDescription = stringResource(R.string.a11y_vote_count, voteCount)
     val canApplyVideo = remember(item) { item.canUseVideoAction(VideoWallpaperAction.APPLY) }
+    val previewItem = remember(item.id, streamUrl) { previewMediaItem(item, streamUrl) }
     val itemActions = remember(item, reportsEnabled) { item.itemActionAvailability(reportsEnabled) }
     val unavailableLabel = stringResource(R.string.video_wp_unavailable)
     val applyBlockedMessage = remember(item, unavailableLabel) { item.videoActionMessage(VideoWallpaperAction.APPLY).ifBlank { unavailableLabel } }
@@ -1788,40 +1753,10 @@ internal fun VideoCard(
                         .height(feedPreviewHeight)
                         .clip(AuraShapes.CardTop),
                 )
-            } else if (streamUrl != null && shouldPreview) {
-                val exoPlayer = remember(streamUrl) {
-                    ExoPlayer.Builder(context)
-                        .setMediaSourceFactory(mediaSourceFactory)
-                        .experimentalSetDynamicSchedulingEnabled(true)
-                        .build().apply {
-                        setMediaItem(
-                            MediaItem.Builder()
-                                .setUri(streamUrl)
-                                .setCustomCacheKey(item.id)
-                                .build(),
-                        )
-                        repeatMode = Player.REPEAT_MODE_ALL
-                        setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-                        volume = 0f
-                        addListener(VideoPreviewTimer())
-                        prepare()
-                        play()
-                    }
-                }
-
-                DisposableEffect(exoPlayer) {
-                    onDispose { exoPlayer.release() }
-                }
-
-                AndroidView(
-                    factory = { ctx ->
-                        androidx.media3.ui.PlayerView(ctx).apply {
-                            player = exoPlayer
-                            useController = false
-                            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-                            setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                        }
-                    },
+            } else if (previewItem != null && shouldPreview) {
+                VideoPreviewSurface(
+                    player = rememberVideoPreviewPlayer(players, previewItem),
+                    showBuffering = androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(feedPreviewHeight)
@@ -2050,6 +1985,33 @@ internal fun VideoWallpaperItem.rotationExclusionIdentity() = rotationIdentity(
 
 private fun String.isAnimatedImageStream(): Boolean =
     substringBefore('?').endsWith(".gif", ignoreCase = true)
+
+/** What a player opens for [item], or null while its stream isn't known or when it's a GIF, which needs none. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun previewMediaItem(item: VideoWallpaperItem, streamUrl: String?): MediaItem? =
+    streamUrl?.takeUnless { it.isAnimatedImageStream() }?.let {
+        MediaItem.Builder().setUri(it).setCustomCacheKey(item.id).build()
+    }
+
+/**
+ * Opens the video after the one playing, once its stream is known. [playingIndex] is read in here so
+ * a scroll recomposes this and not the list.
+ */
+@Composable
+private fun VideoPreviewPreload(
+    players: VideoPreviewPlayers,
+    items: List<VideoWallpaperItem>,
+    resolvedIds: Set<String>,
+    streamUrlFor: (String) -> String?,
+    playingIndex: () -> Int,
+) {
+    fun mediaItemAt(index: Int) =
+        items.getOrNull(index)?.takeIf { it.id in resolvedIds }?.let { previewMediaItem(it, streamUrlFor(it.id)) }
+    val index = playingIndex()
+    val playing = mediaItemAt(index)
+    val next = if (index >= 0) mediaItemAt(index + 1) else null
+    LaunchedEffect(players, playing, next) { players.preload(playing, next) }
+}
 
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
