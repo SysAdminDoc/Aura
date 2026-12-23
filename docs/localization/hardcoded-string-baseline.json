@@ -48,7 +48,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1068,
+      "firstLine": 1110,
       "id": "5c36f8bc58a81e8c",
       "path": "app/src/main/java/com/freevibe/ui/screens/editor/SoundEditorViewModel.kt",
       "reason": "Fallback file name, never shown as text.",
@@ -57,7 +57,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1081,
+      "firstLine": 1085,
       "id": "83b89eecbc59c5e5",
       "path": "app/src/main/java/com/freevibe/ui/screens/favorites/FavoritesScreen.kt",
       "reason": "Provider brand name, spelled the same in every locale.",
@@ -66,7 +66,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1079,
+      "firstLine": 1083,
       "id": "0a45ac41cbcba31f",
       "path": "app/src/main/java/com/freevibe/ui/screens/favorites/FavoritesScreen.kt",
       "reason": "Provider brand name, spelled the same in every locale.",
@@ -75,7 +75,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1078,
+      "firstLine": 1082,
       "id": "c8ad30d546c6553c",
       "path": "app/src/main/java/com/freevibe/ui/screens/favorites/FavoritesScreen.kt",
       "reason": "Provider brand name, spelled the same in every locale.",
@@ -156,25 +156,7 @@
     },
     {
       "count": 1,
-      "firstLine": 567,
-      "id": "aa268e428c672a68",
-      "path": "app/src/main/java/com/freevibe/ui/screens/videowallpapers/VideoFeedActions.kt",
-      "reason": "Internal signal. The Reddit RSS fetch catch records the source in failedSources and logs in debug builds; the screen shows only the translated video_wp_sources_* messages.",
-      "sink": "exception",
-      "text": "Reddit RSS HTTP ${response.code}"
-    },
-    {
-      "count": 1,
-      "firstLine": 569,
-      "id": "0d29bec8f058b7ed",
-      "path": "app/src/main/java/com/freevibe/ui/screens/videowallpapers/VideoFeedActions.kt",
-      "reason": "Internal signal. The Reddit RSS fetch catch records the source in failedSources and logs in debug builds; the screen shows only the translated video_wp_sources_* messages.",
-      "sink": "exception",
-      "text": "Reddit RSS returned an empty feed"
-    },
-    {
-      "count": 1,
-      "firstLine": 197,
+      "firstLine": 196,
       "id": "723ef783d8f92a16",
       "path": "app/src/main/java/com/freevibe/ui/screens/videowallpapers/VideoWallpapersScreen.kt",
       "reason": "Internal signal. exportVideoToGallery catches it, logs it in debug builds and returns null; the caller then shows the translated saved/not-saved message.",
@@ -183,7 +165,7 @@
     },
     {
       "count": 1,
-      "firstLine": 439,
+      "firstLine": 521,
       "id": "f58b82f77ab2c98e",
       "path": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperBrowseViewModel.kt",
       "reason": "Provider brand name passed as the format argument of a translated sentence; brands are not translated.",
@@ -192,7 +174,7 @@
     },
     {
       "count": 1,
-      "firstLine": 440,
+      "firstLine": 522,
       "id": "bda6da760b09bc0d",
       "path": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperBrowseViewModel.kt",
       "reason": "Provider brand name passed as the format argument of a translated sentence; brands are not translated.",
@@ -201,7 +183,7 @@
     },
     {
       "count": 1,
-      "firstLine": 456,
+      "firstLine": 538,
       "id": "09aadefc6e65d8b9",
       "path": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperBrowseViewModel.kt",
       "reason": "Provider brand name passed as the format argument of a translated sentence; brands are not translated.",
@@ -210,7 +192,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1353,
+      "firstLine": 1380,
       "id": "97a82f55243fa098",
       "path": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperDetailScreen.kt",
       "reason": "Provider brand name in the source display-name table; brands keep their own spelling.",
@@ -219,7 +201,7 @@
     },
     {
       "count": 1,
-      "firstLine": 274,
+      "firstLine": 305,
       "id": "df225a3a355de74e",
       "path": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperSearchActions.kt",
       "reason": "Provider brand name passed as the format argument of a translated sentence; brands are not translated.",
