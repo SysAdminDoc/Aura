@@ -6,8 +6,8 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
-import com.freevibe.BuildConfig
 import com.freevibe.data.model.Sound
+import com.freevibe.data.remote.AURA_USER_AGENT
 import com.freevibe.data.remote.RequestPurpose
 import com.freevibe.data.remote.purpose
 import com.freevibe.data.remote.tiktok.tiktokVideoId
@@ -43,7 +43,7 @@ class TikTokAudioExtractor @Inject constructor(
     private val repository: TikTokSoundRepository,
 ) {
     private val mutex = Mutex()
-    private val userAgent = "Aura/${BuildConfig.VERSION_NAME} (Android; Open Source)"
+    private val userAgent = AURA_USER_AGENT
 
     suspend fun extract(sound: Sound): String? = withContext(Dispatchers.IO) {
         val videoId = sound.tiktokVideoId() ?: return@withContext null

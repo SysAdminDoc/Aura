@@ -1,0 +1,278 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "pageid": 189750062,
+        "ns": 6,
+        "title": "File:Zając szarak na polu w Grocholicach w gminie Sadowie w województwie świętokrzyskim, 20260419 0913 5150.jpg",
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "size": 5552898,
+            "width": 2172,
+            "height": 2189,
+            "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim%2C_20260419_0913_5150.jpg/960px-Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim%2C_20260419_0913_5150.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "thumbwidth": 960,
+            "thumbheight": 968,
+            "responsiveUrls": {
+              "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim%2C_20260419_0913_5150.jpg/1920px-Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim%2C_20260419_0913_5150.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+            },
+            "thumbattribs": {
+              "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim%2C_20260419_0913_5150.jpg/960px-Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim%2C_20260419_0913_5150.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "decoding": "async",
+              "loading": "lazy",
+              "width": 960,
+              "height": 968,
+              "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim%2C_20260419_0913_5150.jpg/1920px-Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim%2C_20260419_0913_5150.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+            },
+            "url": "https://upload.wikimedia.org/wikipedia/commons/d/d7/Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim%2C_20260419_0913_5150.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Zaj%C4%85c_szarak_na_polu_w_Grocholicach_w_gminie_Sadowie_w_wojew%C3%B3dztwie_%C5%9Bwi%C4%99tokrzyskim,_20260419_0913_5150.jpg",
+            "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/189750062",
+            "extmetadata": {
+              "ObjectName": {
+                "value": "Zając szarak na polu w Grocholicach w gminie Sadowie w województwie świętokrzyskim, 20260419 0913 5150",
+                "source": "mediawiki-metadata"
+              },
+              "Artist": {
+                "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jakubhal\" title=\"User:Jakubhal\">Jakub Hałun</a>",
+                "source": "commons-desc-page"
+              },
+              "LicenseShortName": {
+                "value": "CC BY 4.0",
+                "source": "commons-desc-page",
+                "hidden": ""
+              },
+              "LicenseUrl": {
+                "value": "https://creativecommons.org/licenses/by/4.0",
+                "source": "commons-desc-page"
+              },
+              "Restrictions": {
+                "value": "",
+                "source": "commons-desc-page",
+                "hidden": ""
+              }
+            },
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "pageid": 194796404,
+        "ns": 6,
+        "title": "File:Hemúlido (Anisotremus virginicus), San Pedro, Belice, 2025-12-17, DD 93.jpg",
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "size": 4273363,
+            "width": 4422,
+            "height": 2948,
+            "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Hem%C3%BAlido_%28Anisotremus_virginicus%29%2C_San_Pedro%2C_Belice%2C_2025-12-17%2C_DD_93.jpg/960px-Hem%C3%BAlido_%28Anisotremus_virginicus%29%2C_San_Pedro%2C_Belice%2C_2025-12-17%2C_DD_93.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "thumbwidth": 960,
+            "thumbheight": 640,
+            "responsiveUrls": {
+              "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Hem%C3%BAlido_%28Anisotremus_virginicus%29%2C_San_Pedro%2C_Belice%2C_2025-12-17%2C_DD_93.jpg/1920px-Hem%C3%BAlido_%28Anisotremus_virginicus%29%2C_San_Pedro%2C_Belice%2C_2025-12-17%2C_DD_93.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+            },
+            "thumbattribs": {
+              "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Hem%C3%BAlido_%28Anisotremus_virginicus%29%2C_San_Pedro%2C_Belice%2C_2025-12-17%2C_DD_93.jpg/960px-Hem%C3%BAlido_%28Anisotremus_virginicus%29%2C_San_Pedro%2C_Belice%2C_2025-12-17%2C_DD_93.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "decoding": "async",
+              "loading": "lazy",
+              "width": 960,
+              "height": 640,
+              "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Hem%C3%BAlido_%28Anisotremus_virginicus%29%2C_San_Pedro%2C_Belice%2C_2025-12-17%2C_DD_93.jpg/1920px-Hem%C3%BAlido_%28Anisotremus_virginicus%29%2C_San_Pedro%2C_Belice%2C_2025-12-17%2C_DD_93.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+            },
+            "url": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Hem%C3%BAlido_%28Anisotremus_virginicus%29%2C_San_Pedro%2C_Belice%2C_2025-12-17%2C_DD_93.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Hem%C3%BAlido_(Anisotremus_virginicus),_San_Pedro,_Belice,_2025-12-17,_DD_93.jpg",
+            "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/194796404",
+            "extmetadata": {
+              "ObjectName": {
+                "value": "Hemúlido (Anisotremus virginicus), San Pedro, Belice, 2025-12-17, DD 93",
+                "source": "mediawiki-metadata"
+              },
+              "Artist": {
+                "value": "<bdi><a href=\"https://www.wikidata.org/wiki/Q28147777\" class=\"extiw\" title=\"d:Q28147777\"><span title=\"Spanish photographer\">Diego Delso</span></a></bdi>",
+                "source": "commons-desc-page"
+              },
+              "LicenseShortName": {
+                "value": "CC BY-SA 4.0",
+                "source": "commons-desc-page",
+                "hidden": ""
+              },
+              "LicenseUrl": {
+                "value": "https://creativecommons.org/licenses/by-sa/4.0",
+                "source": "commons-desc-page"
+              },
+              "Restrictions": {
+                "value": "",
+                "source": "commons-desc-page",
+                "hidden": ""
+              }
+            },
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "pageid": 202100136,
+        "ns": 6,
+        "title": "File:Irmáns. Só os irmáns se comportan así - 3.jpg",
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "size": 6979905,
+            "width": 5616,
+            "height": 3744,
+            "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg/960px-Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "thumbwidth": 960,
+            "thumbheight": 640,
+            "responsiveUrls": {
+              "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg/1920px-Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+            },
+            "thumbattribs": {
+              "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg/960px-Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "decoding": "async",
+              "loading": "lazy",
+              "width": 960,
+              "height": 640,
+              "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg/1920px-Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+            },
+            "url": "https://upload.wikimedia.org/wikipedia/commons/7/72/Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Irm%C3%A1ns._S%C3%B3_os_irm%C3%A1ns_se_comportan_as%C3%AD_-_3.jpg",
+            "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/202100136",
+            "extmetadata": {
+              "ObjectName": {
+                "value": "Irmáns. Só os irmáns se comportan así - 3",
+                "source": "mediawiki-metadata"
+              },
+              "Artist": {
+                "value": "<a href=\"//commons.wikimedia.org/wiki/User:Lmbuga\" title=\"User:Lmbuga\">Luis Miguel Bugallo Sánchez</a>",
+                "source": "commons-desc-page"
+              },
+              "LicenseShortName": {
+                "value": "CC BY-SA 4.0",
+                "source": "commons-desc-page",
+                "hidden": ""
+              },
+              "LicenseUrl": {
+                "value": "https://creativecommons.org/licenses/by-sa/4.0",
+                "source": "commons-desc-page"
+              },
+              "Restrictions": {
+                "value": "personality",
+                "source": "commons-desc-page",
+                "hidden": ""
+              }
+            },
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "pageid": 202664890,
+        "ns": 6,
+        "title": "File:Jeune pêcheur dans un port par Dionisio Baixeras-Verdaguer.jpg",
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "size": 10218182,
+            "width": 5176,
+            "height": 3568,
+            "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg/960px-Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "thumbwidth": 960,
+            "thumbheight": 662,
+            "responsiveUrls": {
+              "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg/1920px-Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+            },
+            "thumbattribs": {
+              "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg/960px-Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "decoding": "async",
+              "loading": "lazy",
+              "width": 960,
+              "height": 662,
+              "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg/1920px-Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+            },
+            "url": "https://upload.wikimedia.org/wikipedia/commons/6/68/Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Jeune_p%C3%AAcheur_dans_un_port_par_Dionisio_Baixeras-Verdaguer.jpg",
+            "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/202664890",
+            "extmetadata": {
+              "ObjectName": {
+                "value": "Jeune pêcheur dans un port par Dionisio Baixeras-Verdaguer",
+                "source": "mediawiki-metadata"
+              },
+              "Artist": {
+                "value": "<a href=\"//commons.wikimedia.org/wiki/User:JackyM59\" title=\"User:JackyM59\">JackyM59</a>",
+                "source": "commons-desc-page"
+              },
+              "LicenseShortName": {
+                "value": "Public domain",
+                "source": "commons-desc-page",
+                "hidden": ""
+              },
+              "Restrictions": {
+                "value": "",
+                "source": "commons-desc-page",
+                "hidden": ""
+              }
+            },
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "pageid": 203344051,
+        "ns": 6,
+        "title": "File:Hameau et Bietschhorn, Weritzstafel, Valais.jpg",
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "size": 41205703,
+            "width": 10076,
+            "height": 5668,
+            "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Hameau_et_Bietschhorn%2C_Weritzstafel%2C_Valais.jpg/960px-Hameau_et_Bietschhorn%2C_Weritzstafel%2C_Valais.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+            "thumbwidth": 960,
+            "thumbheight": 540,
+            "responsiveUrls": {
+              "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Hameau_et_Bietschhorn%2C_Weritzstafel%2C_Valais.jpg/1920px-Hameau_et_Bietschhorn%2C_Weritzstafel%2C_Valais.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+            },
+            "thumbattribs": {
+              "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Hameau_et_Bietschhorn%2C_Weritzstafel%2C_Valais.jpg/960px-Hameau_et_Bietschhorn%2C_Weritzstafel%2C_Valais.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "decoding": "async",
+              "loading": "lazy",
+              "width": 960,
+              "height": 540,
+              "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Hameau_et_Bietschhorn%2C_Weritzstafel%2C_Valais.jpg/1920px-Hameau_et_Bietschhorn%2C_Weritzstafel%2C_Valais.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+            },
+            "url": "https://upload.wikimedia.org/wikipedia/commons/3/3f/Hameau_et_Bietschhorn%2C_Weritzstafel%2C_Valais.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Hameau_et_Bietschhorn,_Weritzstafel,_Valais.jpg",
+            "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/203344051",
+            "extmetadata": {
+              "ObjectName": {
+                "value": "Hameau et Bietschhorn, Weritzstafel, Valais",
+                "source": "mediawiki-metadata"
+              },
+              "Artist": {
+                "value": "<div class=\"fn value\">\n<a href=\"//commons.wikimedia.org/wiki/User:Espandero\" title=\"User:Espandero\">Christian David</a></div>",
+                "source": "commons-desc-page"
+              },
+              "LicenseShortName": {
+                "value": "CC BY-SA 4.0",
+                "source": "commons-desc-page",
+                "hidden": ""
+              },
+              "LicenseUrl": {
+                "value": "https://creativecommons.org/licenses/by-sa/4.0",
+                "source": "commons-desc-page"
+              },
+              "Restrictions": {
+                "value": "",
+                "source": "commons-desc-page",
+                "hidden": ""
+              }
+            },
+            "mime": "image/jpeg"
+          }
+        ]
+      }
+    ]
+  }
+}

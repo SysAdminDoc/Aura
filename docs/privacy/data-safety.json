@@ -263,6 +263,15 @@
       "deletionPath": "Clear caches, remove downloads/favorites, disable the provider path, or clear app data."
     },
     {
+      "endpointId": "wikimedia-commons",
+      "dataTypes": ["Commons category names", "File IDs", "Provider response metadata"],
+      "collectionStatus": "featureDependentCollection",
+      "sharingStatus": "sharedWithSelectedProviders",
+      "userControl": "Wikimedia Commons provider toggle and local cache cleanup.",
+      "retention": "Returned file details and media URLs can be cached as wallpaper metadata.",
+      "deletionPath": "Clear caches, remove downloads/favorites, turn Wikimedia Commons off, or clear app data."
+    },
+    {
       "endpointId": "lemmy-wallpapers",
       "dataTypes": ["Community names", "Provider response metadata", "Post source URLs"],
       "collectionStatus": "featureDependentCollection",

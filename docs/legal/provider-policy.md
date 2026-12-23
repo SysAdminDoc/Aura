@@ -9,7 +9,7 @@ fail when a `ContentSource` enum value lacks a disclosure row.
 | Wallhaven | Active | Wallpapers | Per-image rights from uploader/source | Source page when available | Browse, favorite, apply, download, and share links with source context. |
 | Lorem Picsum | Legacy | Placeholder photos | Provider-defined placeholder-photo terms | Source link when present | Legacy/sample only; do not use as a primary catalog. |
 | Bing Image of the Day | Active | Daily wallpapers | Provider-defined image use | Copyright text and source link | Cache daily metadata for freshness and continuity. |
-| Wikimedia Commons | Active | Daily featured wallpapers | Public-domain or Creative Commons per file | Author, license, source page | Use as a small Discover enhancement with full provenance. |
+| Wikimedia Commons | Active | Featured pictures and the Picture of the Day | Public-domain or Creative Commons per file | Author, license, source page | Fills Discover without a key, with full provenance. Files Commons marks with restrictions are left out. |
 | Internet Archive | Legacy | Audio | Per-item archived license | Item URL, creator, license | Removed source; retained for legacy favorite compatibility. |
 | Reddit | Active | Wallpapers and video wallpapers | User-owned content under Reddit platform terms | Subreddit, author, permalink | Cache only browsing/user-save metadata and media. |
 | NASA | Active | APOD wallpapers | NASA media guidelines; some third-party restrictions | Credit line and source link | Use daily and historical Discover items with visible credit. |

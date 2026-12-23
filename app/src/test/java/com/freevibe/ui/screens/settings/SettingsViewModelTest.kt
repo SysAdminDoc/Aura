@@ -648,6 +648,7 @@ class SettingsViewModelTest {
             every { prefs.providerCredentialReentryKeys } returns MutableStateFlow(emptySet())
             every { prefs.wallhavenProviderEnabled } returns flowOf(true)
             every { prefs.bingProviderEnabled } returns flowOf(true)
+            every { prefs.wikimediaProviderEnabled } returns flowOf(true)
             every { prefs.pexelsProviderEnabled } returns flowOf(true)
             every { prefs.pixabayProviderEnabled } returns flowOf(true)
             every { prefs.providerSetup } returns flowOf(ProviderSetup())

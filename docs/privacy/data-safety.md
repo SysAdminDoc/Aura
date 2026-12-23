@@ -70,6 +70,7 @@ must have a matching `networkSurfaces` row in `docs/privacy/data-safety.json`.
 | `reddit-rss` | Wallpaper search queries, configured subreddit names and listing response metadata shared with Reddit when enabled. Video search filtering stays on-device. | Reddit source switch and local cache cleanup. |
 | `nasa-apod` | Date parameters, APOD metadata, and provider key parameter shared with NASA when enabled. | Wallpaper source/provider controls and local cache cleanup. |
 | `wikimedia-potd` | Date parameters and provider response metadata shared with Wikimedia when enabled. | Wallpaper source/provider controls and local cache cleanup. |
+| `wikimedia-commons` | Commons category names, file IDs and provider response metadata shared with Wikimedia when enabled. | Wikimedia Commons provider toggle and local cache cleanup. |
 | `lemmy-wallpapers` | Community names, post metadata, and source URLs shared with Lemmy when enabled. | Wallpaper source/provider controls and local cache cleanup. |
 | `open-meteo-api` | Approximate location shared with Open-Meteo only when weather effects are enabled. | Weather effects toggle and Android location permission. |
 | `generated-wallpaper-api` | Prompt, key-authenticated request metadata, and generated output handled through Stability when the user starts generation. | Generated wallpaper switch, disclosure, and Stability key controls. |

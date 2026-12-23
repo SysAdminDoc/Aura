@@ -107,12 +107,15 @@ private const val DISCOVER_PAGE_SIZE = 60
 private const val PIXABAY_MAX_BACKOFF_SECONDS = 24 * 60 * 60L
 private const val SOURCE_APOD = "nasa_apod"
 private const val SOURCE_WIKI_POTD = "wiki_potd"
+private const val SOURCE_COMMONS = "commons"
 private const val SOURCE_LEMMY = "lemmy"
 private const val SOURCE_BING = "bing"
 private const val SOURCE_DISCOVER = "discover"
 private const val SOURCE_PEXELS = "pexels"
 private const val SOURCE_PIXABAY = "pixabay"
 private const val SOURCE_WALLHAVEN = "wallhaven"
+
+private val COMMONS_FEATURED = listOf("Category:Featured pictures on Wikimedia Commons")
 
 private val DISCOVER_THEME_QUERIES = listOf(
     "minimal dark",
@@ -181,6 +184,7 @@ class WallpaperRepository @Inject constructor(
     private val bingApi: BingDailyApi,
     private val nasaApodApi: NasaApodApi,
     private val wikimediaPotdApi: WikimediaPotdApi,
+    private val commons: CommonsRepository,
     private val lemmyApi: LemmyApi,
     private val pixabayApi: PixabayApi,
     private val pexelsApi: PexelsApi,
@@ -196,6 +200,7 @@ class WallpaperRepository @Inject constructor(
     private suspend fun pexelsApiKey(): String = prefs.pexelsApiKey.first()
     private suspend fun wallhavenProviderEnabled(): Boolean = prefs.wallhavenProviderEnabled.first()
     private suspend fun bingProviderEnabled(): Boolean = prefs.bingProviderEnabled.first()
+    private suspend fun wikimediaProviderEnabled(): Boolean = prefs.wikimediaProviderEnabled.first()
     private suspend fun pixabayProviderEnabled(): Boolean = prefs.pixabayProviderEnabled.first()
     private suspend fun pexelsProviderEnabled(): Boolean = prefs.pexelsProviderEnabled.first()
 
@@ -455,7 +460,24 @@ class WallpaperRepository @Inject constructor(
         }
     }
 
+    // -- Wikimedia Commons --
+
+    /** Commons' reviewed best photos, newest first. */
+    suspend fun getCommonsFeatured(page: Int = 1): SearchResult<Wallpaper> {
+        if (!wikimediaProviderEnabled()) {
+            sourceMetrics.recordDisabled(SOURCE_COMMONS)
+            return emptySourceResult(page)
+        }
+        return withCacheFallback("commons_featured_$page", ContentSource.WIKIMEDIA) {
+            sourceMetrics.measure(SOURCE_COMMONS) { commons.getPictures(COMMONS_FEATURED, page) }
+        }
+    }
+
     suspend fun getWikipediaPotd(): Wallpaper? {
+        if (!wikimediaProviderEnabled()) {
+            sourceMetrics.recordDisabled(SOURCE_WIKI_POTD)
+            return null
+        }
         return try {
             sourceMetrics.measure(SOURCE_WIKI_POTD) {
                 val cached = cacheManager.getCached("wiki_potd_today", ContentSource.WIKIMEDIA)
@@ -669,6 +691,7 @@ class WallpaperRepository @Inject constructor(
                 val rotatingTheme = discoverThemeForPage(page)
                 val sourcePage = discoverSourcePageForPage(page)
                 val primarySources = mutableListOf(
+                    async { loadSourceSafely { getCommonsFeatured(page = page) } },
                     async { loadSourceSafely { getWallhaven(query = rotatingTheme, page = sourcePage) } },
                     async { loadSourceSafely { getPixabay(query = rotatingTheme, page = sourcePage) } },
                     async { loadSourceSafely { getPexelsCurated(page = sourcePage) } },

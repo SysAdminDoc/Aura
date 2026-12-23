@@ -239,7 +239,7 @@ val providerCapabilities: List<ProviderCapability> = listOf(
     ProviderCapability(
         source = ContentSource.WIKIMEDIA,
         mediaTypes = setOf(ProviderMediaType.WALLPAPER),
-        defaultPriority = mapOf(ProviderMediaType.WALLPAPER to 50),
+        defaultPriority = mapOf(ProviderMediaType.WALLPAPER to 5),
         permittedActions = setOf(
             ProviderAction.BROWSE,
             ProviderAction.FAVORITE,
@@ -257,8 +257,8 @@ val providerCapabilities: List<ProviderCapability> = listOf(
         health = ProviderHealth.NETWORKED,
         requiresAttribution = true,
         enabledByDefault = true,
-        killSwitchKey = null,
-        endpointIds = setOf("wikimedia-potd"),
+        killSwitchKey = "wikimedia_provider_enabled",
+        endpointIds = setOf("wikimedia-commons", "wikimedia-potd"),
     ),
     legacy(ContentSource.INTERNET_ARCHIVE, ProviderMediaType.SOUND),
     ProviderCapability(

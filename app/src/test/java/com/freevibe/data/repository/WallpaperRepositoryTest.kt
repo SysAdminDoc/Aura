@@ -47,6 +47,46 @@ import java.net.UnknownHostException
 class WallpaperRepositoryTest {
 
     @Test
+    fun `Wikimedia is asked for nothing while its switch is off`() = runTest {
+        val commons = mockk<CommonsRepository>()
+        val potd = mockk<WikimediaPotdApi>()
+        val metrics = SourceMetrics()
+        val repository = wallpaperRepository(
+            commons = commons,
+            wikimediaPotdApi = potd,
+            sourceMetrics = metrics,
+            wikimediaProviderEnabled = false,
+        )
+
+        assertTrue(repository.getCommonsFeatured(page = 2).items.isEmpty())
+        assertNull(repository.getWikipediaPotd())
+
+        coVerify(exactly = 0) { commons.getPictures(any(), any()) }
+        coVerify(exactly = 0) { potd.getFeatured(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a busy Commons leaves the page Aura already has`() = runTest {
+        val saved = Wallpaper(
+            id = "commons_1",
+            source = ContentSource.WIKIMEDIA,
+            thumbnailUrl = "https://thumb.wikimedia.org/1.jpg",
+            fullUrl = "https://upload.wikimedia.org/1.jpg",
+            width = 1440,
+            height = 3200,
+            license = "CC BY-SA 4.0",
+        )
+        val cacheManager = mockk<WallpaperCacheManager>(relaxed = true)
+        coEvery { cacheManager.getStaleCached("commons_featured_1") } returns listOf(saved)
+        val commons = mockk<CommonsRepository>()
+        coEvery { commons.getPictures(any(), any()) } throws java.io.IOException("Wikimedia Commons is busy")
+
+        val page = wallpaperRepository(commons = commons, cacheManager = cacheManager).getCommonsFeatured()
+
+        assertEquals(listOf(saved), page.items)
+    }
+
+    @Test
     fun `warm discover cache prefers final reddit first home mix`() = runTest {
         val cacheManager = mockk<WallpaperCacheManager>(relaxed = true)
         val reddit = Wallpaper(
@@ -388,11 +428,16 @@ class WallpaperRepositoryTest {
         assertNull(pixabayRateLimitBackoffMillis(IllegalStateException("not rate limited")))
     }
 
+    private fun quietCommons(): CommonsRepository = mockk {
+        coEvery { getPictures(any(), any()) } returns SearchResult(emptyList(), 0, 1, false)
+    }
+
     private fun wallpaperRepository(
         wallhavenApi: WallhavenApi = mockk(),
         bingApi: BingDailyApi = mockk(),
         nasaApodApi: NasaApodApi = mockk(relaxed = true),
         wikimediaPotdApi: WikimediaPotdApi = mockk(relaxed = true),
+        commons: CommonsRepository = quietCommons(),
         lemmyApi: LemmyApi = mockk(relaxed = true),
         pixabayApi: PixabayApi = mockk(),
         pexelsApi: PexelsApi = mockk(),
@@ -400,6 +445,7 @@ class WallpaperRepositoryTest {
         sourceMetrics: SourceMetrics = SourceMetrics(),
         wallhavenProviderEnabled: Boolean = true,
         bingProviderEnabled: Boolean = true,
+        wikimediaProviderEnabled: Boolean = true,
         pexelsProviderEnabled: Boolean = true,
         pixabayProviderEnabled: Boolean = true,
         pexelsApiKey: String = "",
@@ -408,6 +454,7 @@ class WallpaperRepositoryTest {
         val prefs = mockk<PreferencesManager>()
         every { prefs.wallhavenProviderEnabled } returns flowOf(wallhavenProviderEnabled)
         every { prefs.bingProviderEnabled } returns flowOf(bingProviderEnabled)
+        every { prefs.wikimediaProviderEnabled } returns flowOf(wikimediaProviderEnabled)
         every { prefs.pexelsProviderEnabled } returns flowOf(pexelsProviderEnabled)
         every { prefs.pixabayProviderEnabled } returns flowOf(pixabayProviderEnabled)
         every { prefs.wallhavenApiKey } returns flowOf("")
@@ -421,6 +468,7 @@ class WallpaperRepositoryTest {
             bingApi = bingApi,
             nasaApodApi = nasaApodApi,
             wikimediaPotdApi = wikimediaPotdApi,
+            commons = commons,
             lemmyApi = lemmyApi,
             pixabayApi = pixabayApi,
             pexelsApi = pexelsApi,

@@ -14,9 +14,9 @@ import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import com.freevibe.BuildConfig
 import com.freevibe.data.legal.isProviderAvailableInCurrentArtifact
 import com.freevibe.data.model.ContentSource
+import com.freevibe.data.remote.AURA_USER_AGENT
 import com.freevibe.data.remote.providerSourceForHost
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -69,7 +69,7 @@ class VideoPreviewCache @Inject constructor(
 ) {
     private val upstreamFactory by lazy {
         DefaultHttpDataSource.Factory()
-            .setUserAgent("Aura/${BuildConfig.VERSION_NAME} (Android; Open Source)")
+            .setUserAgent(AURA_USER_AGENT)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
             .setAllowCrossProtocolRedirects(false)

@@ -50,6 +50,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -610,6 +611,41 @@ class WallpapersViewModelTest {
 
         assertEquals(listOf("lemmy_aurora"), viewModel.state.value.wallpapers.map { it.id })
         assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `Popular asks Commons alongside Reddit, once`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.getMultiSubreddit(page = any(), preset = null) } coAnswers {
+            delay(30_000L)
+            throw RedditHttpException(403)
+        }
+        coEvery { wallpaperRepo.getDiscover(any(), any()) } returns SearchResult(
+            items = listOf(wallpaper(id = "commons_1", color = "#102040", source = ContentSource.WIKIMEDIA)),
+            totalCount = 1,
+            currentPage = 1,
+            hasMore = true,
+        )
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            wallhavenProviderEnabled = false,
+            wikimediaProviderEnabled = true,
+            bingProviderEnabled = false,
+            pexelsProviderEnabled = false,
+            pixabayProviderEnabled = false,
+            keyed = emptySet(),
+        )
+
+        viewModel.handleRouteFilters(query = null, color = null, similarId = null)
+        runCurrent()
+        coVerify(exactly = 1) { wallpaperRepo.getDiscover(any(), any()) }
+
+        advanceUntilIdle()
+        assertEquals(listOf("commons_1"), viewModel.state.value.wallpapers.map { it.id })
+        coVerify(exactly = 1) { wallpaperRepo.getDiscover(any(), any()) }
     }
 
     @Test
@@ -1351,6 +1387,7 @@ class WallpapersViewModelTest {
         aiWallpaperRepoOverride: AiWallpaperRepository? = null,
         colorExtractorOverride: ColorExtractor? = null,
         wallhavenProviderEnabled: Boolean = true,
+        wikimediaProviderEnabled: Boolean = false,
         bingProviderEnabled: Boolean = true,
         redditProviderEnabled: Boolean = true,
         pexelsProviderEnabled: Boolean = true,
@@ -1380,6 +1417,7 @@ class WallpapersViewModelTest {
         every { prefs.staticFitCanvasColor } returns flowOf(DEFAULT_FIT_CANVAS_COLOR)
         every { prefs.wallhavenProviderEnabled } returns flowOf(wallhavenProviderEnabled)
         every { prefs.bingProviderEnabled } returns flowOf(bingProviderEnabled)
+        every { prefs.wikimediaProviderEnabled } returns flowOf(wikimediaProviderEnabled)
         every { prefs.redditProviderEnabled } returns flowOf(redditProviderEnabled)
         every { prefs.pexelsProviderEnabled } returns flowOf(pexelsProviderEnabled)
         every { prefs.pixabayProviderEnabled } returns flowOf(pixabayProviderEnabled)
@@ -1390,6 +1428,7 @@ class WallpapersViewModelTest {
             com.freevibe.data.legal.ProviderSetup(
                 enabled = mapOf(
                     com.freevibe.data.model.ContentSource.WALLHAVEN to wallhavenProviderEnabled,
+                    com.freevibe.data.model.ContentSource.WIKIMEDIA to wikimediaProviderEnabled,
                     com.freevibe.data.model.ContentSource.REDDIT to redditProviderEnabled,
                     com.freevibe.data.model.ContentSource.PEXELS to pexelsProviderEnabled,
                     com.freevibe.data.model.ContentSource.PIXABAY to pixabayProviderEnabled,

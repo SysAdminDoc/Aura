@@ -73,6 +73,7 @@ class ProviderNetworkPolicyTest {
         val hosts = providerRetryAfterHostSuffixes()
 
         assertTrue(hosts.contains("pixabay.com"))
+        assertTrue(hosts.contains("wikimedia.org"))
         assertFalse(hosts.contains("freesound.org"))
         assertFalse(hosts.contains("openverse.org"))
         assertFalse(hosts.contains("wallhaven.cc"))

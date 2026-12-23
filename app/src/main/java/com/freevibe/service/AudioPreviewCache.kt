@@ -13,9 +13,9 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import com.freevibe.BuildConfig
 import com.freevibe.data.model.Sound
 import com.freevibe.data.model.stableKey
+import com.freevibe.data.remote.AURA_USER_AGENT
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +30,7 @@ class AudioPreviewCache @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val upstreamFactory = DefaultHttpDataSource.Factory()
-        .setUserAgent("Aura/${BuildConfig.VERSION_NAME} (Android; Open Source)")
+        .setUserAgent(AURA_USER_AGENT)
         .setConnectTimeoutMs(15_000)
         .setReadTimeoutMs(20_000)
         .setAllowCrossProtocolRedirects(false)

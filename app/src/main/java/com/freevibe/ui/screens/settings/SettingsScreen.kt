@@ -440,6 +440,7 @@ fun SettingsScreen(
                 generatedContentProviderEnabled = generatedContentProviderEnabled,
                 generatedContentDisclosureAccepted = generatedContentDisclosureAccepted,
                 wallhavenProviderEnabled = wallhavenProviderEnabled,
+                wikimediaProviderEnabled = wikimediaProviderEnabled,
                 pexelsProviderEnabled = pexelsProviderEnabled,
                 pixabayProviderEnabled = pixabayProviderEnabled,
                 showSketchyContent = showSketchyContent,

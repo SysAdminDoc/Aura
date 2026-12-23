@@ -621,6 +621,7 @@
     <string name="detail_saved">Saved</string>
     <string name="detail_download">Download</string>
     <string name="detail_similar">Similar</string>
+    <string name="detail_open_license">Read the license</string>
     <string name="detail_source">Source</string>
     <string name="detail_like">Like</string>
     <string name="detail_hide">Hide</string>
@@ -1741,6 +1742,9 @@
     <string name="settings_community_identity_cleared">Local community identity cleared</string>
     <string name="settings_community_identity_missing">No local community identity was stored</string>
     <string name="settings_community_cleanup_failed">Local cleanup failed: %1$s</string>
+    <string name="settings_services_wikimedia_enable_title">Enable Wikimedia Commons source</string>
+    <string name="settings_services_wikimedia_on_subtitle">Shows Commons featured pictures and the picture of the day</string>
+    <string name="settings_services_wikimedia_off_subtitle">Hides Commons pictures and sends Wikimedia no new requests</string>
     <string name="settings_services_wallhaven_key_title">Wallhaven API Key</string>
     <string name="settings_services_wallhaven_key_subtitle">Optional: higher limits + NSFW (wallhaven.cc/settings)</string>
     <string name="settings_services_provider_key_storage_warning_title">Provider key storage needs attention</string>
@@ -1939,6 +1943,7 @@
     <string name="update_notice_dismiss">Dismiss</string>
     <string name="update_notes_empty">This release has no notes.</string>
     <string name="update_notes_open_page">Open release page</string>
+    <string name="link_open_failed">Couldn\'t open the link</string>
     <string name="update_notes_open_failed">Couldn\'t open the release page</string>
     <string name="settings_picker_backup_interval_title">Backup interval</string>
     <string name="settings_picker_backup_interval_12h">Every 12 hours</string>

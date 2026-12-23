@@ -268,7 +268,7 @@ class PreferencesManager @Inject constructor(
         DEFAULT_GENERATED_CONTENT_PROVIDER_ENABLED,
     )
     val generatedContentDisclosureAccepted: Flow<Boolean> = get(Keys.GENERATED_CONTENT_DISCLOSURE_ACCEPTED, false)
-    // Reddit leads fresh-install wallpaper and motion feeds. Wallhaven, Bing, Pexels, and Pixabay
+    // Reddit and Wikimedia Commons fill a fresh install's feeds. Wallhaven, Bing, Pexels, and Pixabay
     // remain user choices in Settings; public release builds do not embed Pexels or Pixabay keys.
     val wallhavenProviderEnabled: Flow<Boolean> = get(
         Keys.WALLHAVEN_PROVIDER_ENABLED,
@@ -277,6 +277,10 @@ class PreferencesManager @Inject constructor(
     val bingProviderEnabled: Flow<Boolean> = get(
         Keys.BING_PROVIDER_ENABLED,
         providerCapability(ContentSource.BING).enabledByDefault,
+    )
+    val wikimediaProviderEnabled: Flow<Boolean> = get(
+        Keys.WIKIMEDIA_PROVIDER_ENABLED,
+        providerCapability(ContentSource.WIKIMEDIA).enabledByDefault,
     )
     val pexelsProviderEnabled: Flow<Boolean> = get(
         Keys.PEXELS_PROVIDER_ENABLED,
@@ -335,6 +339,7 @@ class PreferencesManager @Inject constructor(
         set(Keys.GENERATED_CONTENT_DISCLOSURE_ACCEPTED, accepted)
     suspend fun setWallhavenProviderEnabled(enabled: Boolean) = set(Keys.WALLHAVEN_PROVIDER_ENABLED, enabled)
     suspend fun setBingProviderEnabled(enabled: Boolean) = set(Keys.BING_PROVIDER_ENABLED, enabled)
+    suspend fun setWikimediaProviderEnabled(enabled: Boolean) = set(Keys.WIKIMEDIA_PROVIDER_ENABLED, enabled)
     suspend fun setPexelsProviderEnabled(enabled: Boolean) = set(Keys.PEXELS_PROVIDER_ENABLED, enabled)
     suspend fun setPixabayProviderEnabled(enabled: Boolean) = set(Keys.PIXABAY_PROVIDER_ENABLED, enabled)
     suspend fun setCommunityProviderEnabled(enabled: Boolean) {
@@ -740,9 +745,19 @@ class PreferencesManager @Inject constructor(
                 ContentSource.COMMUNITY to community,
             )
         },
-        combine(pexelsProviderEnabled, pixabayProviderEnabled, pexelsApiKey, pixabayApiKey) { pexels, pixabay, pexelsKey, pixabayKey ->
+        combine(
+            wikimediaProviderEnabled,
+            pexelsProviderEnabled,
+            pixabayProviderEnabled,
+            pexelsApiKey,
+            pixabayApiKey,
+        ) { wikimedia, pexels, pixabay, pexelsKey, pixabayKey ->
             ProviderSetup(
-                enabled = mapOf(ContentSource.PEXELS to pexels, ContentSource.PIXABAY to pixabay),
+                enabled = mapOf(
+                    ContentSource.WIKIMEDIA to wikimedia,
+                    ContentSource.PEXELS to pexels,
+                    ContentSource.PIXABAY to pixabay,
+                ),
                 keyed = buildSet {
                     if (pexelsKey.isNotBlank()) add(ContentSource.PEXELS)
                     if (pixabayKey.isNotBlank()) add(ContentSource.PIXABAY)
@@ -1117,6 +1132,7 @@ class PreferencesManager @Inject constructor(
         val GENERATED_CONTENT_DISCLOSURE_ACCEPTED = booleanPreferencesKey("generated_content_disclosure_accepted")
         val WALLHAVEN_PROVIDER_ENABLED = booleanPreferencesKey("wallhaven_provider_enabled")
         val BING_PROVIDER_ENABLED = booleanPreferencesKey("bing_provider_enabled")
+        val WIKIMEDIA_PROVIDER_ENABLED = booleanPreferencesKey("wikimedia_provider_enabled")
         val PEXELS_PROVIDER_ENABLED = booleanPreferencesKey("pexels_provider_enabled")
         val PIXABAY_PROVIDER_ENABLED = booleanPreferencesKey("pixabay_provider_enabled")
         val COMMUNITY_PROVIDER_ENABLED = booleanPreferencesKey("community_provider_enabled")

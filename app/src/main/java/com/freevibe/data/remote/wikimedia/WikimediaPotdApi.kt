@@ -32,6 +32,13 @@ data class WikimediaPotdImage(
     @Json(name = "thumbnail") val thumbnail: WikimediaThumbnail? = null,
     @Json(name = "image") val image: WikimediaThumbnail? = null,
     @Json(name = "file_page") val filePage: String? = null,
+    @Json(name = "license") val license: WikimediaLicense? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class WikimediaLicense(
+    /** Its short name, such as "CC BY-SA 4.0". */
+    @Json(name = "type") val type: String? = null,
 )
 
 @JsonClass(generateAdapter = true)

@@ -27,8 +27,8 @@ import androidx.media3.transformer.ExoPlayerAssetLoader
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
-import com.freevibe.BuildConfig
 import com.freevibe.R
+import com.freevibe.data.remote.AURA_USER_AGENT
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
@@ -229,7 +229,7 @@ internal suspend fun transmuxHlsToMp4(
     maxBytes: Long = MAX_VIDEO_WALLPAPER_BYTES,
 ) {
     val http = DefaultHttpDataSource.Factory()
-        .setUserAgent("Aura/${BuildConfig.VERSION_NAME} (Android; Open Source)")
+        .setUserAgent(AURA_USER_AGENT)
         .setConnectTimeoutMs(15_000)
         .setReadTimeoutMs(30_000)
         .setAllowCrossProtocolRedirects(false)

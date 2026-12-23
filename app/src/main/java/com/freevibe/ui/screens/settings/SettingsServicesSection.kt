@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -70,6 +71,7 @@ internal fun ServicesCommunitySettingsSection(
     generatedContentProviderEnabled: Boolean,
     generatedContentDisclosureAccepted: Boolean,
     wallhavenProviderEnabled: Boolean,
+    wikimediaProviderEnabled: Boolean,
     pexelsProviderEnabled: Boolean,
     pixabayProviderEnabled: Boolean,
     showSketchyContent: Boolean,
@@ -205,6 +207,17 @@ internal fun ServicesCommunitySettingsSection(
                 subtitleMaxLines = 4,
             )
         }
+        SettingsToggle(
+            icon = Icons.Default.PhotoCamera,
+            title = stringResource(R.string.settings_services_wikimedia_enable_title),
+            subtitle = if (wikimediaProviderEnabled) {
+                stringResource(R.string.settings_services_wikimedia_on_subtitle)
+            } else {
+                stringResource(R.string.settings_services_wikimedia_off_subtitle)
+            },
+            checked = wikimediaProviderEnabled,
+            onCheckedChange = viewModel::setWikimediaProviderEnabled,
+        )
         SettingsItem(
             icon = Icons.Default.Key,
             title = stringResource(R.string.settings_services_wallhaven_key_title),

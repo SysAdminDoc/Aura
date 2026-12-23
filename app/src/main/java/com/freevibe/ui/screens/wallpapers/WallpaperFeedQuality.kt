@@ -170,6 +170,7 @@ private fun wallpaperQualityScore(
 
     score += when (wallpaper.source) {
         ContentSource.REDDIT -> 80
+        ContentSource.WIKIMEDIA -> 24
         ContentSource.WALLHAVEN -> 18
         ContentSource.BING -> 16
         ContentSource.PEXELS -> 15

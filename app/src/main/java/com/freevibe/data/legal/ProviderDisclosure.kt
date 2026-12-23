@@ -79,14 +79,14 @@ val providerDisclosures = listOf(
     ProviderDisclosure(
         source = ContentSource.WIKIMEDIA,
         displayName = "Wikimedia Commons",
-        content = "Picture of the Day wallpapers",
+        content = "Featured pictures and the Picture of the Day",
         status = ProviderStatus.ACTIVE,
         termsUrl = "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia",
         licenseSummary = "Mostly Creative Commons or public-domain per file",
         attribution = "Preserve author, license, and source-page metadata on browse, detail, and saved items.",
-        cachePolicy = "Cache the daily featured image for Discover freshness and offline continuity.",
+        cachePolicy = "Cache file details for freshness and offline continuity.",
         userActions = "Browse, favorite, apply, and download with visible author/license context.",
-        storeDisclosure = "Third-party commons source providing a daily featured image.",
+        storeDisclosure = "Third-party media library providing reviewed featured pictures and a daily picture.",
     ),
     ProviderDisclosure(
         source = ContentSource.INTERNET_ARCHIVE,
@@ -337,10 +337,10 @@ val providerRuntimeControls = listOf(
     ),
     ProviderRuntimeControl(
         source = ContentSource.WIKIMEDIA,
-        surfaces = "Discover feed secondary daily-image source.",
+        surfaces = "Wallpaper Discover featured pictures and the Picture of the Day.",
         status = ProviderRuntimeControlStatus.COVERED,
-        currentControl = "Wikimedia Picture of the Day is fetched by WallpaperRepository as a Discover secondary source under the shared secondary-source budget.",
-        disabledBehavior = "Not fetched when the Discover feed excludes secondary sources or when api.wikimedia.org is unreachable; saved rows keep author/license attribution.",
+        currentControl = "Settings exposes a Wikimedia Commons provider-enabled flag.",
+        disabledBehavior = "Disabled mode skips Wikimedia list and Picture of the Day calls, returns empty source results, and records disabled diagnostics; saved rows keep author/license attribution.",
         followUp = "None.",
     ),
     ProviderRuntimeControl(

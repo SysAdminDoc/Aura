@@ -62,7 +62,7 @@ The [privacy policy](https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/
 
 | Feature | What it does |
 |---------|--------------|
-| **Wallpapers** | Reddit first, then optional Wallhaven, Pexels, Pixabay, Bing, NASA and Wikimedia results. Discover chips cover For You, AMOLED, 4K+, Portrait and Icon Safe. |
+| **Wallpapers** | Reddit and Wikimedia Commons' featured pictures, plus NASA's picture of the day and optional Wallhaven, Pexels, Pixabay and Bing results. Discover chips cover For You, AMOLED, 4K+, Portrait and Icon Safe. |
 | **Style learning** | What you apply, favorite and hide tunes Discover on your phone only. Settings can reset it. |
 | **Video wallpapers** | Reddit live wallpapers and cinemagraphs first, then YouTube and optional Pexels or Pixabay clips. Import your own videos and GIFs, trim the loop and crop landscape to portrait, or line up to 12 clips as a playlist. |
 | **Fit Canvas** | Keeps the whole image, video or GIF over black, a color you pick, a palette color or a blurred edge. [How it behaves](docs/fit-canvas.md). |
@@ -98,7 +98,7 @@ Tasker, MacroDroid, adb and Termux can send `com.freevibe.action.ROTATE_NOW` or 
 | [Pexels](https://pexels.com) | Wallpapers, Videos. Photo and video browsing after the user adds a Pexels API key. | Active | User key required; Full + FOSS; GitHub/Obtainium + Play |
 | [Pixabay](https://pixabay.com) | Wallpapers, Videos. Photo and video browsing after the user adds a Pixabay API key. | Active | User key required; Full + FOSS; GitHub/Obtainium + Play |
 | [Bing Image of the Day](https://www.bing.com) | Wallpapers. Bing's daily image with its source and copyright details. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
-| [Wikimedia Commons](https://commons.wikimedia.org) | Wallpapers. Wikimedia's Picture of the Day with author and license metadata. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
+| [Wikimedia Commons](https://commons.wikimedia.org) | Wallpapers. Featured pictures and the Picture of the Day, with author and license. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [NASA APOD](https://apod.nasa.gov) | Wallpapers. Astronomy Picture of the Day and historical picks with photographer credit. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [Lemmy](https://lemmy.world) | Wallpapers. Community-voted wallpapers from public federated wallpaper communities. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [Aura Community](https://github.com/SysAdminDoc/Aura) | Wallpapers, Sounds. Opt-in community wallpaper and sound uploads with voting and reporting. | Community (opt-in) | No key; Full build; GitHub/Obtainium + Play |

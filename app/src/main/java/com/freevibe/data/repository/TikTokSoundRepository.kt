@@ -1,9 +1,9 @@
 package com.freevibe.data.repository
 
-import com.freevibe.BuildConfig
 import com.freevibe.data.legal.isProviderAvailableInCurrentArtifact
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Sound
+import com.freevibe.data.remote.AURA_USER_AGENT
 import com.freevibe.data.remote.RequestPurpose
 import com.freevibe.data.remote.purpose
 import com.freevibe.data.remote.tiktok.isTikTokMediaUrlUsable
@@ -49,7 +49,7 @@ class TikTokSoundRepository @Inject constructor(
     @Volatile private var cachedFeed: List<Sound> = emptyList()
     @Volatile private var cachedAtMs = 0L
     private val durations = ConcurrentHashMap<String, Double>()
-    private val userAgent = "Aura/${BuildConfig.VERSION_NAME} (Android; Open Source)"
+    private val userAgent = AURA_USER_AGENT
 
     /**
      * Latest clips from the ringtone creators, most played first. A failed refresh

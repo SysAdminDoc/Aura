@@ -214,6 +214,7 @@ class SettingsViewModel @Inject constructor(
     val generatedContentProviderEnabled get() = media.generatedContentProviderEnabled
     val generatedContentDisclosureAccepted get() = media.generatedContentDisclosureAccepted
     val wallhavenProviderEnabled get() = media.wallhavenProviderEnabled
+    val wikimediaProviderEnabled get() = media.wikimediaProviderEnabled
     val bingProviderEnabled get() = media.bingProviderEnabled
     val pexelsProviderEnabled get() = media.pexelsProviderEnabled
     val pixabayProviderEnabled get() = media.pixabayProviderEnabled
@@ -382,6 +383,7 @@ class SettingsViewModel @Inject constructor(
     fun setGeneratedWallpaperProviderKey(key: String) = media.setGeneratedWallpaperProviderKey(key)
     fun retryProviderCredentials() = media.retryProviderCredentials()
     fun setWallhavenProviderEnabled(enabled: Boolean) = media.setWallhavenProviderEnabled(enabled)
+    fun setWikimediaProviderEnabled(enabled: Boolean) = media.setWikimediaProviderEnabled(enabled)
     fun setBingProviderEnabled(enabled: Boolean) = media.setBingProviderEnabled(enabled)
     fun setPexelsProviderEnabled(enabled: Boolean) = media.setPexelsProviderEnabled(enabled)
     fun setPixabayProviderEnabled(enabled: Boolean) = media.setPixabayProviderEnabled(enabled)

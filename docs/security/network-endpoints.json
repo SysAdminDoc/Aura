@@ -124,10 +124,28 @@
       "mediaCached": "returned image metadata and media URLs can be saved as wallpaper metadata",
       "rateLimitCachePolicy": "OkHttp connect/read/write timeouts and degraded-source cooldown after repeated failures",
       "fallbackBehavior": "Wikimedia content is skipped when unavailable without hiding local content",
-      "killSwitch": "provider controls",
+      "killSwitch": "wikimedia_provider_enabled",
       "releaseOwner": "maintainer",
       "sourceFiles": [
         "app/src/main/java/com/freevibe/data/remote/wikimedia/WikimediaPotdApi.kt"
+      ]
+    },
+    {
+      "id": "wikimedia-commons",
+      "hosts": ["commons.wikimedia.org", "thumb.wikimedia.org", "upload.wikimedia.org"],
+      "schemes": ["https"],
+      "surface": "Wikimedia Commons featured picture lists, file details and pictures",
+      "authLocation": "none",
+      "dataSent": "Commons category names, page tokens, file IDs, and picture addresses",
+      "mediaCached": "returned file details and media URLs can be saved as wallpaper metadata",
+      "rateLimitCachePolicy": "three requests at a time across Wikimedia hosts, hold after a busy answer for Retry-After or 60 seconds, one-hour file lists, six-hour cached pages",
+      "fallbackBehavior": "cached pages are shown when Commons is unavailable; other sources are unaffected",
+      "killSwitch": "wikimedia_provider_enabled",
+      "releaseOwner": "maintainer",
+      "sourceFiles": [
+        "app/src/main/java/com/freevibe/data/remote/wikimedia/WikimediaCommonsApi.kt",
+        "app/src/main/java/com/freevibe/data/repository/CommonsRepository.kt",
+        "app/src/main/java/com/freevibe/data/remote/WikimediaRequestLimiter.kt"
       ]
     },
     {

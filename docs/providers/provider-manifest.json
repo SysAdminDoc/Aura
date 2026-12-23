@@ -193,10 +193,10 @@
       "id": "WIKIMEDIA",
       "displayName": "Wikimedia Commons",
       "publicUrl": "https://commons.wikimedia.org",
-      "publicSummary": "Wikimedia's Picture of the Day with author and license metadata.",
+      "publicSummary": "Featured pictures and the Picture of the Day, with author and license.",
       "mediaTypes": ["WALLPAPER"],
       "lifecycle": "ACTIVE",
-      "defaultPriority": {"WALLPAPER": 50},
+      "defaultPriority": {"WALLPAPER": 5},
       "credentialNeed": "NONE",
       "buildFlavors": ["FULL", "FOSS"],
       "releaseChannels": ["GITHUB", "PLAY"],
@@ -205,8 +205,8 @@
       "health": "NETWORKED",
       "requiresAttribution": true,
       "enabledByDefault": true,
-      "killSwitchKey": null,
-      "endpointIds": ["wikimedia-potd"]
+      "killSwitchKey": "wikimedia_provider_enabled",
+      "endpointIds": ["wikimedia-commons", "wikimedia-potd"]
     },
     {
       "id": "NASA",

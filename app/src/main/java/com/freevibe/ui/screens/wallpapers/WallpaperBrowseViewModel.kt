@@ -3,7 +3,6 @@ package com.freevibe.ui.screens.wallpapers
 import com.freevibe.data.legal.ProviderSetup
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.WallpaperCacheManager
-import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.stableKey
@@ -184,10 +183,7 @@ internal class WallpaperBrowseViewModel(
             if (s.selectedTab == WallpaperTab.DISCOVER && !loadMore && !isRefresh) {
                 val cached = wallpaperRepo.getCachedDiscover(s.currentPage)
                 val visibleCached = cached
-                    ?.filter { wallpaper ->
-                        (wallpaper.source != ContentSource.WALLHAVEN || wallhavenProviderEnabled.value) &&
-                            (wallpaper.source != ContentSource.REDDIT || redditProviderEnabled.value)
-                    }
+                    ?.filter { wallpaper -> providerSetup.value.enabled[wallpaper.source] != false }
                     .orEmpty()
                 if (visibleCached.isNotEmpty()) {
                     val preferredResolution = prefs.preferredResolution.first()
@@ -328,12 +324,12 @@ internal class WallpaperBrowseViewModel(
         }
     }
 
-    // The secondary discover mix (Wallhaven/Pexels/Pixabay/Bing plus curated NASA/Wikipedia/Lemmy
-    // extras) is only fetched when the user has opted into at least one non-Reddit provider.
-    // With the default (Reddit-only) source set, the home feed stays Reddit-only until a Reddit
-    // page comes back with nothing in it, failed or held back (defaultSourcesInPlaceOfReddit).
+    // The rest of the Popular mix is asked at the same time as Reddit when any source with a switch is on.
+    // With all of them off, the sources without one (NASA, Lemmy) only stand in for a Reddit page that
+    // comes back with nothing in it (defaultSourcesInPlaceOfReddit).
     private suspend fun anySecondaryProviderEnabled(): Boolean =
-        wallhavenProviderEnabled.value ||
+        prefs.wikimediaProviderEnabled.first() ||
+            wallhavenProviderEnabled.value ||
             pexelsProviderEnabled.value ||
             pixabayProviderEnabled.value ||
             prefs.bingProviderEnabled.first()
@@ -385,11 +381,10 @@ internal class WallpaperBrowseViewModel(
     }
 
     /**
-     * Reddit refuses anonymous listings from every network now, and a fresh install has no opt-in
-     * source on, so a Reddit page with nothing in it would leave Popular empty. That covers a failed
-     * request and also a page held back by Reddit's one-request-a-minute budget, which comes back
-     * empty without asking (a Retry right after a failed first load). The keyless sources that are
-     * on by default (Lemmy's wallpaper community, NASA's and Wikipedia's pictures of the day) fill it.
+     * Reddit refuses anonymous listings from every network now, so with every other switch off a Reddit
+     * page with nothing in it would leave Popular empty. That covers a failed request and also a page
+     * held back by Reddit's one-request-a-minute budget, which comes back empty without asking (a Retry
+     * right after a failed first load). NASA's picture of the day and Lemmy's wallpaper community fill it.
      */
     private suspend fun defaultSourcesInPlaceOfReddit(
         redditAttempt: Result<SearchResult<Wallpaper>>?,
@@ -419,8 +414,7 @@ internal class WallpaperBrowseViewModel(
         if (failure is Exception && merged.items.isEmpty()) throw failure
     }
 
-    // Reddit is the only source a fresh install has on, so a search has to ask it as well as the
-    // sources searchAll() covers. A page Reddit's request budget held back fills in by retry.
+    // searchAll() doesn't cover Reddit. A page Reddit's request budget held back fills in by retry.
     private suspend fun loadSearch(query: String, page: Int): RedditSearchPage = supervisorScope {
         val secondary = async { wallpaperRepo.searchAll(query, page = page) }
         val reddit = if (isRedditProviderEnabled()) {

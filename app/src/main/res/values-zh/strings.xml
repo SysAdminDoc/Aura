@@ -572,6 +572,7 @@
     <string name="detail_saved">已保存</string>
     <string name="detail_download">下载</string>
     <string name="detail_similar">相似</string>
+    <string name="detail_open_license">查看许可协议</string>
     <string name="detail_source">来源</string>
     <string name="detail_like">点赞</string>
     <string name="detail_hide">隐藏</string>
@@ -1581,6 +1582,9 @@
     <string name="settings_services_blocked_count_subtitle">已隐藏 %1$d 位社区创作者</string>
     <string name="settings_services_reports_title">社区举报</string>
     <string name="settings_services_reports_subtitle">查看未处理的权利、来源和安全举报</string>
+    <string name="settings_services_wikimedia_enable_title">启用维基共享资源来源</string>
+    <string name="settings_services_wikimedia_on_subtitle">显示维基共享资源的特色图片和每日图片</string>
+    <string name="settings_services_wikimedia_off_subtitle">隐藏维基共享资源图片，不再向维基媒体发送新请求</string>
     <string name="settings_services_wallhaven_key_title">Wallhaven API 密钥</string>
     <string name="settings_services_wallhaven_key_subtitle">可选：更高的限额 + NSFW（wallhaven.cc/settings）</string>
     <string name="settings_services_provider_key_storage_warning_title">提供商密钥存储需要处理</string>
@@ -1769,6 +1773,7 @@
     <string name="update_notice_dismiss">关闭</string>
     <string name="update_notes_empty">此版本没有发布说明。</string>
     <string name="update_notes_open_page">打开发布页面</string>
+    <string name="link_open_failed">无法打开链接</string>
     <string name="update_notes_open_failed">无法打开发布页面</string>
 
     <!-- App language -->

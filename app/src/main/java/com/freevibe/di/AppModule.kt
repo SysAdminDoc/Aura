@@ -18,12 +18,15 @@ import com.freevibe.data.local.WallpaperCacheDao
 import com.freevibe.data.local.WallpaperHistoryDao
 import com.freevibe.data.model.providerRetryAfterHostSuffixes
 import com.freevibe.data.remote.ProviderAvailabilityInterceptor
+import com.freevibe.data.remote.AURA_USER_AGENT
 import com.freevibe.data.remote.RateLimitInterceptor
+import com.freevibe.data.remote.WikimediaRequestLimiter
 import com.freevibe.data.remote.RequestPurposeInterceptor
 import com.freevibe.data.remote.RequestPurposeMetrics
 import com.freevibe.data.remote.bing.BingDailyApi
 import com.freevibe.data.remote.lemmy.LemmyApi
 import com.freevibe.data.remote.nasa.NasaApodApi
+import com.freevibe.data.remote.wikimedia.WikimediaCommonsApi
 import com.freevibe.data.remote.wikimedia.WikimediaPotdApi
 import com.freevibe.data.remote.weather.OpenMeteoApi
 import com.freevibe.data.remote.pexels.PexelsApi
@@ -78,7 +81,7 @@ object AppModule {
             val original = chain.request()
             val request = if (original.header("User-Agent") == null) {
                 original.newBuilder()
-                    .header("User-Agent", "Aura/${com.freevibe.BuildConfig.VERSION_NAME} (Android; Open Source)")
+                    .header("User-Agent", AURA_USER_AGENT)
                     .build()
             } else {
                 original
@@ -88,6 +91,8 @@ object AppModule {
         // Bounded 429-aware retry for providers whose policy says Retry-After is safe to honor.
         // Other hosts pass through unchanged.
         .addInterceptor(RateLimitInterceptor(hostSuffixes = providerRetryAfterHostSuffixes()))
+        // After the retry, so a request waiting out a Retry-After doesn't sit on one of the slots.
+        .addInterceptor(WikimediaRequestLimiter())
         .build()
 
     @Provides
@@ -126,6 +131,16 @@ object AppModule {
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
             .create(WikimediaPotdApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideWikimediaCommonsApi(client: OkHttpClient, moshi: Moshi): WikimediaCommonsApi =
+        Retrofit.Builder()
+            .baseUrl(WikimediaCommonsApi.BASE_URL)
+            .client(client)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(WikimediaCommonsApi::class.java)
 
     @Provides
     @Singleton

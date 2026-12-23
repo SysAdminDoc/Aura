@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Resources
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +71,7 @@ import com.freevibe.ui.policy.communityOwnerDeleteConfirmationCopy
 import com.freevibe.ui.launchLiveWallpaperPicker
 import com.freevibe.ui.liveWallpaperBlock
 import com.freevibe.ui.liveWallpaperBlockedMessage
+import com.freevibe.data.model.licenseUrlFor
 import com.freevibe.ui.util.openExternalUrl
 import com.freevibe.util.tryStartActivity
 import coil3.compose.AsyncImagePainter
@@ -216,6 +219,7 @@ fun WallpaperDetailScreen(
     val pagerState = rememberPagerState(initialPage = initialPage) { wallpapers.size }
     val context = LocalContext.current
     val resources = LocalResources.current
+    val linkFailed = stringResource(R.string.link_open_failed)
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(detailIdentityKey) {
@@ -487,7 +491,13 @@ fun WallpaperDetailScreen(
                             DetailInfoChip(resources.wallpaperResolutionLabel(hints))
                             DetailInfoChip(stringResource(hints.orientation.labelRes))
                             if (wp.isAiGenerated == true) DetailInfoChip(stringResource(R.string.community_ai_generated_badge))
-                            if (wp.license.isNotBlank()) DetailInfoChip(wp.license)
+                            if (wp.license.isNotBlank()) {
+                                val licenseUrl = licenseUrlFor(wp.license)
+                                DetailInfoChip(
+                                    label = wp.license,
+                                    onClick = licenseUrl?.let { url -> { openExternalUrl(context, url, linkFailed) } },
+                                )
+                            }
                             if (hints.isAmoled) DetailInfoChip(stringResource(R.string.detail_chip_amoled_friendly))
                             if (hints.isIconSafe) DetailInfoChip(stringResource(R.string.detail_chip_icon_safe))
                             if (wp.views > 0) DetailInfoChip(stringResource(R.string.detail_view_count, formatCompactCount(wp.views)))
@@ -684,7 +694,7 @@ fun WallpaperDetailScreen(
                                     icon = Icons.Default.Link,
                                     label = stringResource(R.string.detail_source),
                                     tint = MaterialTheme.colorScheme.secondary,
-                                    onClick = { openExternalUrl(context, wp.sourcePageUrl) },
+                                    onClick = { openExternalUrl(context, wp.sourcePageUrl, linkFailed) },
                                 )
                             }
                             if (communityProviderEnabled) {
@@ -1026,8 +1036,20 @@ private fun DetailOverlayPill(
 }
 
 @Composable
-private fun DetailInfoChip(label: String) {
+private fun DetailInfoChip(label: String, onClick: (() -> Unit)? = null) {
     Surface(
+        modifier = if (onClick == null) {
+            Modifier
+        } else {
+            Modifier
+                .minimumInteractiveComponentSize()
+                .clip(AuraShapes.Medium)
+                .clickable(
+                    onClickLabel = stringResource(R.string.detail_open_license),
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+        },
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
         shape = AuraShapes.Medium,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
@@ -1036,7 +1058,7 @@ private fun DetailInfoChip(label: String) {
             text = label,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (onClick == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
         )
     }
 }
