@@ -137,10 +137,12 @@ fun Sound.soundLicenseCapabilities(): SoundLicenseCapabilities {
         requireConfirmation(actions, SoundAction.DOWNLOAD, "Confirm non-commercial license terms before downloading this sound.")
         requireConfirmation(actions, SoundAction.EDIT, "Confirm non-commercial license terms before editing this sound.")
         disable(actions, SoundAction.BUNDLE, "Non-commercial sounds cannot be included in Aura Originals.")
-    } else if (isNoDerivatives) {
+    }
+    // Checked on its own: CC BY-NC-ND is both, and its no-derivatives half still rules out an edit.
+    if (isNoDerivatives) {
         disable(actions, SoundAction.EDIT, "No-derivatives sounds cannot be edited.")
         disable(actions, SoundAction.BUNDLE, "No-derivatives sounds cannot be included in Aura Originals.")
-    } else if (!isCc0Compatible && source != ContentSource.BUNDLED) {
+    } else if (!isNonCommercial && !isCc0Compatible && source != ContentSource.BUNDLED) {
         disable(actions, SoundAction.BUNDLE, "Only reviewed CC0-compatible sounds can be included in Aura Originals.")
     }
 

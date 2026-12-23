@@ -87,6 +87,7 @@ class WallpaperCacheManager @Inject constructor(
         sourcePageUrl = sourcePageUrl,
         views = views,
         favorites = favorites,
+        license = license,
     )
 
     private fun Wallpaper.toCacheEntity(cacheKey: String, timestamp: Long) = WallpaperCacheEntity(
@@ -107,5 +108,6 @@ class WallpaperCacheManager @Inject constructor(
         favorites = favorites,
         cacheKey = cacheKey,
         cachedAt = timestamp,
+        license = license,
     )
 }

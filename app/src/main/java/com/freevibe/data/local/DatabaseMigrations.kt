@@ -329,6 +329,62 @@ object DatabaseMigrations {
         }
     }
 
+    // v20→21: Keep an item's license and credit wherever it's stored, and let videos join collections.
+    // The media type joins the collection key, so that table is rebuilt.
+    val MIGRATION_20_21 = object : Migration(20, 21) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `wallpaper_cache` ADD COLUMN `license` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `uploaderName` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `sourcePageUrl` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `license` TEXT NOT NULL DEFAULT ''")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `wallpaper_collection_items_new` (" +
+                    "`collectionId` INTEGER NOT NULL, " +
+                    "`wallpaperId` TEXT NOT NULL, " +
+                    "`thumbnailUrl` TEXT NOT NULL, " +
+                    "`fullUrl` TEXT NOT NULL, " +
+                    "`source` TEXT NOT NULL, " +
+                    "`width` INTEGER NOT NULL, " +
+                    "`height` INTEGER NOT NULL, " +
+                    "`addedAt` INTEGER NOT NULL, " +
+                    "`mediaType` TEXT NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`durationSeconds` INTEGER NOT NULL, " +
+                    "`fileType` TEXT NOT NULL, " +
+                    "`uploaderName` TEXT NOT NULL, " +
+                    "`sourcePageUrl` TEXT NOT NULL, " +
+                    "`license` TEXT NOT NULL, " +
+                    "`sourceAvailability` TEXT NOT NULL, " +
+                    "`sourceAvailabilityReason` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`collectionId`, `wallpaperId`, `source`, `mediaType`), " +
+                    "FOREIGN KEY(`collectionId`) REFERENCES `wallpaper_collections`(`collectionId`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE)"
+            )
+            // A picture that's also a favorite still has its credit and license there; the rest start blank.
+            db.execSQL(
+                "INSERT OR IGNORE INTO `wallpaper_collection_items_new` " +
+                    "SELECT i.`collectionId`, i.`wallpaperId`, i.`thumbnailUrl`, i.`fullUrl`, i.`source`, i.`width`, " +
+                    "i.`height`, i.`addedAt`, 'WALLPAPER', COALESCE(f.`category`, ''), 0, COALESCE(f.`fileType`, ''), " +
+                    "COALESCE(f.`uploaderName`, ''), COALESCE(f.`sourcePageUrl`, ''), COALESCE(f.`license`, ''), " +
+                    "COALESCE(f.`sourceAvailability`, 'AVAILABLE'), COALESCE(f.`sourceAvailabilityReason`, '') " +
+                    "FROM `wallpaper_collection_items` AS i LEFT JOIN `favorites` AS f " +
+                    "ON f.`id` = i.`wallpaperId` AND f.`source` = i.`source` AND f.`type` = 'WALLPAPER'"
+            )
+            db.execSQL("DROP TABLE `wallpaper_collection_items`")
+            db.execSQL("ALTER TABLE `wallpaper_collection_items_new` RENAME TO `wallpaper_collection_items`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_wallpaper_collection_items_collectionId` ON `wallpaper_collection_items` (`collectionId`)")
+            db.execSQL(
+                "UPDATE `wallpaper_history` SET " +
+                    "`uploaderName` = COALESCE((SELECT f.`uploaderName` FROM `favorites` AS f WHERE f.`id` = `wallpaperId` " +
+                    "AND f.`source` = `wallpaper_history`.`source` AND f.`type` = 'WALLPAPER'), ''), " +
+                    "`sourcePageUrl` = COALESCE((SELECT f.`sourcePageUrl` FROM `favorites` AS f WHERE f.`id` = `wallpaperId` " +
+                    "AND f.`source` = `wallpaper_history`.`source` AND f.`type` = 'WALLPAPER'), ''), " +
+                    "`license` = COALESCE((SELECT f.`license` FROM `favorites` AS f WHERE f.`id` = `wallpaperId` " +
+                    "AND f.`source` = `wallpaper_history`.`source` AND f.`type` = 'WALLPAPER'), '')"
+            )
+        }
+    }
+
     val ALL_MIGRATIONS = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -349,5 +405,6 @@ object DatabaseMigrations {
         MIGRATION_17_18,
         MIGRATION_18_19,
         MIGRATION_19_20,
+        MIGRATION_20_21,
     )
 }

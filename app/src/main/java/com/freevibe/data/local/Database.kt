@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.Flow
  * Read by [DatabaseDowngradeGuard] to recognise a database written by a newer
  * Aura before Room tries to open it and throws.
  */
-const val FREEVIBE_DATABASE_VERSION = 20
+const val FREEVIBE_DATABASE_VERSION = 21
 
 @Database(
     entities = [
@@ -42,7 +42,7 @@ const val FREEVIBE_DATABASE_VERSION = 20
         LocalWallpaperEntity::class,
         RotationExclusionEntity::class,
     ],
-    version = 20,
+    version = 21,
     exportSchema = true,
 )
 abstract class FreeVibeDatabase : RoomDatabase() {
@@ -94,9 +94,6 @@ interface FavoriteDao {
 
     @Query("SELECT * FROM favorites WHERE id = :id AND source = :source AND type = :type LIMIT 1")
     suspend fun getByIdentity(id: String, source: String, type: String): FavoriteEntity?
-
-    @Query("SELECT * FROM favorites WHERE id = :id ORDER BY addedAt DESC LIMIT 1")
-    suspend fun getLatestById(id: String): FavoriteEntity?
 
     @Query("SELECT * FROM favorites WHERE id = :id AND type = :type ORDER BY addedAt DESC LIMIT 1")
     suspend fun getLatestByIdAndType(id: String, type: String): FavoriteEntity?
@@ -376,8 +373,8 @@ interface CollectionDao {
         return collectionId
     }
 
-    @Query("DELETE FROM wallpaper_collection_items WHERE collectionId = :collectionId AND wallpaperId = :wallpaperId AND source = :source")
-    suspend fun removeItem(collectionId: Long, wallpaperId: String, source: String)
+    @Query("DELETE FROM wallpaper_collection_items WHERE collectionId = :collectionId AND wallpaperId = :wallpaperId AND source = :source AND mediaType = :mediaType")
+    suspend fun removeItem(collectionId: Long, wallpaperId: String, source: String, mediaType: String)
 
     @Query("DELETE FROM wallpaper_collections WHERE collectionId = :collectionId")
     suspend fun deleteCollection(collectionId: Long)
@@ -385,8 +382,21 @@ interface CollectionDao {
     @Query("DELETE FROM wallpaper_collection_items WHERE collectionId = :collectionId")
     suspend fun deleteCollectionItems(collectionId: Long)
 
-    @Query("SELECT EXISTS(SELECT 1 FROM wallpaper_collection_items WHERE collectionId = :collectionId AND wallpaperId = :wallpaperId AND source = :source)")
-    suspend fun isInCollection(collectionId: Long, wallpaperId: String, source: String): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM wallpaper_collection_items WHERE collectionId = :collectionId AND wallpaperId = :wallpaperId AND source = :source AND mediaType = :mediaType)")
+    suspend fun isInCollection(collectionId: Long, wallpaperId: String, source: String, mediaType: String): Boolean
+
+    /** Marks every copy of an item in every collection, so a removed picture reads as removed wherever it was saved. */
+    @Query(
+        "UPDATE wallpaper_collection_items SET sourceAvailability = :availability, sourceAvailabilityReason = :reason " +
+            "WHERE wallpaperId = :wallpaperId AND source = :source AND mediaType = :mediaType",
+    )
+    suspend fun updateSourceAvailability(
+        wallpaperId: String,
+        source: String,
+        mediaType: String,
+        availability: String,
+        reason: String,
+    )
 
     @Query("UPDATE wallpaper_collections SET name = :name WHERE collectionId = :collectionId")
     suspend fun renameCollection(collectionId: Long, name: String)

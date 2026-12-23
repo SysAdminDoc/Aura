@@ -1222,13 +1222,6 @@ class SoundsViewModelTest {
         )
 
         coEvery { favoritesRepo.getByIdentity(any()) } returns null
-        coEvery { favoritesRepo.getLatestById(any()) } returns FavoriteEntity(
-            id = "shared_raw",
-            source = ContentSource.PEXELS.name,
-            type = "WALLPAPER",
-            thumbnailUrl = "thumb",
-            fullUrl = "https://example.com/wallpaper.jpg",
-        )
         coEvery { favoritesRepo.getLatestByIdAndType("shared_raw", "SOUND") } returns FavoriteEntity(
             id = "shared_raw",
             source = ContentSource.YOUTUBE.name,

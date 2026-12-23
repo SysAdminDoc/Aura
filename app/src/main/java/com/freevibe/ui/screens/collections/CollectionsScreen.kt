@@ -46,11 +46,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperCollectionEntity
 import com.freevibe.data.model.WallpaperCollectionItemEntity
 import com.freevibe.data.model.stableKey
+import com.freevibe.data.model.toWallpaper
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.service.CollectionExporter
 import com.freevibe.service.CollectionImportResult
@@ -232,11 +232,11 @@ class CollectionsViewModel @Inject constructor(
     }
 
     fun removeItem(collectionId: Long, item: WallpaperCollectionItemEntity) {
-        viewModelScope.launch { collectionRepo.removeWallpaper(collectionId, item.toWallpaper()) }
+        viewModelScope.launch { collectionRepo.removeItem(item.copy(collectionId = collectionId)) }
     }
 
     fun addItem(collectionId: Long, item: WallpaperCollectionItemEntity) {
-        viewModelScope.launch { collectionRepo.addWallpaper(collectionId, item.toWallpaper()) }
+        viewModelScope.launch { collectionRepo.addItem(item.copy(collectionId = collectionId)) }
     }
 
     fun renameCollection(id: Long, name: String) {
@@ -870,15 +870,6 @@ private fun CollectionQrDialog(
         shape = AuraShapes.Medium,
     )
 }
-
-private fun WallpaperCollectionItemEntity.toWallpaper() = Wallpaper(
-    id = wallpaperId,
-    source = try { ContentSource.valueOf(source) } catch (_: Exception) { ContentSource.WALLHAVEN },
-    thumbnailUrl = thumbnailUrl,
-    fullUrl = fullUrl,
-    width = width,
-    height = height,
-)
 
 @Composable
 private fun CollectionCard(

@@ -1269,14 +1269,6 @@ class WallpapersViewModelTest {
         )
 
         coEvery { favoritesRepo.getByIdentity(any()) } returns null
-        coEvery { favoritesRepo.getLatestById(any()) } returns com.freevibe.data.model.FavoriteEntity(
-            id = "shared_raw",
-            source = ContentSource.YOUTUBE.name,
-            type = "SOUND",
-            thumbnailUrl = "",
-            fullUrl = "https://example.com/audio.mp3",
-            name = "Audio collision",
-        )
         coEvery { favoritesRepo.getLatestByIdAndType("shared_raw", "WALLPAPER") } returns com.freevibe.data.model.FavoriteEntity(
             id = "shared_raw",
             source = ContentSource.PIXABAY.name,
@@ -1372,7 +1364,6 @@ class WallpapersViewModelTest {
         every { favoritesRepo.isFavorite(any()) } returns flowOf(false)
         if (favoritesRepoOverride == null) {
             coEvery { favoritesRepo.getByIdentity(any()) } returns null
-            coEvery { favoritesRepo.getLatestById(any()) } returns null
             coEvery { favoritesRepo.getLatestByIdAndType(any(), any()) } returns null
         }
 

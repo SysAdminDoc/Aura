@@ -23,22 +23,22 @@ class CollectionRepositoryTest {
     @Test
     fun `removeWallpaper scopes deletion by source`() = runTest {
         val wallpaper = wallpaper(id = "dup_id", source = ContentSource.PEXELS)
-        coEvery { dao.removeItem(any(), any(), any()) } returns Unit
+        coEvery { dao.removeItem(any(), any(), any(), any()) } returns Unit
 
         repository.removeWallpaper(collectionId = 7L, wallpaper = wallpaper)
 
-        coVerify(exactly = 1) { dao.removeItem(7L, "dup_id", "PEXELS") }
+        coVerify(exactly = 1) { dao.removeItem(7L, "dup_id", "PEXELS", "WALLPAPER") }
     }
 
     @Test
     fun `isInCollection scopes lookup by source`() = runTest {
         val wallpaper = wallpaper(id = "dup_id", source = ContentSource.WALLHAVEN)
-        coEvery { dao.isInCollection(7L, "dup_id", "WALLHAVEN") } returns true
+        coEvery { dao.isInCollection(7L, "dup_id", "WALLHAVEN", "WALLPAPER") } returns true
 
         val result = repository.isInCollection(collectionId = 7L, wallpaper = wallpaper)
 
         assertTrue(result)
-        coVerify(exactly = 1) { dao.isInCollection(7L, "dup_id", "WALLHAVEN") }
+        coVerify(exactly = 1) { dao.isInCollection(7L, "dup_id", "WALLHAVEN", "WALLPAPER") }
     }
 
     @Test

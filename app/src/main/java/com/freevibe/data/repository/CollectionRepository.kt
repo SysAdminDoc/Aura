@@ -4,7 +4,11 @@ import com.freevibe.data.local.CollectionDao
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperCollectionEntity
 import com.freevibe.data.model.WallpaperCollectionItemEntity
-import com.freevibe.data.model.webUrl
+import com.freevibe.data.model.FavoriteEntity
+import com.freevibe.data.model.MEDIA_TYPE_WALLPAPER
+import com.freevibe.data.model.SOURCE_AVAILABILITY_UNAVAILABLE
+import com.freevibe.data.model.toCollectionItem
+import com.freevibe.data.model.toVideoCollectionItem
 import com.freevibe.service.DeletedCollectionSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -29,21 +33,26 @@ class CollectionRepository @Inject constructor(
         dao.createCollection(WallpaperCollectionEntity(name = name))
 
     suspend fun addWallpaper(collectionId: Long, wallpaper: Wallpaper) {
-        dao.addItem(
-            WallpaperCollectionItemEntity(
-                collectionId = collectionId,
-                wallpaperId = wallpaper.id,
-                thumbnailUrl = wallpaper.thumbnailUrl,
-                fullUrl = wallpaper.webUrl,
-                source = wallpaper.source.name,
-                width = wallpaper.width,
-                height = wallpaper.height,
-            )
-        )
+        dao.addItem(wallpaper.toCollectionItem(collectionId))
     }
 
+    /** Adds a saved video. The favorite already holds an address that can be opened again later. */
+    suspend fun addVideo(collectionId: Long, video: FavoriteEntity) {
+        dao.addItem(video.toVideoCollectionItem(collectionId))
+    }
+
+    /** Puts a row in as it is, so Undo brings an item back to its old place with its credit and license. */
+    suspend fun addItem(item: WallpaperCollectionItemEntity) = dao.addItem(item)
+
+    suspend fun removeItem(item: WallpaperCollectionItemEntity) =
+        dao.removeItem(item.collectionId, item.wallpaperId, item.source, item.mediaType)
+
     suspend fun removeWallpaper(collectionId: Long, wallpaper: Wallpaper) =
-        dao.removeItem(collectionId, wallpaper.id, wallpaper.source.name)
+        dao.removeItem(collectionId, wallpaper.id, wallpaper.source.name, MEDIA_TYPE_WALLPAPER)
+
+    /** Records that a source no longer serves an item, on every collection that holds it. */
+    suspend fun markSourceUnavailable(id: String, source: String, mediaType: String, reason: String) =
+        dao.updateSourceAvailability(id, source, mediaType, SOURCE_AVAILABILITY_UNAVAILABLE, reason)
 
     /**
      * Deletes a collection and returns everything needed to put it back.
@@ -87,5 +96,5 @@ class CollectionRepository @Inject constructor(
         dao.renameCollection(collectionId, name)
 
     suspend fun isInCollection(collectionId: Long, wallpaper: Wallpaper): Boolean =
-        dao.isInCollection(collectionId, wallpaper.id, wallpaper.source.name)
+        dao.isInCollection(collectionId, wallpaper.id, wallpaper.source.name, MEDIA_TYPE_WALLPAPER)
 }

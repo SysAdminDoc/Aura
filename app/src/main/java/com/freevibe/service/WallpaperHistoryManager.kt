@@ -48,6 +48,9 @@ class WallpaperHistoryManager @Inject constructor(
                 width = wallpaper.width,
                 height = wallpaper.height,
                 target = target.name,
+                uploaderName = wallpaper.uploaderName,
+                sourcePageUrl = wallpaper.sourcePageUrl,
+                license = wallpaper.license,
             )
         )
         dao.pruneOld() // Keep only 100 most recent

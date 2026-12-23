@@ -257,6 +257,7 @@ data class WallpaperCacheEntity(
     val favorites: Int = 0,
     val cacheKey: String = "",       // e.g. "wallhaven_1", "search_nature_1"
     val cachedAt: Long = System.currentTimeMillis(),
+    val license: String = "",
 )
 
 // -- Wallpaper history (#11) --
@@ -273,6 +274,9 @@ data class WallpaperHistoryEntity(
     val height: Int = 0,
     val target: String = "BOTH",       // HOME, LOCK, BOTH
     val appliedAt: Long = System.currentTimeMillis(),
+    val uploaderName: String = "",
+    val sourcePageUrl: String = "",
+    val license: String = "",
 )
 
 // -- Wallpaper collections --
@@ -287,7 +291,7 @@ data class WallpaperCollectionEntity(
 
 @Entity(
     tableName = "wallpaper_collection_items",
-    primaryKeys = ["collectionId", "wallpaperId", "source"],
+    primaryKeys = ["collectionId", "wallpaperId", "source", "mediaType"],
     foreignKeys = [
         androidx.room.ForeignKey(
             entity = WallpaperCollectionEntity::class,
@@ -308,10 +312,20 @@ data class WallpaperCollectionItemEntity(
     val width: Int = 0,
     val height: Int = 0,
     val addedAt: Long = System.currentTimeMillis(),
+    /** WALLPAPER or VIDEO. Part of the key, since a provider can number a photo and a video alike. */
+    val mediaType: String = MEDIA_TYPE_WALLPAPER,
+    val title: String = "",
+    val durationSeconds: Long = 0,
+    val fileType: String = "",
+    val uploaderName: String = "",
+    val sourcePageUrl: String = "",
+    val license: String = "",
+    val sourceAvailability: String = SOURCE_AVAILABILITY_AVAILABLE,
+    val sourceAvailabilityReason: String = "",
 )
 
 fun WallpaperCollectionItemEntity.stableKey(): String =
-    "$collectionId::${source.uppercase(Locale.ROOT)}::$wallpaperId"
+    "$collectionId::${mediaType.uppercase(Locale.ROOT)}::${source.uppercase(Locale.ROOT)}::$wallpaperId"
 
 // -- Dual wallpaper pair --
 

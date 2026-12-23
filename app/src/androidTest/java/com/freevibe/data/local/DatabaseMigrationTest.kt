@@ -423,7 +423,7 @@ class DatabaseMigrationTest {
     companion object {
         private const val TEST_DB = "room-migration-test.db"
         private const val EXPORTED_SCHEMA_START_VERSION = 9
-        private const val CURRENT_SCHEMA_VERSION = 20
+        private const val CURRENT_SCHEMA_VERSION = 21
 
         private fun migrationsFrom(startVersion: Int): Array<Migration> =
             DatabaseMigrations.ALL_MIGRATIONS

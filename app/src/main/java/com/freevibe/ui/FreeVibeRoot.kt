@@ -38,6 +38,7 @@ import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Sound
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperAction
+import com.freevibe.data.model.toWallpaper
 import com.freevibe.data.model.wallpaperActionMessage
 import com.freevibe.data.remote.toSound
 import com.freevibe.data.remote.toWallpaper
@@ -94,6 +95,7 @@ interface FreeVibeRootEntryPoint {
     fun applyFeedbackBus(): com.freevibe.service.ApplyFeedbackBus
     fun wallpaperApplier(): com.freevibe.service.WallpaperApplier
     fun wallpaperHistoryManager(): com.freevibe.service.WallpaperHistoryManager
+    fun selectedContentHolder(): com.freevibe.service.SelectedContentHolder
     fun databaseDowngradeReceiptStore(): com.freevibe.data.local.DatabaseDowngradeReceiptStore
     fun updateChecker(): com.freevibe.service.UpdateChecker
 }
@@ -1127,15 +1129,9 @@ fun FreeVibeRoot(
                 WallpaperHistoryScreen(
                     onBack = { navController.popBackStack() },
                     onWallpaperClick = { entry ->
-                        val wallpaper = com.freevibe.data.model.Wallpaper(
-                            id = entry.wallpaperId,
-                            source = try { com.freevibe.data.model.ContentSource.valueOf(entry.source) }
-                                catch (_: Exception) { com.freevibe.data.model.ContentSource.WALLHAVEN },
-                            thumbnailUrl = entry.thumbnailUrl,
-                            fullUrl = entry.fullUrl,
-                            width = entry.width,
-                            height = entry.height,
-                        )
+                        val wallpaper = entry.toWallpaper()
+                        // The route carries only the addresses and size, so the credit and license go this way.
+                        entryPoint.selectedContentHolder().selectWallpaper(wallpaper)
                         navController.navigate(Screen.WallpaperDetail.createRoute(wallpaper)) { launchSingleTop = true }
                     },
                 )

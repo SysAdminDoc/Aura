@@ -113,7 +113,9 @@ fun Wallpaper.wallpaperLicenseCapabilities(): WallpaperLicenseCapabilities {
         requireWallpaperConfirmation(actions, WallpaperAction.APPLY, "Confirm non-commercial license terms before applying this wallpaper.")
         requireWallpaperConfirmation(actions, WallpaperAction.DOWNLOAD, "Confirm non-commercial license terms before downloading this wallpaper.")
         requireWallpaperConfirmation(actions, WallpaperAction.EDIT, "Confirm non-commercial license terms before editing this wallpaper.")
-    } else if (isNoDerivatives) {
+    }
+    // Checked on its own: CC BY-NC-ND is both, and its no-derivatives half still rules out an edit.
+    if (isNoDerivatives) {
         disableWallpaperAction(actions, WallpaperAction.EDIT, "No-derivatives wallpapers cannot be edited.")
     }
 

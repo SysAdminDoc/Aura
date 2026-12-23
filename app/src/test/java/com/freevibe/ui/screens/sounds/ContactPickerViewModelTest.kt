@@ -56,13 +56,6 @@ class ContactPickerViewModelTest {
             previewUrl = "https://example.com/bundled.mp3",
             downloadUrl = "https://example.com/bundled.mp3",
         )
-        coEvery { favoritesRepo.getLatestById("dup_sound") } returns Sound(
-            id = "dup_sound",
-            source = ContentSource.YOUTUBE,
-            name = "Stale YouTube",
-            previewUrl = "https://example.com/youtube.mp3",
-            downloadUrl = "https://example.com/youtube.mp3",
-        ).toFavoriteEntity()
         coEvery { favoritesRepo.getLatestByIdAndType("dup_sound", "SOUND") } returns Sound(
             id = "dup_sound",
             source = ContentSource.YOUTUBE,
