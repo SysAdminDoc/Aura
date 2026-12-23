@@ -31,13 +31,22 @@ class FavoritesExporter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val favoriteDao: FavoriteDao,
     private val moshi: Moshi,
+    private val contactRingtoneBackup: ContactRingtoneBackupManager,
 ) {
     private val fileAdapter = moshi.adapter(FavoritesExportFile::class.java)
     private val listType = Types.newParameterizedType(List::class.java, FavoriteExportItem::class.java)
     private val listAdapter = moshi.adapter<List<FavoriteExportItem>>(listType)
 
-    /** Export all favorites to a JSON file, returns URI */
-    suspend fun export(outputUri: Uri): Result<Int> = withContext(Dispatchers.IO) {
+    /**
+     * Exports all favorites to a JSON file and returns how many there were.
+     *
+     * [includeContactRingtones] adds the contact ringtones Aura set. Those rows name contacts, so only
+     * the scheduled backup asks for them: a favorites file exported by hand may well be shared.
+     */
+    suspend fun export(
+        outputUri: Uri,
+        includeContactRingtones: Boolean = false,
+    ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val favorites = favoriteDao.getAll().first()
             requireWithinTransferLimit(
@@ -50,6 +59,7 @@ class FavoritesExporter @Inject constructor(
                 version = CURRENT_EXPORT_VERSION,
                 exportedAt = System.currentTimeMillis(),
                 items = items,
+                contactRingtones = if (includeContactRingtones) contactRingtoneBackup.exportEntries() else emptyList(),
             )
             val json = fileAdapter.indent("  ").toJson(exportFile)
             requireWithinTransferLimit(
@@ -65,12 +75,17 @@ class FavoritesExporter @Inject constructor(
     /** Import favorites from a JSON file */
     suspend fun import(inputUri: Uri): Result<FavoriteImportOutcome> = withContext(Dispatchers.IO) {
         runCatching {
-            val json = readJson(inputUri)
-            val items = parseItems(json)
+            val file = parseFile(readJson(inputUri))
+            val items = file.items
             requireWithinTransferLimit(
                 "Favorites import",
                 items.size,
                 LibraryTransferContract.MAX_FAVORITES,
+            )
+            requireWithinTransferLimit(
+                "Favorites contact ringtones",
+                file.contactRingtones.size,
+                LibraryTransferContract.MAX_CONTACT_RINGTONES,
             )
 
             val seen = favoriteDao.getAll().first()
@@ -94,9 +109,28 @@ class FavoritesExporter @Inject constructor(
                 imported = entities.size,
                 skipped = skipped,
                 failed = failed,
+                contactRingtones = contactRingtoneBackup.restoreReportingFailure(file.contactRingtonesToRestore()),
             )
         }.onFailure { it.rethrowIfCancelled() }
     }
+
+    /**
+     * How many contact ringtones in the file can't be put back until Aura may update contacts. Zero when
+     * it has none, when the permission is already held, or when the file can't be read (the import says so itself).
+     */
+    suspend fun contactRingtonesAwaitingPermission(inputUri: Uri): Int = withContext(Dispatchers.IO) {
+        if (contactRingtoneBackup.canWriteContacts()) return@withContext 0
+        try {
+            parseFile(readJson(inputUri)).contactRingtonesToRestore().size
+        } catch (e: Exception) {
+            e.rethrowIfCancelled()
+            0
+        }
+    }
+
+    /** One checked row per contact, the later one when the file has two. */
+    private fun FavoritesExportFile.contactRingtonesToRestore(): List<ContactRingtoneExportEntry> =
+        mergeContactRingtones(emptyList(), contactRingtones.sortedBy { it.assignedAt })
 
     /** Generate export as string (for sharing) */
     suspend fun exportToString(): String = withContext(Dispatchers.IO) {
@@ -140,13 +174,13 @@ class FavoritesExporter @Inject constructor(
         return builder.toString()
     }
 
-    private fun parseItems(json: String): List<FavoriteExportItem> {
+    private fun parseFile(json: String): FavoritesExportFile {
         try {
             fileAdapter.fromJson(json)?.let { file ->
                 if (file.version > CURRENT_EXPORT_VERSION) {
                     throw IllegalStateException("Favorites file version ${file.version} is not supported yet")
                 }
-                return file.items
+                return file
             }
         } catch (e: IllegalStateException) {
             throw e
@@ -155,7 +189,8 @@ class FavoritesExporter @Inject constructor(
         }
 
         return try {
-            listAdapter.fromJson(json) ?: throw IllegalStateException("Invalid JSON format")
+            val items = listAdapter.fromJson(json) ?: throw IllegalStateException("Invalid JSON format")
+            FavoritesExportFile(version = 1, exportedAt = 0L, items = items)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             throw IllegalStateException("Invalid favorites file: ${e.message}")
@@ -171,12 +206,15 @@ data class FavoritesExportFile(
     val version: Int,
     val exportedAt: Long,
     val items: List<FavoriteExportItem>,
+    /** Written by the scheduled backup only, in the shape a library backup uses. */
+    val contactRingtones: List<ContactRingtoneExportEntry> = emptyList(),
 )
 
 data class FavoriteImportOutcome(
     val imported: Int,
     val skipped: Int,
     val failed: Int,
+    val contactRingtones: List<ContactRingtoneRestoreResult> = emptyList(),
 )
 
 @JsonClass(generateAdapter = true)

@@ -959,6 +959,7 @@
     <string name="favorites_import_failed">Favorites import failed: %1$s</string>
     <string name="favorites_export_summary">Favorites export complete: %1$d exported, %2$d skipped, %3$d failed.</string>
     <string name="favorites_import_summary">Favorites import complete: %1$d imported, %2$d skipped, %3$d failed.</string>
+    <string name="favorites_import_contact_ringtones_title">Contact ringtones</string>
     <string name="favorites_select_wallpaper">Select at least one wallpaper</string>
     <string name="favorites_batch_already_running">A batch download is already running</string>
     <string name="favorites_batch_start_failed">Couldn\'t start the download. Try again in a moment.</string>
@@ -1586,7 +1587,7 @@
     <string name="settings_backup_status_choose_folder_start">Choose a backup folder to start scheduled exports</string>
     <string name="settings_backup_status_paused">Paused. Folder permission needs repair before Aura can write backups</string>
     <string name="settings_backup_status_active">%1$s; %2$s</string>
-    <string name="settings_backup_folder_choose_subtitle">Choose where Aura should write JSON backup files</string>
+    <string name="settings_backup_folder_choose_subtitle">Choose where Aura should write JSON backup files. They hold your favorites and the contact ringtones Aura set.</string>
     <string name="settings_backup_folder_selected_subtitle">Writable folder selected for scheduled backup</string>
     <plurals name="settings_backup_keeping_files">
         <item quantity="one">keeping %1$d file</item>

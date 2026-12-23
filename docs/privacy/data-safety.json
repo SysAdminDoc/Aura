@@ -187,12 +187,12 @@
     {
       "name": "android.permission.WRITE_CONTACTS",
       "category": "contacts",
-      "purpose": "Write the selected ringtone URI to the chosen contact, or to the contact a library backup names when the user restores it.",
-      "userAction": "User confirms assignment for a selected contact, or imports a library backup that lists contact ringtones.",
+      "purpose": "Write the selected ringtone URI to the chosen contact, or to the contact a library or scheduled backup names when the user restores it.",
+      "userAction": "User confirms assignment for a selected contact, or imports a library or scheduled backup that lists contact ringtones.",
       "dataTypes": ["Contacts", "Audio files"],
       "collectionStatus": "localOnly",
       "sharingStatus": "notShared",
-      "retention": "The contact ringtone URI remains in Android Contacts until the user changes it. Aura keeps the contact's name, lookup key, and the sound's identity in its preferences so a library backup can list them.",
+      "retention": "The contact ringtone URI remains in Android Contacts until the user changes it. Aura keeps the contact's name, lookup key, and the sound's identity in its preferences so a library or scheduled backup can list them.",
       "deletionPath": "Change the contact ringtone through Aura or Android Contacts/settings. Clear Aura app data to remove its record of the ringtones it set.",
       "denialBehavior": "Aura cannot assign the selected ringtone to the contact. A library import restores everything else and reports the contact ringtones it left out.",
       "playDeclaration": "Sensitive permission; targeted per-contact ringtone feature."

@@ -19,6 +19,8 @@ import com.freevibe.service.LocalMediaRelinkManager
 import com.freevibe.service.LocalMediaRelinkOutcome
 import com.freevibe.service.LocalMediaRelinkTarget
 import com.freevibe.service.SelectedContentHolder
+import com.freevibe.ui.components.ContactsPermissionRequest
+import com.freevibe.ui.components.contactRingtoneReport
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.*
@@ -118,9 +120,39 @@ class FavoritesViewModel @Inject constructor(
             }
     }
 
+    private val _contactsPermissionRequest = MutableStateFlow<ContactsPermissionRequest?>(null)
+
+    /** Set while an import waits for the contacts prompt to be answered. */
+    val contactsPermissionRequest = _contactsPermissionRequest.asStateFlow()
+
+    private val _contactRingtoneReport = MutableStateFlow<List<String>>(emptyList())
+
+    /** What became of each contact ringtone in the backup that was just imported. */
+    val contactRingtoneReport = _contactRingtoneReport.asStateFlow()
+
+    fun clearContactRingtoneReport() = _contactRingtoneReport.update { emptyList() }
+
     fun importFavorites(uri: Uri) = viewModelScope.launch {
+        // A scheduled backup carries contact ringtones, and those need contacts access.
+        val waiting = exporter.contactRingtonesAwaitingPermission(uri)
+        if (waiting > 0) {
+            _contactsPermissionRequest.value = ContactsPermissionRequest(uri, waiting)
+        } else {
+            runImport(uri)
+        }
+    }
+
+    /** Runs the import once the contacts prompt was answered. A refusal still restores everything else. */
+    fun importFavoritesAfterContactsPrompt(uri: Uri) {
+        if (_contactsPermissionRequest.value == null) return
+        _contactsPermissionRequest.value = null
+        viewModelScope.launch { runImport(uri) }
+    }
+
+    private suspend fun runImport(uri: Uri) {
         exporter.import(uri)
             .onSuccess { outcome ->
+                _contactRingtoneReport.value = contactRingtoneReport(context, outcome.contactRingtones)
                 _message.update {
                     context.getString(
                         R.string.favorites_import_summary,

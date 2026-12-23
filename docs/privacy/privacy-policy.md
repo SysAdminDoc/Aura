@@ -49,8 +49,10 @@ relink the original file, a replacement, or a matching folder.
 
 A portable library backup also carries the contact ringtone record described
 above, so the same people can get their ringtones back after a reset or on a
-new phone. Each row holds a contact's name and lookup key and the sound's
-source, title, and file name. It holds no phone number, no email address, no
+new phone. If you turn on scheduled backups, the files Aura writes to the
+folder you chose carry the same record next to your favorites. Exporting
+favorites by hand leaves it out. Each row holds a contact's name and lookup
+key and the sound's source, title, and file name. It holds no phone number, no email address, no
 photo, and no row id from the contacts or media databases. The backup is a
 file you save where you choose. Aura doesn't upload it. Anyone you give the
 file to can read those names, so treat it like any other file with personal

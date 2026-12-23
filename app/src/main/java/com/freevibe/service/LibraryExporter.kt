@@ -400,17 +400,8 @@ class LibraryExporter @Inject constructor(
      * contacts and may fetch sounds again, so one that can't be put back is reported and never undoes
      * the rest of the import.
      */
-    private suspend fun restorePlannedContactRingtones(plan: LibraryImportPlan): List<ContactRingtoneRestoreResult> {
-        if (plan.contactRingtones.isEmpty()) return emptyList()
-        return try {
-            contactRingtoneBackup.restore(plan.contactRingtones)
-        } catch (e: Exception) {
-            e.rethrowIfCancelled()
-            plan.contactRingtones.map {
-                ContactRingtoneRestoreResult(it, ContactRingtoneRestoreStatus.WRITE_FAILED)
-            }
-        }
-    }
+    private suspend fun restorePlannedContactRingtones(plan: LibraryImportPlan): List<ContactRingtoneRestoreResult> =
+        contactRingtoneBackup.restoreReportingFailure(plan.contactRingtones)
 
     private fun readPayload(inputUri: Uri): String =
         context.contentResolver.openInputStream(inputUri)?.use { input ->

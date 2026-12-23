@@ -518,6 +518,17 @@ class ContactRingtoneBackupManager @Inject constructor(
         return results
     }
 
+    /** [restore] for an import whose other parts stand whatever happens here: a failure is reported on every row. */
+    suspend fun restoreReportingFailure(entries: List<ContactRingtoneExportEntry>): List<ContactRingtoneRestoreResult> {
+        if (entries.isEmpty()) return emptyList()
+        return try {
+            restore(entries)
+        } catch (e: Exception) {
+            e.rethrowIfCancelled()
+            entries.map { ContactRingtoneRestoreResult(it, ContactRingtoneRestoreStatus.WRITE_FAILED) }
+        }
+    }
+
     private suspend fun remember(entries: List<ContactRingtoneExportEntry>) {
         prefs.updateContactRingtoneLedgerJson { raw ->
             val current = parseContactRingtoneLedger(moshi, raw)

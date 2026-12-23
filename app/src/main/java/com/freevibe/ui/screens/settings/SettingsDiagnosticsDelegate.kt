@@ -9,8 +9,6 @@ import com.freevibe.data.repository.AiWallpaperRepository
 import com.freevibe.data.repository.GeneratedAssetAudit
 import com.freevibe.service.BackgroundWorkDiagnostics
 import com.freevibe.service.BackgroundWorkDiagnosticsReader
-import com.freevibe.service.ContactRingtoneRestoreResult
-import com.freevibe.service.ContactRingtoneRestoreStatus
 import com.freevibe.service.CrashDiagnosticsCollector
 import com.freevibe.service.CrashDiagnosticsSummary
 import com.freevibe.service.ExternalAutomationDiagnostics
@@ -35,6 +33,8 @@ import com.freevibe.service.YtDlpUpdateConsent
 import com.freevibe.service.YtDlpUpdateResult
 import com.freevibe.service.YtDlpUpdateStatus
 import com.freevibe.util.displayMessage
+import com.freevibe.ui.components.ContactsPermissionRequest
+import com.freevibe.ui.components.contactRingtoneReport
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -426,54 +426,7 @@ internal class SettingsDiagnosticsDelegate(
     }
 
     private fun libraryImportReport(outcome: LibraryImportOutcome): List<String> =
-        librarySkipReport(outcome) + contactRingtoneReport(outcome.contactRingtones)
-
-    /**
-     * One line per outcome, with every contact named. A ringtone that wasn't put back is something
-     * the user has to fix by hand, so none of them hides behind "and more".
-     */
-    private fun contactRingtoneReport(results: List<ContactRingtoneRestoreResult>): List<String> {
-        val separator = context.getString(R.string.settings_library_contact_ringtone_separator)
-        return results
-            .groupBy { it.status }
-            .toSortedMap(compareBy { it.ordinal })
-            .map { (status, rows) ->
-                val names = rows.map { row ->
-                    if (row.soundLabel.isBlank()) {
-                        row.contactLabel
-                    } else {
-                        context.getString(
-                            R.string.settings_library_contact_ringtone_row,
-                            row.contactLabel,
-                            row.soundLabel,
-                        )
-                    }
-                }.sorted().joinToString(separator)
-                context.resources.getQuantityString(
-                    when (status) {
-                        ContactRingtoneRestoreStatus.RESTORED ->
-                            R.plurals.settings_library_contact_ringtones_restored
-                        ContactRingtoneRestoreStatus.MISSING_CONTACT ->
-                            R.plurals.settings_library_contact_ringtones_missing_contact
-                        ContactRingtoneRestoreStatus.AMBIGUOUS_CONTACT ->
-                            R.plurals.settings_library_contact_ringtones_ambiguous
-                        ContactRingtoneRestoreStatus.MISSING_SOUND ->
-                            R.plurals.settings_library_contact_ringtones_missing_sound
-                        ContactRingtoneRestoreStatus.WAITING_FOR_WIFI ->
-                            R.plurals.settings_library_contact_ringtones_waiting_for_wifi
-                        ContactRingtoneRestoreStatus.DOWNLOAD_LIMIT ->
-                            R.plurals.settings_library_contact_ringtones_download_limit
-                        ContactRingtoneRestoreStatus.PERMISSION_MISSING ->
-                            R.plurals.settings_library_contact_ringtones_no_permission
-                        ContactRingtoneRestoreStatus.WRITE_FAILED ->
-                            R.plurals.settings_library_contact_ringtones_write_failed
-                    },
-                    rows.size,
-                    rows.size,
-                    names,
-                )
-            }
-    }
+        librarySkipReport(outcome) + contactRingtoneReport(context, outcome.contactRingtones)
 
     private fun librarySkipReport(outcome: LibraryImportOutcome): List<String> {
         if (outcome.skipped.isEmpty()) return emptyList()

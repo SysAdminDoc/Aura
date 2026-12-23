@@ -7,6 +7,7 @@ import com.freevibe.data.local.*
 import com.freevibe.data.repository.*
 import com.freevibe.di.IoDispatcher
 import com.freevibe.service.*
+import com.freevibe.ui.components.ContactsPermissionRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,12 +47,6 @@ data class ThemePackTransferState(
     val instructions: List<String> = emptyList(),
     /** Set while a library import waits for the contacts prompt to be answered. */
     val contactsPermissionRequest: ContactsPermissionRequest? = null,
-)
-
-/** A picked library backup that names [contactCount] contact ringtones Aura can't put back yet. */
-data class ContactsPermissionRequest(
-    val backupUri: Uri,
-    val contactCount: Int,
 )
 
 sealed interface ParallaxGalleryResult {

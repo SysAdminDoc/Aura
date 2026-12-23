@@ -1,5 +1,6 @@
 package com.freevibe.ui.screens.favorites
 
+import android.Manifest
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,6 +16,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -51,6 +54,7 @@ import com.freevibe.service.LocalMediaRelinkOutcome
 import com.freevibe.ui.components.AuraSnackbarHost
 import com.freevibe.ui.components.AuraStateAction
 import com.freevibe.ui.components.AuraStateCard
+import com.freevibe.ui.components.ContactsPermissionDialog
 import com.freevibe.ui.screens.videowallpapers.SavedVideoCropEditor
 import com.freevibe.ui.screens.videowallpapers.SavedVideoPreview
 import com.freevibe.ui.screens.videowallpapers.VideoWallpaperItem
@@ -130,6 +134,39 @@ fun FavoritesScreen(
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.importFavorites(it) } }
+
+    val contactsPermissionRequest by viewModel.contactsPermissionRequest.collectAsStateWithLifecycle()
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        // Allowed or not, the import goes ahead. Without access the report names the contacts left out.
+        contactsPermissionRequest?.let { viewModel.importFavoritesAfterContactsPrompt(it.backupUri) }
+    }
+    contactsPermissionRequest?.let { request ->
+        ContactsPermissionDialog(
+            contactCount = request.contactCount,
+            onContinue = { contactsPermissionLauncher.launch(Manifest.permission.WRITE_CONTACTS) },
+            onSkip = { viewModel.importFavoritesAfterContactsPrompt(request.backupUri) },
+        )
+    }
+    val contactRingtoneReport by viewModel.contactRingtoneReport.collectAsStateWithLifecycle()
+    if (contactRingtoneReport.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = viewModel::clearContactRingtoneReport,
+            title = { Text(stringResource(R.string.favorites_import_contact_ringtones_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    contactRingtoneReport.forEach { Text(it) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::clearContactRingtoneReport) { Text(stringResource(R.string.common_done)) }
+            },
+        )
+    }
 
     var pendingRelink by remember { mutableStateOf<FavoriteEntity?>(null) }
     suspend fun finishRelink(favorite: FavoriteEntity, uri: android.net.Uri, acceptMismatch: Boolean = false) {

@@ -73,7 +73,7 @@ class AutoBackupWorker @AssistedInject constructor(
             }
 
             val count = try {
-                favoritesExporter.export(newDocUri).getOrThrow()
+                favoritesExporter.export(newDocUri, includeContactRingtones = true).getOrThrow()
             } catch (e: Throwable) {
                 // A failed or cancelled export leaves an empty/partial file that would
                 // sort newest-first in pruneOldBackups and evict good older backups.

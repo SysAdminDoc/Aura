@@ -874,6 +874,7 @@
     <string name="favorites_import">导入收藏</string>
     <string name="favorites_export_summary">收藏导出完成：已导出 %1$d 个，已跳过 %2$d 个，失败 %3$d 个。</string>
     <string name="favorites_import_summary">收藏导入完成：已导入 %1$d 个，已跳过 %2$d 个，失败 %3$d 个。</string>
+    <string name="favorites_import_contact_ringtones_title">联系人铃声</string>
     <string name="favorites_download_all">下载所有壁纸</string>
     <string name="favorites_sort_recent">排序：最新在前</string>
     <string name="favorites_sort_name">排序：名称 A 至 Z</string>
@@ -1434,7 +1435,7 @@
     <string name="settings_backup_status_choose_folder_start">选择备份文件夹以开始定时导出</string>
     <string name="settings_backup_status_paused">已暂停。在 Aura 可以写入备份之前需要修复文件夹权限</string>
     <string name="settings_backup_status_active">%1$s; %2$s</string>
-    <string name="settings_backup_folder_choose_subtitle">选择 Aura 应写入 JSON 备份文件的位置</string>
+    <string name="settings_backup_folder_choose_subtitle">选择 Aura 写入 JSON 备份文件的位置。文件包含您的收藏和 Aura 设置过的联系人铃声。</string>
     <string name="settings_backup_folder_selected_subtitle">已为定时备份选择可写文件夹</string>
     <plurals name="settings_backup_keeping_files">
         <item quantity="one">保留 %1$d 个文件</item>

@@ -7,6 +7,8 @@ import com.freevibe.data.local.FreeVibeDatabase
 import com.freevibe.data.model.FavoriteEntity
 import com.freevibe.data.model.toVideoWallpaperItem
 import com.squareup.moshi.Moshi
+import io.mockk.coEvery
+import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -29,6 +31,9 @@ class FavoritesExporterVideoRoundTripTest {
 
     private lateinit var db: FreeVibeDatabase
     private lateinit var exporter: FavoritesExporter
+    private val contactRingtones = mockk<ContactRingtoneBackupManager> {
+        coEvery { restoreReportingFailure(emptyList()) } returns emptyList()
+    }
 
     private val picture = FavoriteEntity(
         id = "wall-1",
@@ -77,7 +82,7 @@ class FavoritesExporterVideoRoundTripTest {
         db = Room.inMemoryDatabaseBuilder(context, FreeVibeDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        exporter = FavoritesExporter(context, db.favoriteDao(), Moshi.Builder().build())
+        exporter = FavoritesExporter(context, db.favoriteDao(), Moshi.Builder().build(), contactRingtones)
     }
 
     @After

@@ -23,9 +23,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.freevibe.R
+import com.freevibe.ui.components.ContactsPermissionDialog
 
 @Composable
 internal fun BackupSettingsSection(
@@ -226,31 +226,10 @@ internal fun BackupSettingsSection(
     }
 
     if (contactsPermissionRequest != null) {
-        // Leaving the dialog any other way than "Continue" restores the rest of the backup and
-        // reports the contact ringtones as waiting on this permission.
-        val importWithoutContacts = { viewModel.importLibraryAfterContactsPrompt(contactsPermissionRequest.backupUri) }
-        AlertDialog(
-            onDismissRequest = importWithoutContacts,
-            title = { Text(stringResource(R.string.settings_library_contacts_permission_title)) },
-            text = {
-                Text(
-                    pluralStringResource(
-                        R.plurals.settings_library_contacts_permission_body,
-                        contactsPermissionRequest.contactCount,
-                        contactsPermissionRequest.contactCount,
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { contactsPermissionLauncher.launch(Manifest.permission.WRITE_CONTACTS) }) {
-                    Text(stringResource(R.string.permission_continue))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = importWithoutContacts) {
-                    Text(stringResource(R.string.permission_not_now))
-                }
-            },
+        ContactsPermissionDialog(
+            contactCount = contactsPermissionRequest.contactCount,
+            onContinue = { contactsPermissionLauncher.launch(Manifest.permission.WRITE_CONTACTS) },
+            onSkip = { viewModel.importLibraryAfterContactsPrompt(contactsPermissionRequest.backupUri) },
         )
     }
 

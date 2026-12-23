@@ -36,13 +36,15 @@
       "limitKeys": [
         "MAX_FAVORITES",
         "MAX_FAVORITES_DOCUMENT_CHARS",
+        "MAX_CONTACT_RINGTONES",
         "MAX_TEXT_CHARS",
         "MAX_URL_CHARS"
       ],
       "fields": {
         "version": { "type": "Int", "required": true, "since": 1, "description": "Schema version. Versions 1 and 2 are accepted; version 2 is current." },
         "exportedAt": { "type": "Long", "required": true, "since": 1, "description": "Unix epoch millis when the export was created." },
-        "items": { "type": "List<FavoriteExportItem>", "required": true, "since": 1, "description": "Exported favorite entries." }
+        "items": { "type": "List<FavoriteExportItem>", "required": true, "since": 1, "description": "Exported favorite entries." },
+        "contactRingtones": { "type": "List<ContactRingtoneExportEntry>", "default": [], "since": 2, "description": "The contact ringtones Aura set, in the shape described under library.contactRingtones and restored the same way. Only the scheduled backup fills it, and a favorites file exported by hand leaves it empty. Added to version 2 without a version bump." }
       },
       "itemFields": {
         "id": { "type": "String", "required": true, "since": 1, "description": "Provider item ID. Sanitized on import." },
@@ -86,7 +88,7 @@
       ],
       "versionPolicy": {
         "bumpRule": "Increment version when adding required fields or changing field semantics. Optional nullable fields may be added without a version bump.",
-        "forwardCompat": "Unknown fields are silently ignored by Moshi. Future versions with higher version numbers are rejected with user-visible copy. An Aura build from before VIDEO favorites counts those rows as failed and imports the rest.",
+        "forwardCompat": "Unknown fields are silently ignored by Moshi. Future versions with higher version numbers are rejected with user-visible copy. An Aura build from before VIDEO favorites counts those rows as failed and imports the rest. One from before contactRingtones ignores that section.",
         "backwardCompat": "Version 1 files remain importable. Version 2 adds locator-free local media metadata. A file with no VIDEO rows imports as before.",
         "unsupportedVersionCopy": "This file was exported by a newer version of Aura. Please update the app to import it."
       },
