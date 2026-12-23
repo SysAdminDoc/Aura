@@ -176,6 +176,11 @@
       "disclosure": "Protected system setting used only after explicit user action."
     },
     {
+      "name": "android.permission.VIBRATE",
+      "purpose": "Play the vibration pattern picked for a sound while that sound previews.",
+      "disclosure": "Used only while a sound with a pattern is being previewed."
+    },
+    {
       "name": "android.permission.RECEIVE_BOOT_COMPLETED",
       "purpose": "Restore previously applied ringtone, notification, and alarm choices after device boot.",
       "disclosure": "Reviewed boot receiver only restores user-selected sound assignments; wallpaper rotation triggers do not start at boot."

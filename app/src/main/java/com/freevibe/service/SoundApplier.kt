@@ -19,6 +19,7 @@ import com.freevibe.data.model.mediaOptimizationKey
 import com.freevibe.data.model.originalTechnicalMetadata
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -121,9 +122,17 @@ class SoundApplier @Inject constructor(
                 )
             }
             persistAppliedUri(type, uri)
+            copyVibration(from = listOfNotNull(savedOriginalId, url), to = uri)
 
             uri
         }.onFailure { it.rethrowIfCancelled() }
+    }
+
+    /** The sound the phone now has is a new file, so the pattern picked for the original goes with it. */
+    private suspend fun copyVibration(from: List<String>, to: Uri) {
+        val patterns = parseSoundVibrations(prefs.soundVibrationsJson.first())
+        val id = from.firstNotNullOfOrNull { patterns[soundVibrationKey(it)] } ?: return
+        prefs.updateSoundVibrationsJson { withSoundVibrations(it, mapOf(to.toString() to id)) }
     }
 
     /**

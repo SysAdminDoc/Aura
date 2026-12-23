@@ -55,6 +55,7 @@ import com.freevibe.service.WALLPAPER_POSITION_LOCK_PREF
 import com.freevibe.service.WALLPAPER_POSITION_PREFS_NAME
 import com.freevibe.service.WallpaperClockOverlayMode
 import com.freevibe.service.WallpaperClockOverlayPosition
+import com.freevibe.service.withSoundVibrations
 import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -468,6 +469,16 @@ class PreferencesManager @Inject constructor(
         }
     }
 
+    /** The vibration pattern picked for each sound; see SoundVibrations. */
+    val soundVibrationsJson: Flow<String> = get(Keys.SOUND_VIBRATIONS_JSON, "")
+
+    /** Rewrites the patterns from their current value in one DataStore edit, so two writers can't lose one. */
+    suspend fun updateSoundVibrationsJson(transform: (String) -> String) {
+        dataStore.edit { values ->
+            values[Keys.SOUND_VIBRATIONS_JSON] = transform(values[Keys.SOUND_VIBRATIONS_JSON].orEmpty())
+        }
+    }
+
     /** The favorites batch download in progress or last finished; see BatchDownloadStore. */
     val batchDownloadJson: Flow<String> = get(Keys.BATCH_DOWNLOAD_JSON, "")
     suspend fun setBatchDownloadJson(json: String) = set(Keys.BATCH_DOWNLOAD_JSON, json)
@@ -480,13 +491,17 @@ class PreferencesManager @Inject constructor(
     val wallpaperPackLastAppliedDaypart: Flow<String> = get(Keys.WALLPAPER_PACK_LAST_DAYPART, "")
     suspend fun setWallpaperPackLastAppliedDaypart(daypart: String) = set(Keys.WALLPAPER_PACK_LAST_DAYPART, daypart)
 
-    /** Stores every key a theme-pack import changes in one edit. A null value leaves that key alone. */
+    /**
+     * Stores every key a theme-pack import changes in one edit. A null value leaves that key alone, and
+     * [soundVibrations] joins the patterns already stored.
+     */
     suspend fun applyThemePackImport(
         wallpaperPackJson: String?,
         soundProfilesJson: String?,
         ringtoneUri: String?,
         notificationUri: String?,
         alarmUri: String?,
+        soundVibrations: Map<String, String> = emptyMap(),
     ) {
         dataStore.edit { values ->
             wallpaperPackJson?.let {
@@ -500,6 +515,10 @@ class PreferencesManager @Inject constructor(
             ringtoneUri?.let { values[Keys.LAST_APPLIED_RINGTONE_URI] = it }
             notificationUri?.let { values[Keys.LAST_APPLIED_NOTIFICATION_URI] = it }
             alarmUri?.let { values[Keys.LAST_APPLIED_ALARM_URI] = it }
+            if (soundVibrations.isNotEmpty()) {
+                values[Keys.SOUND_VIBRATIONS_JSON] =
+                    withSoundVibrations(values[Keys.SOUND_VIBRATIONS_JSON].orEmpty(), soundVibrations)
+            }
         }
     }
 
@@ -1254,6 +1273,7 @@ class PreferencesManager @Inject constructor(
         val SOUND_PROFILE_PREVIOUS_SOUNDS_JSON = stringPreferencesKey("sound_profile_previous_sounds_json")
         val SOUND_SHUFFLE_POOLS_JSON = stringPreferencesKey("sound_shuffle_pools_json")
         val CONTACT_RINGTONE_LEDGER_JSON = stringPreferencesKey("contact_ringtone_ledger_json")
+        val SOUND_VIBRATIONS_JSON = stringPreferencesKey("sound_vibrations_json")
         val BATCH_DOWNLOAD_JSON = stringPreferencesKey("batch_download_json")
         val LAST_APPLIED_RINGTONE_URI = stringPreferencesKey("last_applied_ringtone_uri")
         val LAST_APPLIED_NOTIFICATION_URI = stringPreferencesKey("last_applied_notification_uri")

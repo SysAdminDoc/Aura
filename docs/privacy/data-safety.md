@@ -15,6 +15,7 @@ Android 12+ cloud, and device-transfer rules and in one local storage row.
 | --- | --- | --- | --- | --- |
 | `android.permission.SET_WALLPAPER` | Apply selected images as home or lock-screen wallpaper. | User-provided photos or generated images; local only. | Not shared. | Core personalization feature. |
 | `android.permission.WRITE_SETTINGS` | Set selected sounds as ringtones, notifications, or alarms. | Audio files; local only. | Not shared. | Sensitive special access for sound apply flows. |
+| `android.permission.VIBRATE` | Play the vibration pattern picked for a sound while it previews. | Sound metadata; local only. | Not shared. | Normal permission. |
 | `android.permission.RECEIVE_BOOT_COMPLETED` | Restore previously applied ringtone, notification, and alarm sound assignments after device boot. | Audio files and app interactions; local only. | Not shared. | Reviewed boot receiver does not start wallpaper rotation triggers. |
 | `com.android.alarm.permission.SET_ALARM` | Support alarm-tone actions for selected sounds. | Audio files; local only. | Not shared. | Alarm sound integration. |
 | `android.permission.RECORD_AUDIO` | Record community sounds after an explicit user action. | Voice or sound recordings; user-generated content. | Shared only when uploaded. | Sensitive runtime permission. |

@@ -67,6 +67,7 @@ import com.freevibe.service.OriginalRestore
 import com.freevibe.service.SoundApplier
 import com.freevibe.service.SoundShufflePoolManager
 import com.freevibe.service.SoundShuffleTarget
+import com.freevibe.service.SoundVibrations
 import com.freevibe.service.SystemSoundOriginal
 import com.freevibe.service.SystemSoundWriter
 import com.freevibe.service.parseProfiles
@@ -143,6 +144,7 @@ class DeviceSoundsViewModel @Inject constructor(
     private val playback: AudioPlaybackManager,
     private val prefs: PreferencesManager,
     private val shufflePools: SoundShufflePoolManager,
+    private val soundVibrations: SoundVibrations,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DeviceSoundsState())
     internal val state: StateFlow<DeviceSoundsState> = _state.asStateFlow()
@@ -155,6 +157,11 @@ class DeviceSoundsViewModel @Inject constructor(
 
     init {
         load(SoundShuffleTarget.RINGTONE)
+        viewModelScope.launch {
+            previewingUri.collect { uri ->
+                soundVibrations.play(uri?.let { soundVibrations.patternFor(it) }, repeating = true)
+            }
+        }
     }
 
     fun select(target: SoundShuffleTarget) {
@@ -205,6 +212,7 @@ class DeviceSoundsViewModel @Inject constructor(
 
     override fun onCleared() {
         stopPreview()
+        soundVibrations.stop()
     }
 
     private fun post(notice: DeviceSoundsNotice) = _state.update { it.copy(notice = notice) }

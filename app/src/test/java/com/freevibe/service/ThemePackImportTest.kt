@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -42,6 +43,7 @@ class ThemePackImportTest {
         prefs.setLastAppliedRingtoneUri("content://media/internal/audio/media/1")
         prefs.setLastAppliedNotificationUri("")
         prefs.setLastAppliedAlarmUri("")
+        prefs.updateSoundVibrationsJson { "" }
         context.getSharedPreferences("freevibe_live_wp", Context.MODE_PRIVATE).edit()
             .putString("video_path", "/old/video.mp4").remove("scale_mode").commit()
         context.getSharedPreferences("freevibe_widget", Context.MODE_PRIVATE).edit()
@@ -126,7 +128,7 @@ class ThemePackImportTest {
     fun `a settings write that fails puts the widget back and removes the import`() = runTest {
         val failingPrefs = spyk(prefs)
         coEvery {
-            failingPrefs.applyThemePackImport(any(), any(), any(), any(), any())
+            failingPrefs.applyThemePackImport(any(), any(), any(), any(), any(), any())
         } throws IOException("disk full")
         val manager = ThemePackRecipeManager(context, failingPrefs, history)
         val before = snapshot()
@@ -138,6 +140,32 @@ class ThemePackImportTest {
         assertEquals(emptyList<String>(), importDirs())
     }
 
+    @Test
+    fun `vibration patterns go out with the pack's sounds and come back with them`() = runTest {
+        every { history.mostRecent() } returns flowOf(null)
+        val manager = ThemePackRecipeManager(context, prefs, history)
+        val vibrations = SoundVibrations(context, prefs)
+        val ringtone = "content://media/external/audio/media/8?title=Bell&canonical=1"
+        val nightAlarm = "content://media/external/audio/media/9"
+        prefs.setWallpaperPackJson("")
+        prefs.setLastAppliedRingtoneUri(ringtone)
+        prefs.setSoundProfilesJson(serializeProfiles(listOf(SoundProfile(id = "night", name = "Night", alarmUri = nightAlarm))))
+        vibrations.save(ringtone, SoundVibration.PULSE)
+        vibrations.save(nightAlarm, SoundVibration.RISING)
+        vibrations.save("content://media/external/audio/media/10", SoundVibration.HEARTBEAT)
+        val file = File.createTempFile("theme-pack", ".zip", context.cacheDir)
+
+        manager.exportThemePack(Uri.fromFile(file)).getOrThrow()
+        prefs.updateSoundVibrationsJson { "" }
+        vibrations.save("content://media/external/audio/media/11", SoundVibration.TRIPLE_TAP)
+        manager.importThemePack(Uri.fromFile(file)).getOrThrow()
+
+        assertEquals(SoundVibration.PULSE, vibrations.patternFor(ringtone))
+        assertEquals(SoundVibration.RISING, vibrations.patternFor(nightAlarm))
+        assertNull("a sound outside the pack stays out", vibrations.patternFor("content://media/external/audio/media/10"))
+        assertEquals("what was here stays", SoundVibration.TRIPLE_TAP, vibrations.patternFor("content://media/external/audio/media/11"))
+    }
+
     private suspend fun snapshot(): Map<String, Any?> {
         val video = context.getSharedPreferences("freevibe_live_wp", Context.MODE_PRIVATE).all
         val widget = context.getSharedPreferences("freevibe_widget", Context.MODE_PRIVATE).all
@@ -147,6 +175,7 @@ class ThemePackImportTest {
             "ringtone" to prefs.lastAppliedRingtoneUri.first(),
             "notification" to prefs.lastAppliedNotificationUri.first(),
             "alarm" to prefs.lastAppliedAlarmUri.first(),
+            "vibrations" to prefs.soundVibrationsJson.first(),
             "video_path" to video["video_path"],
             "scale_mode" to video["scale_mode"],
             "tint_vibrant" to widget["tint_vibrant"],

@@ -22,6 +22,8 @@ internal data class ThemePackImportPlan(
     val ringtoneUri: String? = null,
     val notificationUri: String? = null,
     val alarmUri: String? = null,
+    /** Vibration pattern ids by where each sound will be on this phone. */
+    val soundVibrations: Map<String, String> = emptyMap(),
     val videoPath: String? = null,
     val widget: ThemePackWidgetState? = null,
     val instructions: List<String> = emptyList(),
@@ -134,6 +136,13 @@ internal fun planThemePackImport(
         ringtoneUri = soundUri(recipe.sounds.ringtoneUri, "ringtone"),
         notificationUri = soundUri(recipe.sounds.notificationUri, "notification sound"),
         alarmUri = soundUri(recipe.sounds.alarmUri, "alarm sound"),
+        // A pattern this version doesn't know, or one for a sound the pack doesn't have, is left out.
+        soundVibrations = recipe.soundLocators()
+            .mapNotNull { locator ->
+                SoundVibration.byId(recipe.soundVibrations[locator])
+                    ?.let { remappedLocator(locator, references, assetsByKey) to it.id }
+            }
+            .toMap(),
         videoPath = videoPath,
         widget = recipe.widget
             .takeIf { it != ThemePackWidgetState() }

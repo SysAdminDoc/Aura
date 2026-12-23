@@ -70,7 +70,7 @@ internal fun sameSystemSound(first: String?, second: String?): Boolean {
     return canonicalSoundUri(first) == canonicalSoundUri(second)
 }
 
-private fun canonicalSoundUri(uri: String): String =
+internal fun canonicalSoundUri(uri: String): String =
     uri.substringBefore('?').substringBefore('#').replace("/external_primary/", "/external/")
 
 /** What restoring should do for the recorded original [stored]. Only [OriginalRestore.Restored] writes. */

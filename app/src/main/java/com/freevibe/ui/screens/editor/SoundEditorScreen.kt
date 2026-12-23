@@ -1,5 +1,6 @@
 package com.freevibe.ui.screens.editor
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,12 +50,15 @@ import com.freevibe.data.model.Sound
 import com.freevibe.data.model.stableKey
 import com.freevibe.service.AudioFadeCurve
 import com.freevibe.service.LOUDNESS_TARGET_LUFS
+import com.freevibe.service.SoundVibration
+import com.freevibe.service.VibrationSupport
 import com.freevibe.service.decibelsToGain
 import com.freevibe.ui.components.AuraSnackbarHost
 import com.freevibe.ui.components.AuraStateAction
 import com.freevibe.ui.components.AuraStateCard
 import com.freevibe.ui.screens.sounds.PreviewPlaybackStatus
 import com.freevibe.ui.theme.AuraShapes
+import com.freevibe.util.tryStartActivity
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -88,6 +92,7 @@ fun SoundEditorScreen(
     val writeSettingsBody = stringResource(R.string.write_settings_body)
     val openSettingsLabel = stringResource(R.string.write_settings_open)
     val writeSettingsUnavailable = stringResource(R.string.write_settings_unavailable)
+    val soundSettingsUnavailable = stringResource(R.string.editor_sound_vibration_settings_unavailable)
     val context = LocalContext.current
     // Reading a string off LocalContext is not a composition read. LocalResources is.
     val resources = LocalResources.current
@@ -552,6 +557,20 @@ fun SoundEditorScreen(
                     },
                 )
 
+                VibrationPicker(
+                    selected = state.vibration,
+                    support = viewModel.vibrationSupport,
+                    enabled = !state.isApplying,
+                    onSelect = viewModel::setVibration,
+                    onOpenSoundSettings = {
+                        val opened = context.tryStartActivity(
+                            Intent(android.provider.Settings.ACTION_SOUND_SETTINGS),
+                            "sound settings",
+                        )
+                        if (!opened) scope.launch { snackbarHostState.showSnackbar(soundSettingsUnavailable) }
+                    },
+                )
+
                 // Export settings
                 Text(stringResource(R.string.editor_sound_export_settings), style = MaterialTheme.typography.labelLarge)
                 Row(
@@ -777,6 +796,59 @@ internal fun SilenceAndLoudness(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** The vibration patterns on offer for the loaded sound, and what Android does with the one picked. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun VibrationPicker(
+    selected: SoundVibration?,
+    support: VibrationSupport,
+    enabled: Boolean,
+    onSelect: (SoundVibration?) -> Unit,
+    onOpenSoundSettings: () -> Unit,
+) {
+    Text(stringResource(R.string.editor_sound_vibration), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        (listOf(null) + SoundVibration.entries).forEach { vibration ->
+            FilterChip(
+                selected = selected == vibration,
+                onClick = { onSelect(vibration) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (vibration) {
+                                null -> R.string.editor_sound_vibration_none
+                                SoundVibration.PULSE -> R.string.editor_sound_vibration_pulse
+                                SoundVibration.HEARTBEAT -> R.string.editor_sound_vibration_heartbeat
+                                SoundVibration.RISING -> R.string.editor_sound_vibration_rising
+                                SoundVibration.TRIPLE_TAP -> R.string.editor_sound_vibration_triple_tap
+                            },
+                        ),
+                    )
+                },
+                enabled = enabled,
+            )
+        }
+    }
+    val notes = listOfNotNull(
+        when (support) {
+            VibrationSupport.SMOOTH -> null
+            VibrationSupport.STEPPED -> stringResource(R.string.editor_sound_vibration_stepped)
+            VibrationSupport.NONE -> stringResource(R.string.editor_sound_vibration_unavailable)
+        },
+        stringResource(R.string.editor_sound_vibration_limit),
+    )
+    notes.forEach { note ->
+        Text(
+            note,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    TextButton(onClick = onOpenSoundSettings) {
+        Text(stringResource(R.string.editor_sound_vibration_settings))
     }
 }
 

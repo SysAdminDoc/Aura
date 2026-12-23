@@ -4,7 +4,10 @@ import android.app.Application
 import android.content.Context
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.Looper
+import android.os.Vibrator
 import androidx.test.core.app.ApplicationProvider
+import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.repository.EditedSoundCopy
 import com.freevibe.data.repository.SoundEditorFileRepository
 import com.freevibe.service.AudioExportFormat
@@ -14,6 +17,8 @@ import com.freevibe.service.AudioLevels
 import com.freevibe.service.AudioTrimmer
 import com.freevibe.service.LOUDNESS_TARGET_LUFS
 import com.freevibe.service.SoundApplier
+import com.freevibe.service.SoundVibration
+import com.freevibe.service.SoundVibrations
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -21,6 +26,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -36,9 +42,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaCodec
 import org.robolectric.shadows.ShadowMediaExtractor
+import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.util.DataSource
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -152,13 +160,15 @@ class SoundEditorLevelsTest {
             )
         } returns Result.success("C:/cache/out.m4a")
         val applier = mockk<SoundApplier>()
-        coEvery { applier.exportFromLocalFile(any(), any()) } returns Result.success(Uri.EMPTY)
-        val viewModel = SoundEditorViewModel(context, editorFiles, applier, trimmer, AudioLevelReader(), mockk())
+        coEvery { applier.exportFromLocalFile(any(), any()) } returns Result.success(Uri.parse(EXPORTED))
+        val vibrations = SoundVibrations(context, PreferencesManager(context))
+        val viewModel = SoundEditorViewModel(context, editorFiles, applier, trimmer, AudioLevelReader(), mockk(), vibrations)
         viewModel.loadFromLocalUri(Uri.parse("content://sounds/quiet"))
         viewModel.awaitState { it.levels != null }
 
         viewModel.setTrimLeadingSilence(true)
         viewModel.setNormalizeLoudness(true)
+        viewModel.setVibration(SoundVibration.RISING)
         viewModel.exportTrimmed()
         val shown = viewModel.awaitState { it.success != null }
 
@@ -167,6 +177,46 @@ class SoundEditorLevelsTest {
         assertEquals(shown.loudnessChange!!.gainDb, gainDb.captured, 0f)
         assertEquals("a -40 dBFS tone reads -43 LUFS", LOUDNESS_TARGET_LUFS + 43f, gainDb.captured, 0.2f)
         coVerify(exactly = 1) { applier.exportFromLocalFile("C:/cache/out.m4a", any()) }
+        assertEquals("the export keeps the pattern", SoundVibration.RISING, vibrations.patternFor(EXPORTED))
+    }
+
+    @Test
+    fun `a pattern stays with its sound and plays while the preview does`() = runBlocking {
+        val editorFiles = mockk<SoundEditorFileRepository>(relaxUnitFun = true)
+        coEvery { editorFiles.importSound(any()) } returns PATH
+        val trimmer = mockk<AudioTrimmer>()
+        every { trimmer.availableExportFormats() } returns AudioExportFormat.entries.toList()
+        val vibrations = SoundVibrations(context, PreferencesManager(context))
+        vibrations.save("content://sounds/other", null)
+        vibrations.save("content://sounds/quiet", null)
+        val motor = shadowOf(context.getSystemService(Vibrator::class.java))
+        motor.setHasVibrator(true)
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(PATH), ShadowMediaPlayer.MediaInfo(LENGTH_MS.toInt(), 0))
+        fun editor() = SoundEditorViewModel(context, editorFiles, mockk(), trimmer, AudioLevelReader(), mockk(), vibrations)
+        val viewModel = editor()
+        viewModel.loadFromLocalUri(Uri.parse("content://sounds/quiet"))
+        assertNull(viewModel.awaitState { it.levels != null }.vibration)
+
+        viewModel.setVibration(SoundVibration.HEARTBEAT)
+
+        assertTrue("picking one plays it", motor.isVibrating)
+        assertEquals("but only once", -1, motor.repeat)
+
+        viewModel.togglePlayback()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(viewModel.state.value.isPlaying)
+        assertEquals("it repeats under the preview", 0, motor.repeat)
+
+        viewModel.togglePlayback()
+
+        assertFalse(motor.isVibrating)
+        withTimeout(30_000L) { while (vibrations.patternFor("content://sounds/quiet") == null) delay(10) }
+        viewModel.loadFromLocalUri(Uri.parse("content://sounds/other"))
+        assertNull(viewModel.awaitState { it.levels != null }.vibration)
+        val reopened = editor()
+        reopened.loadFromLocalUri(Uri.parse("content://sounds/quiet"))
+        assertEquals(SoundVibration.HEARTBEAT, reopened.awaitState { it.levels != null }.vibration)
     }
 
     private suspend fun SoundEditorViewModel.awaitState(wanted: (SoundEditorState) -> Boolean): SoundEditorState =
@@ -190,6 +240,7 @@ class SoundEditorLevelsTest {
 
     private companion object {
         const val PATH = "C:/cache/quiet.wav"
+        const val EXPORTED = "content://media/external/audio/media/77"
         const val RATE = 44_100
         const val LENGTH_MS = 5_000L
         const val BUFFER_BYTES = 1 shl 16

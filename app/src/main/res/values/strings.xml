@@ -511,6 +511,17 @@
     <string name="editor_sound_normalize_held_back">Changes the level by %1$+.1f dB. Any louder and the peaks would distort.</string>
     <string name="editor_sound_normalize_silent">Your selection is too quiet to measure, so its level stays the same.</string>
     <string name="editor_sound_normalize_preview">The preview plays at the original level.</string>
+    <string name="editor_sound_vibration">Vibration</string>
+    <string name="editor_sound_vibration_none">None</string>
+    <string name="editor_sound_vibration_pulse">Pulse</string>
+    <string name="editor_sound_vibration_heartbeat">Heartbeat</string>
+    <string name="editor_sound_vibration_rising">Rising</string>
+    <string name="editor_sound_vibration_triple_tap">Triple tap</string>
+    <string name="editor_sound_vibration_stepped">This phone can\'t play smooth vibrations, so you\'ll feel a simpler version.</string>
+    <string name="editor_sound_vibration_unavailable">This phone doesn\'t vibrate, but the pattern still goes along in theme packs.</string>
+    <string name="editor_sound_vibration_limit">Aura keeps this with the sound and plays it when you preview the sound here or in Sounds on this phone. Android doesn\'t let apps choose how your phone vibrates for calls, alarms and notifications, so set that in Android\'s sound settings.</string>
+    <string name="editor_sound_vibration_settings">Open sound settings</string>
+    <string name="editor_sound_vibration_settings_unavailable">Android\'s sound settings didn\'t open.</string>
     <string name="editor_sound_export_settings">Export format</string>
     <string name="editor_sound_export_bitrate">Bitrate</string>
     <string name="editor_sound_bitrate_value">%1$d kbps</string>

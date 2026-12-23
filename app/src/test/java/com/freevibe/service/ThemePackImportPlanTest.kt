@@ -38,6 +38,26 @@ class ThemePackImportPlanTest {
     }
 
     @Test
+    fun `a pattern follows its sound to the file the pack carried, and one that fits nothing is left out`() {
+        val recipe = validRecipe()
+        val ringtone = recipe.sounds.ringtoneUri
+
+        val plan = planThemePackImport(
+            recipe.copy(
+                soundVibrations = mapOf(
+                    ringtone to SoundVibration.PULSE.id,
+                    recipe.sounds.notificationUri to "from a newer Aura",
+                    "content://media/external/audio/media/99" to SoundVibration.RISING.id,
+                ),
+            ),
+            assets,
+        )
+
+        assertEquals(mapOf(assets[ringtoneAsset] to SoundVibration.PULSE.id), plan.soundVibrations)
+        assertEquals("a pack made before patterns existed", emptyMap<String, String>(), planThemePackImport(recipe, assets).soundVibrations)
+    }
+
+    @Test
     fun `a bad sound profile recipe at the end rejects the whole pack`() {
         assertRejected(validRecipe().copy(soundProfilesJson = "{\"not\": \"a list\""), "sound profiles")
     }

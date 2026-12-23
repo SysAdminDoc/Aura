@@ -25,6 +25,9 @@ import com.freevibe.service.AudioTrimmer
 import com.freevibe.service.LoudnessChange
 import com.freevibe.service.SoundApplier
 import com.freevibe.service.SoundUrlResolver
+import com.freevibe.service.SoundVibration
+import com.freevibe.service.SoundVibrations
+import com.freevibe.service.VibrationSupport
 import com.freevibe.service.downloadHistoryId
 import com.freevibe.service.isLosslessCutAllowed
 import com.freevibe.service.losslessCutExportFormat
@@ -66,6 +69,8 @@ data class SoundEditorState(
     val losslessCut: Boolean = false,
     val exportFormat: AudioExportFormat = AudioExportFormat.M4A,
     val exportBitrateKbps: Int? = AudioExportFormat.M4A.defaultBitrateKbps,
+    /** The pattern kept with this sound, or null for none. */
+    val vibration: SoundVibration? = null,
     val waveformZoom: Float = 1f,
     val waveformViewportStart: Float = 0f,
     val fileName: String = "",
@@ -112,7 +117,8 @@ data class SoundEditorState(
             fadeCurve == other.fadeCurve && playbackSpeed == other.playbackSpeed &&
             trimLeadingSilence == other.trimLeadingSilence && normalizeLoudness == other.normalizeLoudness &&
             losslessCut == other.losslessCut && exportFormat == other.exportFormat &&
-            exportBitrateKbps == other.exportBitrateKbps && waveformZoom == other.waveformZoom &&
+            exportBitrateKbps == other.exportBitrateKbps && vibration == other.vibration &&
+            waveformZoom == other.waveformZoom &&
             waveformViewportStart == other.waveformViewportStart &&
             fileName == other.fileName && localFilePath == other.localFilePath &&
             isLocalFile == other.isLocalFile && success == other.success && error == other.error
@@ -139,6 +145,7 @@ data class SoundEditorState(
         result = 31 * result + losslessCut.hashCode()
         result = 31 * result + exportFormat.hashCode()
         result = 31 * result + (exportBitrateKbps ?: 0)
+        result = 31 * result + (vibration?.hashCode() ?: 0)
         result = 31 * result + waveformZoom.hashCode()
         result = 31 * result + waveformViewportStart.hashCode()
         result = 31 * result + fileName.hashCode()
@@ -160,6 +167,7 @@ class SoundEditorViewModel @Inject constructor(
     private val audioTrimmer: AudioTrimmer,
     private val audioLevelReader: AudioLevelReader,
     private val soundUrlResolver: SoundUrlResolver,
+    private val soundVibrations: SoundVibrations,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SoundEditorState())
@@ -167,6 +175,8 @@ class SoundEditorViewModel @Inject constructor(
 
     private val _exportFormats = MutableStateFlow(AudioExportFormat.entries.toList())
     val exportFormats = _exportFormats.asStateFlow()
+
+    val vibrationSupport: VibrationSupport get() = soundVibrations.support
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -181,6 +191,9 @@ class SoundEditorViewModel @Inject constructor(
     private var loadedSoundKey: String? = null
     private var loadedDownloadCandidateId: String? = null
     private var loadedOriginalLocator: String = ""
+
+    /** What this sound's vibration pattern is stored under. */
+    private val vibrationLocator: String get() = loadedDownloadCandidateId ?: loadedOriginalLocator
 
     private data class UndoSnapshot(
         val trimStartMs: Long,
@@ -247,6 +260,7 @@ class SoundEditorViewModel @Inject constructor(
                     trimLeadingSilence = false,
                     normalizeLoudness = false,
                     losslessCut = false,
+                    vibration = null,
                     waveformZoom = 1f,
                     waveformViewportStart = 0f,
                     fileName = name,
@@ -277,6 +291,7 @@ class SoundEditorViewModel @Inject constructor(
     /** Opens the editor as soon as the length is known. Measuring decodes the whole sound, so it follows. */
     private suspend fun showLoadedSound(path: String, name: String) {
         val timing = withContext(Dispatchers.IO) { getAudioTiming(path) }
+        val vibration = soundVibrations.patternFor(vibrationLocator)
         _state.update {
             it.copy(
                 isLoading = false,
@@ -287,6 +302,7 @@ class SoundEditorViewModel @Inject constructor(
                 localFilePath = path,
                 trimStartMs = 0,
                 trimEndMs = defaultRingtoneTrimEndMs(timing.durationMs),
+                vibration = vibration,
             )
         }
         val levels = audioLevelReader.read(path, WAVEFORM_SAMPLES)
@@ -330,6 +346,7 @@ class SoundEditorViewModel @Inject constructor(
                     trimLeadingSilence = false,
                     normalizeLoudness = false,
                     losslessCut = false,
+                    vibration = null,
                     waveformZoom = 1f,
                     waveformViewportStart = 0f,
                     error = null,
@@ -485,6 +502,14 @@ class SoundEditorViewModel @Inject constructor(
         }
     }
 
+    /** Keeps [vibration] with this sound and plays it once, or for as long as the preview runs. */
+    fun setVibration(vibration: SoundVibration?) {
+        val locator = vibrationLocator
+        _state.update { it.copy(vibration = vibration) }
+        soundVibrations.play(vibration, repeating = _state.value.isPlaying)
+        viewModelScope.launch { soundVibrations.save(locator, vibration) }
+    }
+
     fun setExportFormat(format: AudioExportFormat) {
         _state.update {
             it.copy(
@@ -556,7 +581,8 @@ class SoundEditorViewModel @Inject constructor(
                     editorFiles.deleteAfterUse(prepared)
                 }
                 applyResult
-                    .onSuccess {
+                    .onSuccess { uri ->
+                        soundVibrations.save(uri.toString(), s.vibration)
                         val setAsLabel = context.getString(
                             when (type) {
                                 ContentType.RINGTONE -> com.freevibe.R.string.sounds_quick_apply_set_ringtone
@@ -585,8 +611,9 @@ class SoundEditorViewModel @Inject constructor(
             try {
                 val prepared = prepareEditedSoundCopy(state, path)
                 try {
-                    soundApplier.exportFromLocalFile(prepared.path, state.fileName)
+                    val uri = soundApplier.exportFromLocalFile(prepared.path, state.fileName)
                         .getOrThrow()
+                    soundVibrations.save(uri.toString(), state.vibration)
                 } finally {
                     editorFiles.deleteAfterUse(prepared)
                 }
@@ -682,6 +709,7 @@ class SoundEditorViewModel @Inject constructor(
                         return@setOnPreparedListener
                     }
                     _state.update { it.copy(isPlaying = true) }
+                    soundVibrations.play(_state.value.vibration, repeating = true)
 
                     playbackJob?.cancel()
                     playbackJob = viewModelScope.launch {
@@ -743,6 +771,7 @@ class SoundEditorViewModel @Inject constructor(
             }
         } catch (_: Exception) {}
         player = null
+        soundVibrations.stop()
         _state.update { it.copy(isPlaying = false) }
     }
 

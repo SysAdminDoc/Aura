@@ -464,6 +464,17 @@
     <string name="editor_sound_normalize_held_back">音量调整 %1$+.1f dB。再响一点，峰值就会失真。</string>
     <string name="editor_sound_normalize_silent">所选片段太安静，无法测量，因此音量保持不变。</string>
     <string name="editor_sound_normalize_preview">预览以原始音量播放。</string>
+    <string name="editor_sound_vibration">振动</string>
+    <string name="editor_sound_vibration_none">无</string>
+    <string name="editor_sound_vibration_pulse">脉冲</string>
+    <string name="editor_sound_vibration_heartbeat">心跳</string>
+    <string name="editor_sound_vibration_rising">渐强</string>
+    <string name="editor_sound_vibration_triple_tap">三连击</string>
+    <string name="editor_sound_vibration_stepped">此手机无法播放平滑的振动，因此您会感受到较简单的版本。</string>
+    <string name="editor_sound_vibration_unavailable">此手机不支持振动，但振动模式仍会随主题包一起保存。</string>
+    <string name="editor_sound_vibration_limit">Aura 会将振动模式与声音一起保存，并在您在此处或“本机声音”中试听时播放。Android 不允许应用决定手机在来电、闹钟和通知时如何振动，请在 Android 的声音设置中设置。</string>
+    <string name="editor_sound_vibration_settings">打开声音设置</string>
+    <string name="editor_sound_vibration_settings_unavailable">无法打开 Android 的声音设置。</string>
     <string name="editor_sound_export_settings">导出格式</string>
     <string name="editor_sound_export_bitrate">比特率</string>
     <string name="editor_sound_bitrate_value">%1$d kbps</string>

@@ -41,6 +41,19 @@
       "playDeclaration": "Sensitive special access; reviewed because it is required for ringtone/notification/alarm apply flows."
     },
     {
+      "name": "android.permission.VIBRATE",
+      "category": "ringtones",
+      "purpose": "Play the vibration pattern picked for a sound while that sound previews.",
+      "userAction": "User picks a vibration pattern in the sound editor or previews a sound that has one.",
+      "dataTypes": ["Sound metadata"],
+      "collectionStatus": "localOnly",
+      "sharingStatus": "notShared",
+      "retention": "The pattern chosen for each sound stays in local preferences.",
+      "deletionPath": "Set the sound's vibration to None in the sound editor or clear app data.",
+      "denialBehavior": "Android grants this at install. A phone without a vibration motor plays the sound alone.",
+      "playDeclaration": "Normal permission; no Play sensitive-permission declaration expected."
+    },
+    {
       "name": "android.permission.RECEIVE_BOOT_COMPLETED",
       "category": "ringtones",
       "purpose": "Restore previously applied ringtone, notification, and alarm sound assignments after device boot.",

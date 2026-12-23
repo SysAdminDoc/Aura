@@ -61,6 +61,8 @@ data class ThemePackRecipe(
     val shortcuts: List<ThemeShortcutRecipe> = emptyList(),
     val wallpaperPackJson: String = "",
     val soundProfilesJson: String = "",
+    /** Vibration pattern ids by sound locator; see [SoundVibration]. */
+    val soundVibrations: Map<String, String> = emptyMap(),
     val assetPolicy: ThemePackAssetPolicy = ThemePackAssetPolicy(),
     val notes: List<String> = emptyList(),
 )
@@ -134,6 +136,13 @@ internal fun serializeThemePackRecipe(recipe: ThemePackRecipe): String =
 internal fun parseThemePackRecipe(raw: String): ThemePackRecipe? =
     if (raw.isBlank()) null
     else runCatching { themePackJson.decodeFromString<ThemePackRecipe>(raw) }.getOrNull()
+
+/** Every sound the pack sets, now or through a profile. */
+internal fun ThemePackRecipe.soundLocators(): Set<String> =
+    (
+        listOf(sounds.ringtoneUri, sounds.notificationUri, sounds.alarmUri) +
+            parseProfiles(soundProfilesJson).flatMap { listOf(it.ringtoneUri, it.notificationUri, it.alarmUri) }
+        ).filterTo(linkedSetOf()) { it.isNotBlank() }
 
 internal fun defaultThemeShortcutRecipes(): List<ThemeShortcutRecipe> = listOf(
     ThemeShortcutRecipe(
@@ -341,7 +350,7 @@ class ThemePackRecipeManager @Inject constructor(
             )
         }
 
-        return ThemePackRecipe(
+        val recipe = ThemePackRecipe(
             id = UUID.randomUUID().toString(),
             name = name.trim().ifBlank { "Aura theme pack" },
             exportedAt = System.currentTimeMillis(),
@@ -356,6 +365,12 @@ class ThemePackRecipeManager @Inject constructor(
                 "Theme packs are local files. Remote provider URLs remain references.",
                 "Launcher shortcuts and widgets may require manual launcher steps after import.",
             ),
+        )
+        val patterns = parseSoundVibrations(prefs.soundVibrationsJson.first())
+        return recipe.copy(
+            soundVibrations = recipe.soundLocators()
+                .mapNotNull { locator -> patterns[soundVibrationKey(locator)]?.let { locator to it } }
+                .toMap(),
         )
     }
 
@@ -484,6 +499,7 @@ class ThemePackRecipeManager @Inject constructor(
                 ringtoneUri = plan.ringtoneUri,
                 notificationUri = plan.notificationUri,
                 alarmUri = plan.alarmUri,
+                soundVibrations = plan.soundVibrations,
             )
             plan.wallpaperPackJson?.let { packJson ->
                 runCatching { syncWallpaperPackSchedule(context, prefs.wallpaperPackEnabled.first(), packJson) }
