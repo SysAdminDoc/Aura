@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -54,6 +56,7 @@ import com.freevibe.data.model.toWallpaper
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.service.CollectionExporter
 import com.freevibe.service.CollectionImportResult
+import com.freevibe.service.OnlyPrivatePicturesException
 import com.freevibe.service.PhotoPickerCustomization
 import com.freevibe.service.SelectedContentHolder
 import com.freevibe.service.DeletedCollectionSnapshot
@@ -71,7 +74,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 sealed interface ShareCollectionEvent {
-    data class Ready(val intent: Intent, val collectionName: String) : ShareCollectionEvent
+    data class Ready(val intent: Intent, val collectionName: String, val leftOutCount: Int = 0) : ShareCollectionEvent
     data class Message(val message: String) : ShareCollectionEvent
     data class Failure(val message: String) : ShareCollectionEvent
 }
@@ -80,6 +83,7 @@ data class CollectionQrState(
     val collectionName: String,
     val shareLink: String,
     val itemCount: Int,
+    val leftOutCount: Int = 0,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -106,13 +110,12 @@ class CollectionsViewModel @Inject constructor(
                     _shareEvent.value = ShareCollectionEvent.Ready(
                         collectionExporter.buildShareIntent(bundle),
                         bundle.collectionName,
+                        bundle.leftOutCount,
                     )
                 }
                 .onFailure { e ->
                     Log.w(TAG, "Collection share bundle preparation failed", e)
-                    _shareEvent.value = ShareCollectionEvent.Failure(
-                        context.getString(R.string.collections_share_prepare_failed)
-                    )
+                    _shareEvent.value = shareFailure(e, R.string.collections_share_prepare_failed)
                 }
         }
     }
@@ -125,16 +128,19 @@ class CollectionsViewModel @Inject constructor(
                         collectionName = link.collectionName,
                         shareLink = link.link,
                         itemCount = link.itemCount,
+                        leftOutCount = link.leftOutCount,
                     )
                 }
                 .onFailure { e ->
                     Log.w(TAG, "Collection share link creation failed", e)
-                    _shareEvent.value = ShareCollectionEvent.Failure(
-                        context.getString(R.string.collections_share_link_failed),
-                    )
+                    _shareEvent.value = shareFailure(e, R.string.collections_share_link_failed)
                 }
         }
     }
+
+    private fun shareFailure(error: Throwable, @StringRes otherwise: Int) = ShareCollectionEvent.Failure(
+        context.getString(if (error is OnlyPrivatePicturesException) R.string.collections_share_all_private else otherwise),
+    )
 
     fun importCollectionLink(input: String) {
         viewModelScope.launch {
@@ -320,6 +326,20 @@ fun CollectionsScreen(
                 ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
                 try { context.startActivity(intent) } catch (_: Exception) {
                     scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.collections_no_share_target)) }
+                }
+                if (event.leftOutCount > 0) {
+                    // The share sheet covers it, so it stays until it's been seen and dismissed.
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = resources.getQuantityString(
+                                R.plurals.collections_share_left_out,
+                                event.leftOutCount,
+                                event.leftOutCount,
+                            ),
+                            withDismissAction = true,
+                            duration = SnackbarDuration.Indefinite,
+                        )
+                    }
                 }
                 viewModel.consumeShareEvent()
             }
@@ -848,6 +868,14 @@ private fun CollectionQrDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (state.leftOutCount > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.collections_share_left_out, state.leftOutCount, state.leftOutCount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 Text(
                     state.shareLink,
                     style = MaterialTheme.typography.bodySmall,

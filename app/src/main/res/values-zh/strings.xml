@@ -537,6 +537,10 @@
     <string name="collections_no_share_target">没有可分享的应用</string>
     <string name="collections_share_prepare_failed">无法准备此收藏集以供分享。</string>
     <string name="collections_share_link_failed">无法为此收藏集创建分享链接。</string>
+    <string name="collections_share_all_private">这些图片保存在此手机或您自己的服务器上，其他人无法打开。</string>
+    <plurals name="collections_share_left_out">
+        <item quantity="other">有 %1$d 张图片未包含在内，因为它们保存在此手机或您自己的服务器上。</item>
+    </plurals>
     <string name="collections_import_failed">无法导入此收藏集。</string>
     <string name="collections_import_summary">%1$s 导入完成：已添加 %2$d 个，已跳过 %3$d 个，失败 %4$d 个。</string>
     <plurals name="collections_import_success">

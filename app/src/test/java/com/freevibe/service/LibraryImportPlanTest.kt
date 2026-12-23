@@ -406,6 +406,52 @@ class LibraryImportPlanTest {
     }
 
     @Test
+    fun `credit, page and license come back for collected and recent wallpapers`() = runTest {
+        val page = "https://commons.wikimedia.org/wiki/File:Open.jpg"
+        val address = "https://upload.wikimedia.org/open.jpg"
+        val collectionId = db.collectionDao().createCollection(WallpaperCollectionEntity(name = "Evening"))
+        db.collectionDao().addItem(
+            WallpaperCollectionItemEntity(
+                collectionId = collectionId,
+                wallpaperId = "open",
+                thumbnailUrl = address,
+                fullUrl = address,
+                source = ContentSource.WIKIMEDIA.name,
+                uploaderName = "Ana",
+                sourcePageUrl = page,
+                license = "CC BY-SA 4.0",
+            ),
+        )
+        db.wallpaperHistoryDao().insert(
+            WallpaperHistoryEntity(
+                wallpaperId = "open",
+                source = ContentSource.WIKIMEDIA.name,
+                thumbnailUrl = address,
+                fullUrl = address,
+                target = WallpaperTarget.HOME.name,
+                uploaderName = "Ana",
+                sourcePageUrl = page,
+                license = "CC BY-SA 4.0",
+            ),
+        )
+        val file = File(context.cacheDir, "library-credit-${System.nanoTime()}.json")
+
+        try {
+            exporter.exportLibrary(Uri.fromFile(file)).getOrThrow()
+            db.clearAllTables()
+            exporter.importLibrary(Uri.fromFile(file)).getOrThrow()
+
+            val credit = listOf("Ana", page, "CC BY-SA 4.0")
+            val collected = db.collectionDao().getCollectionItems(db.collectionDao().getAllCollections().first().single().collectionId).first().single()
+            val recent = db.wallpaperHistoryDao().getRecent(1).first().single()
+            assertEquals(credit, listOf(collected.uploaderName, collected.sourcePageUrl, collected.license))
+            assertEquals(credit, listOf(recent.uploaderName, recent.sourcePageUrl, recent.license))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun `identical local files retain distinct portable library identities`() = runTest {
         val firstLocator = "content://private.provider/tree/one/photo.png"
         val secondLocator = "content://private.provider/tree/two/photo.png"

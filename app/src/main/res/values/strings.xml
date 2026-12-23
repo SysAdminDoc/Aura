@@ -586,6 +586,11 @@
     <string name="collections_no_share_target">No app to share to</string>
     <string name="collections_share_prepare_failed">Couldn\'t prepare this collection for sharing.</string>
     <string name="collections_share_link_failed">Couldn\'t create a share link for this collection.</string>
+    <string name="collections_share_all_private">These pictures are on this phone or your own server, so nobody else could open them.</string>
+    <plurals name="collections_share_left_out">
+        <item quantity="one">%1$d picture was left out. It\'s on this phone or your own server.</item>
+        <item quantity="other">%1$d pictures were left out. They\'re on this phone or your own server.</item>
+    </plurals>
     <string name="collections_import_failed">Couldn\'t import this collection.</string>
     <string name="collections_import_summary">%1$s imported: %2$d added, %3$d skipped, %4$d failed.</string>
     <plurals name="collections_import_success">

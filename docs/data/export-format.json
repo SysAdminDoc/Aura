@@ -131,7 +131,10 @@
         "thumbnailUrl": { "type": "String", "required": true, "since": 1, "description": "HTTPS thumbnail URL." },
         "fullUrl": { "type": "String", "required": true, "since": 1, "description": "HTTPS full-resolution URL." },
         "width": { "type": "Int", "required": true, "since": 1, "description": "Image width in pixels." },
-        "height": { "type": "Int", "required": true, "since": 1, "description": "Image height in pixels." }
+        "height": { "type": "Int", "required": true, "since": 1, "description": "Image height in pixels." },
+        "uploaderName": { "type": "String", "default": "", "since": 1, "description": "Who made the picture, for its credit line. Added to version 1 without a version bump." },
+        "sourcePageUrl": { "type": "String", "default": "", "since": 1, "description": "HTTPS link to the picture's page at its source. Added to version 1 without a version bump." },
+        "license": { "type": "String", "default": "", "since": 1, "description": "License label, kept so the same license rules apply after import. Added to version 1 without a version bump." }
       },
       "importValidation": [
         "wallpaperId must be non-blank after trim",
@@ -139,16 +142,18 @@
         "fullUrl must be non-blank HTTPS",
         "thumbnailUrl defaults to fullUrl if blank",
         "An item count or document size above the shared contract limit refuses the whole import before any database write",
+        "A sourcePageUrl that isn't HTTPS is dropped and the picture is still imported",
         "Duplicate wallpaperId+source pairs are counted as skipped; invalid entries are counted as failed"
       ],
       "versionPolicy": {
         "bumpRule": "Increment version when adding required fields or changing field semantics. Optional nullable fields may be added without a version bump.",
         "forwardCompat": "Unknown fields are silently ignored by Moshi. Future versions with higher version numbers are rejected.",
-        "backwardCompat": "Version 1 files remain importable. New optional fields default to null on older exports.",
+        "backwardCompat": "Version 1 files remain importable. A file from before the credit fields imports with them blank.",
         "unsupportedVersionCopy": "This collection was exported by a newer version of Aura."
       },
       "privacyExclusions": [
         "Export does not include collection creator identity or local IDs",
+        "Pictures only the sharing phone can open (its own files, Aura's own patterns, and pictures from a server the user added) are left out of the file and the link, so no private address is shared. The app says how many were left out",
         "Shared collections via Firebase include creatorUid for ownership rules"
       ]
     },
@@ -183,9 +188,9 @@
       },
       "portableDataSections": {
         "rotationExclusions": "Optional persistent wallpaper and video rotation exclusions. Provider IDs, local content hashes, and one-way locator fingerprints preserve choices without exporting device paths.",
-        "favoritesAndCollections": "Local entries use one portable identity across favorites and collection membership. Their original locators are blank after restore until Relink succeeds. Favorites may be of type VIDEO (a saved motion wallpaper), held to the rules the favorites file gives for VIDEO rows. Collections hold wallpapers only.",
+        "favoritesAndCollections": "Local entries use one portable identity across favorites and collection membership. Their original locators are blank after restore until Relink succeeds. Favorites may be of type VIDEO (a saved motion wallpaper), held to the rules the favorites file gives for VIDEO rows. Collections hold wallpapers only, each with its credit line, source page and license.",
         "localWallpapers": "Locator-free identity, dimensions, content hash, tags, and target for local wallpapers. Restored entries remain visible and ask the user to relink a file or folder.",
-        "wallpaperHistory": "Recent wallpaper history. Device-local entries keep portable identity and metadata while their private locators are omitted.",
+        "wallpaperHistory": "Recent wallpaper history, each picture with its credit line, source page and license. Device-local entries keep portable identity and metadata while their private locators are omitted.",
         "contactRingtones": "Optional. One row for each contact ringtone set through Aura, described under contactRingtones below."
       },
       "contactRingtones": {

@@ -7,9 +7,11 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import com.freevibe.data.local.CollectionDao
+import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.MAX_SHARED_COLLECTION_DOCUMENT_BYTES
 import com.freevibe.data.model.MAX_SHARED_COLLECTION_ITEMS
 import com.freevibe.data.model.SharedCollectionInput
+import com.freevibe.data.model.isPrivateToPhone
 import com.freevibe.data.repository.CommunityCallableClient
 import com.freevibe.data.repository.CommunityCallableException
 import com.freevibe.data.repository.awaitFirebaseRead
@@ -102,7 +104,7 @@ class CollectionExporter @Inject constructor(
     suspend fun prepareShareBundle(collectionId: Long, collectionName: String): Result<CollectionShareBundle> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val file = buildExportFile(collectionId, collectionName)
+                val (file, leftOut) = buildExportFile(collectionId, collectionName)
                 val json = serialize(file)
                 val uri = writeShareFile(collectionId, file.collectionName, json)
                 // The file always shares. The link is a bonus that can hit its quota or size limit.
@@ -117,27 +119,22 @@ class CollectionExporter @Inject constructor(
                     collectionName = file.collectionName,
                     shareLink = shareLink,
                     itemCount = file.items.size,
+                    leftOutCount = leftOut,
                 )
             }.onFailure { it.rethrowIfCancelled() }
         }
 
-    suspend fun prepareShareUri(collectionId: Long, collectionName: String): Result<Uri> = withContext(Dispatchers.IO) {
-        runCatching {
-            val file = buildExportFile(collectionId, collectionName)
-            writeShareFile(collectionId, file.collectionName, serialize(file))
-        }.onFailure { it.rethrowIfCancelled() }
-    }
-
     suspend fun publishShareLink(collectionId: Long, collectionName: String): Result<CollectionShareLink> =
         withContext(Dispatchers.IO) {
             runCatching {
-            val file = buildExportFile(collectionId, collectionName)
-            val token = publishPayload(serialize(file), file.collectionName, file.items.size)
+                val (file, leftOut) = buildExportFile(collectionId, collectionName)
+                val token = publishPayload(serialize(file), file.collectionName, file.items.size)
                 CollectionShareLink(
                     token = token,
                     link = buildShareLink(token),
                     collectionName = file.collectionName,
                     itemCount = file.items.size,
+                    leftOutCount = leftOut,
                 )
             }.onFailure { it.rethrowIfCancelled() }
         }
@@ -190,7 +187,8 @@ class CollectionExporter @Inject constructor(
 
     suspend fun buildQrBitmap(text: String, sizePx: Int = 768): Bitmap = renderCollectionQr(text, sizePx)
 
-    private suspend fun buildExportFile(collectionId: Long, collectionName: String): CollectionExportFile {
+    /** The file to hand over, and how many pictures stayed out of it because only this phone can open them. */
+    private suspend fun buildExportFile(collectionId: Long, collectionName: String): Pair<CollectionExportFile, Int> {
         val items = collectionDao.getCollectionItems(collectionId).first()
         if (items.isEmpty()) throw IllegalStateException("This collection is empty - add a wallpaper first.")
         requireWithinTransferLimit(
@@ -198,12 +196,14 @@ class CollectionExporter @Inject constructor(
             items.size,
             LibraryTransferContract.MAX_COLLECTION_ITEMS,
         )
+        val shared = items.filterNot { it.staysOnThisPhone() }
+        if (shared.isEmpty()) throw OnlyPrivatePicturesException()
 
-        return CollectionExportFile(
+        val file = CollectionExportFile(
             version = CURRENT_VERSION,
             exportedAt = System.currentTimeMillis(),
             collectionName = sanitizeImportedCollectionName(collectionName),
-            items = items.map {
+            items = shared.map {
                 CollectionExportItem(
                     wallpaperId = it.wallpaperId,
                     source = it.source,
@@ -211,9 +211,13 @@ class CollectionExporter @Inject constructor(
                     fullUrl = it.fullUrl,
                     width = it.width,
                     height = it.height,
+                    uploaderName = it.uploaderName,
+                    sourcePageUrl = it.sourcePageUrl.takeUnless(::isNonPortableLocator).orEmpty(),
+                    license = it.license,
                 )
             },
         )
+        return file to items.size - shared.size
     }
 
     private fun serialize(file: CollectionExportFile): String {
@@ -339,6 +343,17 @@ class CollectionExporter @Inject constructor(
     }
 }
 
+/**
+ * Pictures on this phone or on a server the user added. Nobody else could open one, and its address
+ * is the user's own business, so it never goes into a file or a link for others.
+ */
+private fun WallpaperCollectionItemEntity.staysOnThisPhone(): Boolean =
+    ContentSource.entries.any { it.isPrivateToPhone && it.name.equals(source, ignoreCase = true) } ||
+        fullUrl.ifBlank { thumbnailUrl }.let { it.isBlank() || isNonPortableLocator(it) }
+
+/** Every picture of a collection is one that stays on this phone, so there's nothing to share. */
+class OnlyPrivatePicturesException : IllegalStateException("Only this phone can open the pictures in this collection.")
+
 /** Reads a collection link from an image file, refusing one past the size caps before any pixel is allocated. */
 internal fun decodeQrImageBytes(bytes: ByteArray): String {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -455,6 +470,7 @@ data class CollectionShareBundle(
     val collectionName: String,
     val shareLink: String?,
     val itemCount: Int,
+    val leftOutCount: Int = 0,
 )
 
 data class CollectionShareLink(
@@ -462,6 +478,7 @@ data class CollectionShareLink(
     val link: String,
     val collectionName: String,
     val itemCount: Int,
+    val leftOutCount: Int = 0,
 )
 
 data class CollectionImportResult(
@@ -494,6 +511,9 @@ data class CollectionExportItem(
     val fullUrl: String,
     val width: Int,
     val height: Int,
+    val uploaderName: String = "",
+    val sourcePageUrl: String = "",
+    val license: String = "",
 )
 
 internal fun extractCollectionShareToken(input: String): String? {
@@ -575,6 +595,9 @@ internal fun buildCollectionImportPlan(items: List<CollectionExportItem>): Colle
             source = source,
             width = item.width.coerceAtLeast(0),
             height = item.height.coerceAtLeast(0),
+            uploaderName = normalizeImportedText(item.uploaderName),
+            sourcePageUrl = normalizeImportedHttpsUrl(item.sourcePageUrl, allowBlank = true).orEmpty(),
+            license = normalizeImportedText(item.license),
         )
     }
     return CollectionImportPlan(

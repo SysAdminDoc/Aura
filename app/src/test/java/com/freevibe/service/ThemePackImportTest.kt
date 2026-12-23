@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.freevibe.data.local.FreeVibeDatabase
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.ContentType
+import com.freevibe.data.model.WallpaperHistoryEntity
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -15,12 +16,14 @@ import io.mockk.spyk
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -223,6 +226,23 @@ class ThemePackImportTest {
         assertTrue(result.exceptionOrNull() is IOException)
         assertEquals(before, snapshot())
         assertEquals(emptyList<String>(), importDirs())
+    }
+
+    @Test
+    fun `a pack never carries the address of the user's own server`() = runTest {
+        prefs.setWallpaperPackJson("")
+        val manager = ThemePackRecipeManager(context, prefs, history, grants, soundApplier)
+        val file = File.createTempFile("theme-pack", ".zip", context.cacheDir)
+        suspend fun packWith(source: String, address: String): String {
+            every { history.mostRecent() } returns flowOf(
+                WallpaperHistoryEntity(wallpaperId = "1", source = source, thumbnailUrl = address, fullUrl = address, target = "HOME"),
+            )
+            manager.exportThemePack(Uri.fromFile(file)).getOrThrow()
+            return ZipFile(file).use { zip -> zip.getInputStream(zip.getEntry("theme-pack.json")).reader().readText() }
+        }
+
+        assertFalse(packWith("SELF_HOSTED", "https://nas.home.example/family/1.jpg").contains("nas.home.example"))
+        assertTrue(packWith("PEXELS", "https://images.pexels.com/1.jpg").contains("images.pexels.com"))
     }
 
     @Test

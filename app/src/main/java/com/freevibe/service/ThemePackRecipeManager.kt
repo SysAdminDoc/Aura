@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.freevibe.data.local.PreferencesManager
+import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.WallpaperHistoryEntity
 import com.freevibe.util.rethrowIfCancelled
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -353,7 +354,10 @@ class ThemePackRecipeManager @Inject constructor(
     private suspend fun buildRecipeSnapshot(name: String): ThemePackRecipe {
         val wallpaperPackJson = prefs.wallpaperPackJson.first()
         val soundProfilesJson = context.contentResolver.withSoundTitles(prefs.soundProfilesJson.first())
-        val recentWallpaper = wallpaperHistoryManager.mostRecent().first()
+        val currentWallpaper = wallpaperHistoryManager.mostRecent().first()
+        // Packs get passed around, and the address of the user's own server isn't for others.
+        val isOnOwnServer = currentWallpaper?.source == ContentSource.SELF_HOSTED.name
+        val recentWallpaper = currentWallpaper.takeUnless { isOnOwnServer }
         val videoPrefs = context.getSharedPreferences(LIVE_WALLPAPER_PREFS, Context.MODE_PRIVATE)
         val videoPath = videoPrefs.getString("video_path", "").orEmpty()
         val soundState = ThemePackSoundState(
@@ -384,9 +388,10 @@ class ThemePackRecipeManager @Inject constructor(
             shortcuts = defaultThemeShortcutRecipes(),
             wallpaperPackJson = wallpaperPackJson,
             soundProfilesJson = soundProfilesJson,
-            notes = listOf(
+            notes = listOfNotNull(
                 "Theme packs are local files. Remote provider URLs remain references.",
                 "Launcher shortcuts and widgets may require manual launcher steps after import.",
+                "The current wallpaper is on your own picture server, so it was left out.".takeIf { isOnOwnServer },
             ),
         )
         val patterns = parseSoundVibrations(prefs.soundVibrationsJson.first())

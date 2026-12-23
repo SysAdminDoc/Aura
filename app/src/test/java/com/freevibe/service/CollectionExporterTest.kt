@@ -3,6 +3,9 @@ package com.freevibe.service
 import android.net.Uri
 import com.freevibe.data.model.MAX_SHARED_COLLECTION_DOCUMENT_BYTES
 import com.freevibe.data.model.MAX_SHARED_COLLECTION_ITEMS
+import com.freevibe.data.model.SharedCollectionInput
+import com.freevibe.data.model.WallpaperCollectionItemEntity
+import com.freevibe.data.repository.CommunityCallableWriteResult
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
@@ -11,8 +14,14 @@ import com.google.zxing.common.BitMatrix
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeWriter
 import com.squareup.moshi.Moshi
+import io.mockk.CapturingSlot
+import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import java.io.File
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -248,6 +257,88 @@ class CollectionExporterTest {
             buildCollectionShareText(CollectionShareBundle(uri, "Evening", null, 3)),
         )
     }
+
+    @Test
+    fun `a link leaves out what only this phone can open and says how many`() = runBlocking {
+        val shared = slot<SharedCollectionInput>()
+        val exporter = exporterOf(
+            item("open", "WIKIMEDIA", "https://upload.wikimedia.org/open.jpg"),
+            item("own", "SELF_HOSTED", "https://nas.home.example/family/1.jpg"),
+            item("picked", "LOCAL", "content://com.android.providers.media/42"),
+            item("pattern", "PROCEDURAL", "aura://pattern/7"),
+            item("kept", "PEXELS", "file:///data/user/0/com.freevibe/files/kept.jpg"),
+            sharedInto = shared,
+        )
+
+        val link = exporter.publishShareLink(1, "Evening").getOrThrow()
+
+        assertEquals(1, link.itemCount)
+        assertEquals(4, link.leftOutCount)
+        assertEquals(listOf("open"), adapter.fromJson(shared.captured.document)?.items?.map { it.wallpaperId })
+        listOf("nas.home.example", "content://", "file://", "aura://").forEach {
+            assertFalse(it, shared.captured.document.contains(it))
+        }
+    }
+
+    @Test
+    fun `a collection of private pictures isn't shared at all`() = runBlocking {
+        val shared = slot<SharedCollectionInput>()
+        val exporter = exporterOf(
+            item("own", "SELF_HOSTED", "https://nas.home.example/family/1.jpg"),
+            sharedInto = shared,
+        )
+
+        assertTrue(exporter.publishShareLink(1, "Family").exceptionOrNull() is OnlyPrivatePicturesException)
+        assertFalse(shared.isCaptured)
+    }
+
+    @Test
+    fun `a shared picture keeps its credit, page and license`() = runBlocking {
+        val shared = slot<SharedCollectionInput>()
+        val page = "https://commons.wikimedia.org/wiki/File:Open.jpg"
+        val credited = item("open", "WIKIMEDIA", "https://upload.wikimedia.org/open.jpg")
+            .copy(uploaderName = "Ana", sourcePageUrl = page, license = "CC BY-SA 4.0")
+
+        exporterOf(credited, sharedInto = shared).publishShareLink(1, "Evening").getOrThrow()
+
+        val exported = adapter.fromJson(shared.captured.document)!!.items
+        val imported = buildCollectionImportPlan(exported).items.single()
+        assertEquals(listOf("Ana", page, "CC BY-SA 4.0"), listOf(imported.uploaderName, imported.sourcePageUrl, imported.license))
+        val badPage = buildCollectionImportPlan(exported.map { it.copy(sourcePageUrl = "javascript:alert(1)") })
+        assertEquals("a bad page costs the picture its link only", listOf("Ana" to ""), badPage.items.map { it.uploaderName to it.sourcePageUrl })
+    }
+
+    @Test
+    fun `a file shared by an older build imports with no credit`() {
+        val old = """{"version":1,"exportedAt":1,"collectionName":"Old","items":[{"wallpaperId":"a","source":"PEXELS",""" +
+            """"thumbnailUrl":"","fullUrl":"https://images.pexels.com/a.jpg","width":1,"height":2}]}"""
+
+        val imported = buildCollectionImportPlan(adapter.fromJson(old)!!.items).items.single()
+
+        assertEquals(listOf("", "", ""), listOf(imported.uploaderName, imported.sourcePageUrl, imported.license))
+    }
+
+    private fun exporterOf(
+        vararg items: WallpaperCollectionItemEntity,
+        sharedInto: CapturingSlot<SharedCollectionInput>,
+    ) = CollectionExporter(
+        context = mockk(),
+        collectionDao = mockk { every { getCollectionItems(1) } returns flowOf(items.toList()) },
+        moshi = Moshi.Builder().build(),
+        identityProvider = mockk { coEvery { ensureSignedIn() } returns "me" },
+        callableClient = mockk {
+            coEvery { publishSharedCollection(capture(sharedInto)) } returns
+                CommunityCallableWriteResult("op", "ok", "shared_collections/token-12345", 1)
+        },
+    )
+
+    private fun item(id: String, source: String, address: String) = WallpaperCollectionItemEntity(
+        collectionId = 1,
+        wallpaperId = id,
+        thumbnailUrl = address,
+        fullUrl = address,
+        source = source,
+    )
 
     private fun exportItem(
         wallpaperId: String,

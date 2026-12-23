@@ -153,6 +153,9 @@ data class CollectionItemExportEntry(
     val width: Int = 0,
     val height: Int = 0,
     val localMedia: Boolean = false,
+    val uploaderName: String = "",
+    val sourcePageUrl: String = "",
+    val license: String = "",
 )
 
 /** Locator-free metadata for a local wallpaper that can be repaired after restore. */
@@ -182,6 +185,9 @@ data class WallpaperHistoryExportEntry(
     val target: String = WallpaperTarget.BOTH.name,
     val appliedAt: Long = 0,
     val localMedia: Boolean = false,
+    val uploaderName: String = "",
+    val sourcePageUrl: String = "",
+    val license: String = "",
 )
 
 @JsonClass(generateAdapter = true)
@@ -1023,6 +1029,9 @@ class LibraryExporter @Inject constructor(
                         width = item.width,
                         height = item.height,
                         localMedia = localMedia,
+                        uploaderName = item.uploaderName,
+                        sourcePageUrl = item.sourcePageUrl.takeUnless { isNonPortableLocator(it) }.orEmpty(),
+                        license = item.license,
                     )
                 },
             )
@@ -1158,6 +1167,9 @@ private fun WallpaperHistoryEntity.toExportEntry(
         target = target,
         appliedAt = appliedAt,
         localMedia = localMedia,
+        uploaderName = uploaderName,
+        sourcePageUrl = sourcePageUrl.takeUnless { isNonPortableLocator(it) }.orEmpty(),
+        license = license,
     )
 }
 
@@ -1303,6 +1315,10 @@ private fun CollectionItemExportEntry.toWallpaperOrNull(): com.freevibe.data.mod
         fullUrl = normalizedFullUrl.takeUnless { localMedia }.orEmpty(),
         width = width.coerceAtLeast(0),
         height = height.coerceAtLeast(0),
+        uploaderName = normalizeImportedText(uploaderName),
+        // A bad page address costs the row its link and nothing more.
+        sourcePageUrl = normalizeImportedHttpsUrl(sourcePageUrl, allowBlank = true).orEmpty(),
+        license = normalizeImportedText(license),
     )
 }
 
@@ -1354,6 +1370,10 @@ private fun WallpaperHistoryExportEntry.toEntity(): WallpaperHistoryEntity? {
         height = height.coerceAtLeast(0),
         target = normalizedTarget,
         appliedAt = appliedAt.takeIf { it > 0 } ?: System.currentTimeMillis(),
+        uploaderName = normalizeImportedText(uploaderName),
+        // A bad page address costs the row its link and nothing more.
+        sourcePageUrl = normalizeImportedHttpsUrl(sourcePageUrl, allowBlank = true).orEmpty(),
+        license = normalizeImportedText(license),
     )
 }
 
