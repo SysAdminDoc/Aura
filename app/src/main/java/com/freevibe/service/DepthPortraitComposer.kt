@@ -164,6 +164,7 @@ class DepthPortraitComposer @Inject constructor(
             (targetHeight + drawHeight) / 2f,
         )
         canvas.drawBitmap(source, Rect(0, 0, source.width, source.height), dst, smoothPaint())
+        result.placeGainmapOf(source, dst)
         return result
     }
 

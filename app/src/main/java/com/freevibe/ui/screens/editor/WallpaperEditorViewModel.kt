@@ -20,11 +20,14 @@ import com.freevibe.service.WallpaperApplyCoordinator
 import com.freevibe.service.WallpaperApplyPolicy
 import com.freevibe.service.WallpaperApplier
 import com.freevibe.service.advertisedLengthExceeds
+import com.freevibe.service.clearGainmapUnder
 import com.freevibe.service.MediaIngestionImageFlow
 import com.freevibe.service.currentFullUrl
 import com.freevibe.service.decodeImageBytesForFlow
 import com.freevibe.service.decodeLocalMediaImage
 import com.freevibe.service.isLocalMediaLocator
+import com.freevibe.service.isUltraHdr
+import com.freevibe.service.keepGainmapOf
 import com.freevibe.service.readStreamCapped
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -344,6 +347,12 @@ class WallpaperEditorViewModel @Inject constructor(
                             context.getString(R.string.editor_wallpaper_depth_ready)
                         } else {
                             context.getString(R.string.editor_wallpaper_depth_fallback)
+                        },
+                        // The blurred background and moved subject no longer line up with the gainmap.
+                        notice = if (source.isUltraHdr() && !result.bitmap.isUltraHdr()) {
+                            context.getString(R.string.editor_wallpaper_depth_sdr_notice)
+                        } else {
+                            it.notice
                         },
                     )
                 }
@@ -853,7 +862,7 @@ class WallpaperEditorViewModel @Inject constructor(
             canvas.drawBitmap(src, 0f, 0f, paint)
         }
 
-        return FilterRenderResult(result, qualityWarning)
+        return FilterRenderResult(result.keepGainmapOf(src), qualityWarning)
     }
 
     private fun stackBlur(src: Bitmap, radius: Int): Bitmap {
@@ -887,7 +896,7 @@ class WallpaperEditorViewModel @Inject constructor(
             }
         }
         result.setPixels(pixels, 0, result.width, 0, 0, result.width, result.height)
-        return result
+        return result.keepGainmapOf(src)
     }
 
     private fun applyVignette(src: Bitmap, intensity: Float): Bitmap {
@@ -901,7 +910,7 @@ class WallpaperEditorViewModel @Inject constructor(
         val gradient = RadialGradient(cx, cy, radius, colors, stops, Shader.TileMode.CLAMP)
         val paint = Paint().apply { shader = gradient }
         canvas.drawRect(0f, 0f, src.width.toFloat(), src.height.toFloat(), paint)
-        return result
+        return result.keepGainmapOf(src)
     }
 
     private fun applyGrain(src: Bitmap, intensity: Float): Bitmap {
@@ -919,7 +928,7 @@ class WallpaperEditorViewModel @Inject constructor(
             pixels[i] = (c and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or b
         }
         result.setPixels(pixels, 0, result.width, 0, 0, result.width, result.height)
-        return result
+        return result.keepGainmapOf(src)
     }
 
     private companion object {
@@ -987,8 +996,7 @@ internal fun renderWallpaperOverlays(
     ).also { fallback ->
         Canvas(fallback).drawBitmap(base, 0f, 0f, null)
     }
-    val canvas = Canvas(result)
-    layers.forEach { layer ->
+    fun drawLayers(canvas: Canvas) = layers.forEach { layer ->
         canvas.save()
         canvas.translate(layer.x.coerceIn(0f, 1f) * result.width, layer.y.coerceIn(0f, 1f) * result.height)
         canvas.rotate(layer.rotationDegrees)
@@ -998,6 +1006,8 @@ internal fun renderWallpaperOverlays(
         }
         canvas.restore()
     }
+    drawLayers(Canvas(result))
+    result.keepGainmapOf(base).clearGainmapUnder(::drawLayers)
     return result
 }
 

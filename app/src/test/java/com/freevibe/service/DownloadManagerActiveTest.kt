@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,6 +32,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -134,6 +138,22 @@ class DownloadManagerActiveTest {
         assertTrue(saved.exceptionOrNull()?.toString(), saved.isSuccess)
         assertEquals(1, media.rows.size)
         assertEquals("https://example.com/full.png", item.provenanceUrl)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `an Ultra HDR picture is saved byte for byte`() = runBlocking {
+        // An Ultra HDR JPEG is the ordinary picture with a second JPEG, the gainmap, right behind it.
+        // Encoding it again, or stopping at the first picture's end, would leave only the ordinary half.
+        fun jpeg(size: Int) = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 94, it)
+        }.toByteArray()
+        val original = jpeg(64) + jpeg(16)
+        val source = File(context.filesDir, "ultra_hdr.jpg").apply { writeBytes(original) }
+
+        manager.downloadWallpaper("w1", Uri.fromFile(source).toString(), "w1.jpg").getOrThrow()
+
+        assertArrayEquals(original, media.rows.values.single().readBytes())
     }
 
     @Test

@@ -47,7 +47,7 @@ object FitCanvasRenderer {
         )
         val canvas = Canvas(output)
         drawBackground(canvas, source, resolved)
-        drawFittedForeground(canvas, source)
+        output.placeGainmapOf(source, drawFittedForeground(canvas, source))
         return FitCanvasRenderResult(output, resolved)
     }
 
@@ -105,14 +105,12 @@ object FitCanvasRenderer {
         )
     }
 
-    private fun drawFittedForeground(canvas: Canvas, bitmap: Bitmap) {
+    /** Returns where on [canvas] the picture went. */
+    private fun drawFittedForeground(canvas: Canvas, bitmap: Bitmap): RectF {
         val rect = fitCanvasRect(bitmap.width, bitmap.height, canvas.width, canvas.height)
-        canvas.drawBitmap(
-            bitmap,
-            null,
-            RectF(rect.left, rect.top, rect.right, rect.bottom),
-            smoothPaint(),
-        )
+        val frame = RectF(rect.left, rect.top, rect.right, rect.bottom)
+        canvas.drawBitmap(bitmap, null, frame, smoothPaint())
+        return frame
     }
 
     internal fun averageOpaqueColor(bitmap: Bitmap): Int? {

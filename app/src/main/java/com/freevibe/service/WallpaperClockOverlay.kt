@@ -82,11 +82,13 @@ fun drawWallpaperClockOverlay(
     canvas: Canvas,
     now: Date = Date(),
     config: WallpaperClockOverlayConfig = readWallpaperClockOverlayConfig(context),
+    width: Int = canvas.width,
+    height: Int = canvas.height,
 ) {
-    if (!config.enabled || canvas.width <= 0 || canvas.height <= 0) return
+    if (!config.enabled || width <= 0 || height <= 0) return
 
     val density = context.resources.displayMetrics.density
-    val shortestSide = min(canvas.width, canvas.height).toFloat()
+    val shortestSide = min(width, height).toFloat()
     val textSize = (shortestSide * 0.045f).coerceIn(24f * density, 68f * density)
     val paddingX = 14f * density
     val paddingY = 9f * density
@@ -111,14 +113,14 @@ fun drawWallpaperClockOverlay(
         WallpaperClockOverlayPosition.TOP_LEFT,
         WallpaperClockOverlayPosition.TOP_RIGHT -> margin
         WallpaperClockOverlayPosition.BOTTOM_LEFT,
-        WallpaperClockOverlayPosition.BOTTOM_RIGHT -> canvas.height - margin - boxHeight
-    }.coerceIn(0f, (canvas.height - boxHeight).coerceAtLeast(0f))
+        WallpaperClockOverlayPosition.BOTTOM_RIGHT -> height - margin - boxHeight
+    }.coerceIn(0f, (height - boxHeight).coerceAtLeast(0f))
     val left = when (config.position) {
         WallpaperClockOverlayPosition.TOP_LEFT,
         WallpaperClockOverlayPosition.BOTTOM_LEFT -> margin
         WallpaperClockOverlayPosition.TOP_RIGHT,
-        WallpaperClockOverlayPosition.BOTTOM_RIGHT -> canvas.width - margin - boxWidth
-    }.coerceIn(0f, (canvas.width - boxWidth).coerceAtLeast(0f))
+        WallpaperClockOverlayPosition.BOTTOM_RIGHT -> width - margin - boxWidth
+    }.coerceIn(0f, (width - boxWidth).coerceAtLeast(0f))
     val rect = RectF(left, top, left + boxWidth, top + boxHeight)
 
     canvas.drawRoundRect(rect, 12f * density, 12f * density, backgroundPaint)
@@ -136,5 +138,8 @@ fun bitmapWithWallpaperClockOverlay(
     if (!isWallpaperClockOverlayEnabled(context)) return bitmap
     val copy = bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: return bitmap
     drawWallpaperClockOverlay(context, Canvas(copy), now)
+    copy.keepGainmapOf(bitmap).clearGainmapUnder { canvas ->
+        drawWallpaperClockOverlay(context, canvas, now, width = copy.width, height = copy.height)
+    }
     return copy
 }

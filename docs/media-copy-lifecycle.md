@@ -35,4 +35,16 @@ A file that arrived in full but couldn't be saved, for example because storage w
 
 ## HDR behavior
 
-An unchanged Ultra HDR wallpaper is streamed from its encoded original, which avoids flattening its gainmap. Android 14 and newer are probed for a gainmap when metadata is recorded. A transform that cannot yet carry that gainmap writes a separate copy labeled `SDR working copy`; the HDR original is never overwritten. The gainmap preservation roadmap item can replace that derivative path without changing original ownership or history identity.
+An unchanged Ultra HDR wallpaper is streamed from its encoded original, which avoids flattening its gainmap. Android 14 and newer are probed for a gainmap when metadata is recorded. The HDR original is never overwritten.
+
+A transform draws onto a new bitmap, and drawing copies only the SDR half of the picture, so each one gives the result its gainmap back (`WallpaperGainmap.kt`):
+
+| Transform | What happens to the gainmap |
+| --- | --- |
+| Night variant, darken, editor filters, resizing | Kept as it is, or resized along with the picture |
+| Crop, split crop | Cropped with the picture |
+| Fit canvas | Placed with the picture, with no extra brightness on the canvas around it |
+| Clock overlay, editor text and stickers | Kept, except under the lettering, which would otherwise be lit up by the sky behind it |
+| Depth portrait | Lost. The editor says the wallpaper will be applied in SDR as soon as the portrait is composed |
+
+The result goes to Android as a JPEG, because `WallpaperManager.setBitmap` saves a PNG and a PNG has no gainmap. A reusable copy that still has its gainmap is an HDR copy. One that lost it is labeled `SDR working copy`.

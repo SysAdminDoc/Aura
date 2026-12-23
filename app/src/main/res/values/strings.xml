@@ -432,6 +432,7 @@
     <string name="editor_wallpaper_image_too_large">This image is too large to edit</string>
     <string name="editor_wallpaper_load_image_failed">Failed to load image</string>
     <string name="editor_wallpaper_depth_replaced_notice">Filters replaced your depth portrait. Compose it again to bring it back.</string>
+    <string name="editor_wallpaper_depth_sdr_notice">Depth portraits can\'t keep Ultra HDR highlights, so this wallpaper will be applied in SDR.</string>
     <string name="editor_wallpaper_quality_warning_message">Memory was tight, so this edit is rendered at about %1$d%% resolution. It can still be applied, but a smaller source image will preserve full detail.</string>
     <string name="editor_filter_brightness">Brightness</string>
     <string name="editor_filter_contrast">Contrast</string>

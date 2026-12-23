@@ -253,7 +253,8 @@ class WallpaperApplier @Inject constructor(
                 return@runCatching Unit
             }
             val optimizationKey = mediaOptimizationKey(
-                "wallpaper",
+                // An HDR original's copies made before they kept its gainmap are SDR, so those aren't reused.
+                if (savedOriginal?.originalHdr == true) "wallpaper-gainmap" else "wallpaper",
                 savedOriginal?.originalSha256.orEmpty().ifBlank { effectiveLocator },
                 target.name,
                 cropRect?.flattenToString().orEmpty(),
@@ -320,11 +321,16 @@ class WallpaperApplier @Inject constructor(
                     bitmap = overlayBitmap
                 }
                 if (savedOriginal != null) {
-                    val format = if (bitmap.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+                    // Only JPEG can hold a gainmap. A transform's new bitmap says it has alpha even when it's opaque.
+                    val format = if (bitmap.hasAlpha() && !bitmap.isUltraHdr()) {
+                        Bitmap.CompressFormat.PNG
+                    } else {
+                        Bitmap.CompressFormat.JPEG
+                    }
                     val extension = if (format == Bitmap.CompressFormat.PNG) "png" else "jpg"
                     val reason = wallpaperOptimizationReason(
                         optimization.reason,
-                        savedOriginal.originalHdr,
+                        savedOriginal.originalHdr && !bitmap.isUltraHdr(),
                     )
                     val sourceBitmap = bitmap
                     val prepared = mediaCopyStore.prepareCopy(
@@ -352,7 +358,7 @@ class WallpaperApplier @Inject constructor(
                     } else {
                         null
                     }
-                    wallpaperManager.setBitmap(bitmap, crop, true, wallpaperFlags(target))
+                    setWallpaperBitmap(bitmap, crop, target)
                 }
                 Unit
             } finally {
@@ -382,6 +388,22 @@ class WallpaperApplier @Inject constructor(
             true,
             wallpaperFlags(target),
         )
+    }
+
+    /**
+     * Hands a bitmap to the system. setBitmap saves it as a PNG, which can't hold a gainmap, so an
+     * Ultra HDR one goes over as the JPEG that Android writes with the gainmap inside.
+     */
+    private fun setWallpaperBitmap(bitmap: Bitmap, crop: Rect?, target: WallpaperTarget) {
+        if (!bitmap.isUltraHdr()) {
+            wallpaperManager.setBitmap(bitmap, crop, true, wallpaperFlags(target))
+            return
+        }
+        val encoded = java.io.ByteArrayOutputStream()
+        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 94, encoded)) {
+            throw java.io.IOException("Could not write the Ultra HDR wallpaper")
+        }
+        wallpaperManager.setStream(encoded.toByteArray().inputStream(), crop, true, wallpaperFlags(target))
     }
 
     /** Stream an encoded source directly to WallpaperManager when no pixel transform is needed. */
@@ -452,7 +474,7 @@ class WallpaperApplier @Inject constructor(
             val sourceBitmap = fittedBitmap ?: bitmap
             val overlayBitmap = bitmapWithWallpaperClockOverlay(context, sourceBitmap)
             try {
-                wallpaperManager.setBitmap(overlayBitmap, null, true, wallpaperFlags(target))
+                setWallpaperBitmap(overlayBitmap, null, target)
             } finally {
                 if (overlayBitmap !== sourceBitmap && !overlayBitmap.isRecycled) overlayBitmap.recycle()
                 if (fittedBitmap != null && !fittedBitmap.isRecycled) fittedBitmap.recycle()
@@ -825,7 +847,8 @@ class WallpaperApplier @Inject constructor(
         return buffer.toByteArray()
     }
 
-    private fun applyDarken(src: Bitmap, percent: Int): Bitmap {
+    /** Visible for tests (internal). */
+    internal fun applyDarken(src: Bitmap, percent: Int): Bitmap {
         val brightness = -2.55f * percent
         val result = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
         try {
@@ -843,10 +866,11 @@ class WallpaperApplier @Inject constructor(
             result.recycle()
             throw t
         }
-        return result
+        return result.keepGainmapOf(src)
     }
 
-    private fun applyNightVariant(src: Bitmap): Bitmap {
+    /** Visible for tests (internal). */
+    internal fun applyNightVariant(src: Bitmap): Bitmap {
         val result = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
         try {
             val canvas = Canvas(result)
@@ -858,7 +882,7 @@ class WallpaperApplier @Inject constructor(
             result.recycle()
             throw t
         }
-        return result
+        return result.keepGainmapOf(src)
     }
 
     private fun wallpaperFlags(target: WallpaperTarget): Int = when (target) {

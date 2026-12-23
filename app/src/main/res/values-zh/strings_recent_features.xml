@@ -27,6 +27,7 @@
     <string name="editor_wallpaper_image_too_large">该图片太大，无法编辑</string>
     <string name="editor_wallpaper_load_image_failed">图片加载失败</string>
     <string name="editor_wallpaper_depth_replaced_notice">滤镜已替换景深人像。请重新合成以恢复景深效果。</string>
+    <string name="editor_wallpaper_depth_sdr_notice">景深人像无法保留 Ultra HDR 高光，因此这张壁纸将以 SDR 应用。</string>
     <string name="editor_wallpaper_quality_warning_message">内存不足，因此本次编辑将以约 %1$d%% 的分辨率渲染。仍可应用，但使用较小的源图片可保留完整细节。</string>
     <string name="editor_filter_brightness">亮度</string>
     <string name="editor_filter_contrast">对比度</string>
