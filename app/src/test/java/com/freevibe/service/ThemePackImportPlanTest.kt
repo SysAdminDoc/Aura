@@ -71,7 +71,7 @@ class ThemePackImportPlanTest {
         val plan = planThemePackImport(
             recipe,
             assets,
-            soundsOnThisPhone = { it.copy(notificationUri = "$moved?here", alarmUri = "", repick = setOf("ALARM")) },
+            soundsOnThisPhone = { packed, _ -> packed.copy(notificationUri = "$moved?here", alarmUri = "", repick = setOf("ALARM")) },
         )
 
         val night = parseProfiles(plan.soundProfilesJson!!).single()

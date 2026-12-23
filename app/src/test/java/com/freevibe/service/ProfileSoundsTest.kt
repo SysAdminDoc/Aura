@@ -2,6 +2,7 @@ package com.freevibe.service
 
 import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -96,10 +97,26 @@ class ProfileSoundsTest {
     }
 
     @Test
-    fun `a file a theme pack carried is left alone`() {
+    fun `the copy a theme pack carries is used only for a sound this phone doesn't have`() {
+        FakeMediaSounds.install(9L to "Rain")
+        val added = mutableListOf<SoundShuffleTarget>()
+
+        val restored = night(ringtone = "$MEDIA/5?title=Bell&canonical=1", notification = "$MEDIA/6?title=Rain&canonical=1")
+            .withSoundsFrom(resolver, here = emptyList()) { target ->
+                added += target
+                Uri.parse("$MEDIA/70")
+            }
+
+        assertEquals(listOf(SoundShuffleTarget.RINGTONE), added)
+        assertEquals("$MEDIA/70" to "$MEDIA/9?title=Rain&canonical=1", restored.ringtoneUri to restored.notificationUri)
+        assertEquals(emptySet<String>(), restored.repick)
+    }
+
+    @Test
+    fun `a path from another install is asked for again`() {
         val profile = night(ringtone = "/data/user/0/com.freevibe/files/theme_packs/import-1/ring.ogg")
 
-        assertEquals(profile, profile.withSoundsFrom(resolver, here = emptyList()))
+        assertEquals(setOf("RINGTONE"), profile.withSoundsFrom(resolver, here = emptyList()).repick)
     }
 
     private fun night(ringtone: String, notification: String = "") =

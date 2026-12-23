@@ -51,13 +51,13 @@ internal data class ThemePackImportPlan(
  * handed to the system as a default sound and the phone would contact that host when it rings.
  * A file the pack carries, or one already on the phone, isn't a web address and passes.
  *
- * [soundsOnThisPhone] takes a profile, with any file the pack carries for it already in place, and
- * leaves it with only the sounds this phone has.
+ * [soundsOnThisPhone] takes a profile as the pack has it, then with the files the pack carries in
+ * place, and answers with it using only sounds this phone can play.
  */
 internal fun planThemePackImport(
     recipe: ThemePackRecipe,
     assetsByKey: Map<String, String>,
-    soundsOnThisPhone: (SoundProfile) -> SoundProfile = { it },
+    soundsOnThisPhone: (packed: SoundProfile, withFiles: SoundProfile) -> SoundProfile = { _, withFiles -> withFiles },
     isProviderAvailable: (ContentSource) -> Boolean = ::isProviderAvailableInCurrentArtifact,
 ): ThemePackImportPlan {
     if (recipe.version > THEME_PACK_VERSION) invalidThemePack("Theme pack version ${recipe.version} is not supported yet")
@@ -121,7 +121,7 @@ internal fun planThemePackImport(
                     }
                 }
         }
-        val found = parseProfiles(remapSoundProfileAssetLocators(raw, references, assetsByKey)).map(soundsOnThisPhone)
+        val found = profiles.zip(parseProfiles(remapSoundProfileAssetLocators(raw, references, assetsByKey)), soundsOnThisPhone)
         profiles.zip(found).forEach { (packed, here) ->
             SoundShuffleTarget.entries.forEach { profileSounds[packed.soundFor(it)] = here.soundFor(it) }
         }

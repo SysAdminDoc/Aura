@@ -26,6 +26,10 @@ internal fun ContentResolver.withSoundTitles(raw: String): String {
     return if (titled == profiles) raw else serializeProfiles(titled)
 }
 
+/** The title of the sound a media library address names, when it carries one. */
+internal fun soundTitleIn(uri: String): String? =
+    Uri.parse(uri).takeIf { it.isHierarchical }?.getQueryParameter("title")?.takeIf { it.isNotBlank() }
+
 private fun ContentResolver.titledAddress(uri: String): String {
     val address = Uri.parse(uri)
     if (address.host != MediaStore.AUTHORITY || address.getQueryParameter(CANONICAL_PARAMETER) != null) return uri
@@ -34,18 +38,21 @@ private fun ContentResolver.titledAddress(uri: String): String {
 
 /**
  * This profile from a backup or a theme pack, with only the sounds this phone has. Each one is looked
- * up by the title its address carries. One that isn't here, or has no title to go by, is taken out and
- * noted in [SoundProfile.repick], so the profile asks for it again instead of playing whatever sound
- * has that row number on this phone.
+ * up by the title its address carries, then [addCarried] may add the copy a theme pack brought. One
+ * that isn't here either way is taken out and noted in [SoundProfile.repick], so the profile asks for
+ * it again instead of playing whatever sound has that row number on this phone.
  *
  * A sound the same profile already has in [here] was picked or checked on this phone, so it stays.
  */
-internal fun SoundProfile.withSoundsFrom(resolver: ContentResolver, here: List<SoundProfile>): SoundProfile =
+internal fun SoundProfile.withSoundsFrom(
+    resolver: ContentResolver,
+    here: List<SoundProfile>,
+    addCarried: (SoundShuffleTarget) -> Uri? = { null },
+): SoundProfile =
     SoundShuffleTarget.entries.fold(this) { profile, target ->
         val uri = soundFor(target).trim()
-        val fromMediaLibrary = uri.startsWith("content://", ignoreCase = true)
-        if (!fromMediaLibrary || here.any { it.id == id && it.soundFor(target) == uri }) return@fold profile
-        val found = resolver.addressHere(uri)
+        if (uri.isBlank() || here.any { it.id == id && it.soundFor(target) == uri }) return@fold profile
+        val found = resolver.addressHere(uri) ?: addCarried(target)?.toString()
         if (found != null) {
             profile.withSound(target, found)
         } else {

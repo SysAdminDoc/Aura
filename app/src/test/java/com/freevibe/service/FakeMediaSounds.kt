@@ -34,6 +34,8 @@ class FakeMediaSounds : ContentProvider() {
         return plain.buildUpon().path(plain.path!!.substringBeforeLast('/')).appendPath(id.toString()).build()
     }
 
+    val deleted = mutableListOf<Uri>()
+
     override fun onCreate() = true
 
     override fun query(
@@ -46,7 +48,7 @@ class FakeMediaSounds : ContentProvider() {
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 1.also { deleted += uri }
     override fun getType(uri: Uri): String? = null
 
     companion object {

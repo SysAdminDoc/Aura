@@ -226,6 +226,14 @@ class SoundApplier @Inject constructor(
         }.onFailure { it.rethrowIfCancelled() }
     }
 
+    /**
+     * Adds [file] to the phone's own sounds of this [type] without making it the current one. Android
+     * only takes a ringtone from there, never from Aura's private files.
+     */
+    fun addToPhoneSounds(file: File, fileName: String, type: ContentType): Uri =
+        saveLocalFileToMediaStore(fileName.replace(SANITIZE_REGEX, "_"), type, file)
+            ?: throw IllegalStateException("Failed to save audio to MediaStore")
+
     private suspend fun persistAppliedUri(type: ContentType, uri: Uri?) {
         when (type) {
             ContentType.RINGTONE -> prefs.setLastAppliedRingtoneUri(uri?.toString().orEmpty())

@@ -253,6 +253,7 @@ class ThemePackRecipeManager @Inject constructor(
     private val prefs: PreferencesManager,
     private val wallpaperHistoryManager: WallpaperHistoryManager,
     private val pickedFileGrants: PickedFileGrants,
+    private val soundApplier: SoundApplier,
 ) {
     suspend fun exportThemePack(outputUri: Uri, name: String = "Aura theme pack"): Result<ThemePackExportReport> =
         withContext(Dispatchers.IO) {
@@ -276,16 +277,22 @@ class ThemePackRecipeManager @Inject constructor(
                 val imported = readThemePack(inputUri)
                 val packBefore = prefs.wallpaperPackJson.first()
                 val profilesBefore = parseProfiles(prefs.soundProfilesJson.first())
+                val addedSounds = mutableListOf<Uri>()
                 val plan = try {
                     // The whole pack is checked before anything is written, so a bad entry
                     // anywhere leaves settings and files as they were.
                     planThemePackImport(
                         recipe = imported.recipe,
                         assetsByKey = imported.assetsByKey,
-                        soundsOnThisPhone = { it.withSoundsFrom(context.contentResolver, profilesBefore) },
+                        soundsOnThisPhone = { packed, withFiles ->
+                            packed.withSoundsFrom(context.contentResolver, profilesBefore) { target ->
+                                addCarriedSound(packed, withFiles, target)?.also(addedSounds::add)
+                            }
+                        },
                     ).also { commitThemePackImport(it) }
                 } catch (e: Throwable) {
                     imported.importDir?.let { runCatching { it.deleteRecursively() } }
+                    addedSounds.forEach { runCatching { context.contentResolver.delete(it, null, null) } }
                     throw e
                 }
 
@@ -298,6 +305,15 @@ class ThemePackRecipeManager @Inject constructor(
                 )
             }.onFailure { it.rethrowIfCancelled() }
         }
+
+    /** The sound file the pack carries for [target], added to the phone's sounds. Null when there's none it can use. */
+    private fun addCarriedSound(packed: SoundProfile, withFiles: SoundProfile, target: SoundShuffleTarget): Uri? {
+        val file = withFiles.soundFor(target)
+        if (file == packed.soundFor(target)) return null
+        val name = soundTitleIn(packed.soundFor(target)) ?: "${packed.name} ${target.name.lowercase(Locale.ROOT)}"
+        // The dot keeps a title like "Bell 2.0" whole: what follows the last one is replaced by the file's type.
+        return runCatching { soundApplier.addToPhoneSounds(File(file), "$name.", target.contentType) }.getOrNull()
+    }
 
     /**
      * Deletes previous `theme_packs/import-*` directories that are no longer referenced
