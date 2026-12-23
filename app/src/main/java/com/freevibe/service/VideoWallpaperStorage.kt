@@ -49,6 +49,9 @@ internal fun videoWallpaperMimeTypes(): Array<String> = arrayOf("video/*", "imag
 internal const val MAX_VIDEO_WALLPAPER_BYTES = 256L * 1024L * 1024L
 private const val MIN_VIDEO_WALLPAPER_DURATION_MS = 1_000L
 
+/** More frames than a clip can hold in the second it needs to last. */
+private const val MAX_MEASURED_VIDEO_FRAMES = 1_000L
+
 internal data class VideoWallpaperProbe(
     val hasVideo: Boolean,
     val durationMs: Long?,
@@ -138,6 +141,27 @@ internal fun videoWallpaperProbeFailure(probe: VideoWallpaperProbe): String? =
         probe.width <= 0 || probe.height <= 0 -> "Selected video dimensions could not be read"
         else -> null
     }
+
+/**
+ * How long a clip runs, read from its frames, for a file that doesn't say (a fragmented MP4, a WebM
+ * straight from a recorder). Frames arrive in decode order, so this keeps the earliest and the latest,
+ * and it stops as soon as the clip is known to be long enough, or its times plainly don't move on.
+ */
+internal fun measuredVideoDurationMs(frameTimesUs: Sequence<Long>): Long? {
+    var firstUs = Long.MAX_VALUE
+    var lastUs = Long.MIN_VALUE
+    var frames = 0L
+    for (timeUs in frameTimesUs) {
+        firstUs = minOf(firstUs, timeUs)
+        lastUs = maxOf(lastUs, timeUs)
+        frames++
+        if (lastUs - firstUs >= MIN_VIDEO_WALLPAPER_DURATION_MS * 1_000L) return (lastUs - firstUs) / 1_000L
+        if (frames >= MAX_MEASURED_VIDEO_FRAMES) return null
+    }
+    if (frames < 2L) return null
+    // The last frame stays up about as long as the others did.
+    return ((lastUs - firstUs) * frames / (frames - 1L) + 500L) / 1_000L
+}
 
 internal fun hasValidGifHeader(header: ByteArray): Boolean =
     header.size >= 6 && (
@@ -642,6 +666,7 @@ class VideoWallpaperStorage @Inject constructor(
         }
         val probe = probeVideoFile(file)
         videoWallpaperProbeFailure(probe)?.let { throw IOException(it) }
+        if (probe.durationMs == null) throw UiTextException(uiText(R.string.video_wp_err_unknown_length))
     }
 
     private fun probeVideoFile(file: File): VideoWallpaperProbe {
@@ -679,16 +704,28 @@ class VideoWallpaperStorage @Inject constructor(
         return try {
             extractor.setDataSource(file.absolutePath)
             var maxDurationUs = -1L
+            var videoTrack = -1
             for (i in 0 until extractor.trackCount) {
                 val format = extractor.getTrackFormat(i)
                 val mime = format.getString(android.media.MediaFormat.KEY_MIME).orEmpty()
                 if (!mime.startsWith("video/")) continue
+                if (videoTrack < 0) videoTrack = i
                 val trackDuration = runCatching {
                     format.getLong(android.media.MediaFormat.KEY_DURATION)
                 }.getOrDefault(-1L)
                 if (trackDuration > maxDurationUs) maxDurationUs = trackDuration
             }
-            if (maxDurationUs > 0) maxDurationUs / 1_000L else null
+            if (maxDurationUs > 0) return maxDurationUs / 1_000L
+            if (videoTrack < 0) return null
+            extractor.selectTrack(videoTrack)
+            measuredVideoDurationMs(
+                sequence {
+                    do {
+                        val timeUs = extractor.sampleTime
+                        if (timeUs >= 0L) yield(timeUs)
+                    } while (timeUs >= 0L && extractor.advance())
+                },
+            )
         } catch (_: Exception) {
             null
         } finally {

@@ -203,6 +203,17 @@ class VideoWallpaperPlayerInstrumentedTest {
     }
 
     @Test
+    fun aFragmentedClipWithNoLengthInItsHeadersPlaysAndLoops() {
+        val playback = play(clip(FRAGMENTED_CLIP), 180, 320, playMs = 2 * FRAGMENTED_CLIP_MS + STARTUP_MS)
+
+        assertNull("the clip must play: " + playback.error, playback.error)
+        assertTrue(
+            "it stopped at its end after " + playback.frames.size + " frames",
+            playback.frames.size > FRAGMENTED_CLIP_FRAMES,
+        )
+    }
+
+    @Test
     fun loopingHasNoDarkFrameAndNoLongGapAtTheSeam() {
         val playback = play(clip(LOOP_CLIP), 320, 180, playMs = LOOPS * CLIP_MS + STARTUP_MS)
 
@@ -317,6 +328,9 @@ class VideoWallpaperPlayerInstrumentedTest {
         const val TAG = "VideoWallpaperPlayerTest"
         const val LOOP_CLIP = "wallpaper_loop_with_audio.mp4"
         const val ROTATED_CLIP = "crop_rotated_input.mp4"
+        const val FRAGMENTED_CLIP = "fragmented_no_duration.mp4"
+        const val FRAGMENTED_CLIP_MS = 3_000L
+        const val FRAGMENTED_CLIP_FRAMES = 90
         const val LOOPS = 4
         const val CLIP_MS = 2_000L
         const val CLIP_FRAMES = 60

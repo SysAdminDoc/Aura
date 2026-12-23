@@ -20,6 +20,7 @@ import com.freevibe.service.advertisedLengthExceeds
 import com.freevibe.service.applyYtDlpDownloadBounds
 import com.freevibe.service.copyStreamCapped
 import com.freevibe.service.moveIntoPlace
+import com.freevibe.util.displayMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +88,7 @@ internal class VideoDownloadActions(
                     context,
                     context.getString(
                         com.freevibe.R.string.video_wp_apply_failed,
-                        e.message ?: context.getString(com.freevibe.R.string.settings_ytdlp_update_unknown_error),
+                        e.displayMessage(context) ?: context.getString(com.freevibe.R.string.settings_ytdlp_update_unknown_error),
                     ),
                     Toast.LENGTH_SHORT,
                 ).show()
@@ -127,7 +128,7 @@ internal class VideoDownloadActions(
                 if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoWP", "Download failed", e)
                 context.getString(
                     com.freevibe.R.string.video_wp_download_failed,
-                    e.message ?: context.getString(com.freevibe.R.string.settings_ytdlp_update_unknown_error),
+                    e.displayMessage(context) ?: context.getString(com.freevibe.R.string.settings_ytdlp_update_unknown_error),
                 )
             } finally {
                 state.update { it.copy(downloadingIds = it.downloadingIds - item.id) }

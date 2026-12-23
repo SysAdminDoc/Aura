@@ -37,6 +37,7 @@ import com.freevibe.service.shouldPrebufferVideoPreview
 import com.freevibe.ui.LiveWallpaperSource
 import com.freevibe.ui.liveWallpaperBlock
 import com.freevibe.ui.liveWallpaperBlockedMessage
+import com.freevibe.util.displayMessage
 import com.freevibe.util.rethrowIfCancelled
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -351,7 +352,7 @@ class VideoWallpapersViewModel @Inject constructor(
             _gallerySelectionResult.value = result.fold(
                 onSuccess = { VideoWallpaperSelectionResult.Ready },
                 onFailure = {
-                    VideoWallpaperSelectionResult.Failure(it.message ?: context.getString(com.freevibe.R.string.video_wp_prepare_failed))
+                    VideoWallpaperSelectionResult.Failure(it.displayMessage(context) ?: context.getString(com.freevibe.R.string.video_wp_prepare_failed))
                 },
             )
         }

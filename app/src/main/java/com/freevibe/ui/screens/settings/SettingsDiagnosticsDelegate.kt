@@ -34,6 +34,7 @@ import com.freevibe.service.YtDlpUpdateManager
 import com.freevibe.service.YtDlpUpdateConsent
 import com.freevibe.service.YtDlpUpdateResult
 import com.freevibe.service.YtDlpUpdateStatus
+import com.freevibe.util.displayMessage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,7 +135,7 @@ internal class SettingsDiagnosticsDelegate(
             onSuccess = { VideoWallpaperSelectionResult.Ready },
             onFailure = {
                 VideoWallpaperSelectionResult.Failure(
-                    it.message ?: context.getString(R.string.settings_feedback_prepare_video_failed),
+                    it.displayMessage(context) ?: context.getString(R.string.settings_feedback_prepare_video_failed),
                 )
             },
         )

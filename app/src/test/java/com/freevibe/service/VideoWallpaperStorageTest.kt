@@ -177,6 +177,34 @@ class VideoWallpaperStorageTest {
         assertEquals(null, failure)
     }
 
+    private fun frameTimes(count: Int, frameUs: Long = 33_333L) = List(count) { it * frameUs }
+
+    @Test
+    fun `a clip that doesn't give its length is measured from its frames`() {
+        assertEquals(500L, measuredVideoDurationMs(frameTimes(15).asSequence()))
+        assertEquals("the last frame counts too", 1_000L, measuredVideoDurationMs(frameTimes(30).asSequence()))
+        assertEquals("a clip needn't start at zero", 500L, measuredVideoDurationMs(frameTimes(15).map { it + 9_000_000L }.asSequence()))
+        // B-frames come out of the file ahead of the frames they're shown after.
+        assertEquals(500L, measuredVideoDurationMs(frameTimes(15).chunked(3).flatMap { it.reversed() }.asSequence()))
+    }
+
+    @Test
+    fun `measuring stops once the clip is long enough`() {
+        var read = 0
+
+        val measured = measuredVideoDurationMs(frameTimes(9_000).asSequence().onEach { read++ })
+
+        assertTrue("$measured", measured!! >= 1_000L)
+        assertEquals(32, read)
+    }
+
+    @Test
+    fun `a file with no frames to time has no length`() {
+        assertNull(measuredVideoDurationMs(emptySequence()))
+        assertNull(measuredVideoDurationMs(sequenceOf(0L)))
+        assertNull("times that never move on", measuredVideoDurationMs(generateSequence { 40_000L }))
+    }
+
     @Test
     fun `gif header validation accepts gif signatures only`() {
         assertTrue(hasValidGifHeader("GIF87a".toByteArray()))

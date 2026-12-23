@@ -2660,6 +2660,7 @@
     <string name="video_wp_err_too_large">This video is over the size limit</string>
     <string name="video_wp_err_hls">Couldn\'t save this stream as an MP4</string>
     <string name="video_wp_err_av1">This device can\'t play AV1 video. Try a different clip.</string>
+    <string name="video_wp_err_unknown_length">Aura couldn\'t tell how long this video is. Try a different clip.</string>
     <string name="video_wp_pixabay_fallback_title">Pixabay video</string>
     <string name="video_wp_prepare_failed">Couldn\'t prepare this video</string>
     <string name="video_wp_sources_stale">Video sources are unavailable right now. Showing your last good results.</string>
