@@ -213,7 +213,7 @@ class VideoWallpaperService : WallpaperService() {
             getRuntimePrefs().getBoolean(VIDEO_AUTO_BATTERY_SAVER_PREF, true)
 
         private fun loadDimmingFromPrefs() {
-            dimEnabled = getPrefs().getBoolean(LIVE_WALLPAPER_DIM_ENABLED_PREF, false)
+            dimEnabled = isLiveWallpaperDimEnabled(this@VideoWallpaperService)
         }
 
         private fun loadColorPublicationFromPrefs() {

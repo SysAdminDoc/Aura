@@ -122,7 +122,7 @@ class ParallaxWallpaperService : WallpaperService() {
         }
 
         private fun loadDimmingFromPrefs() {
-            dimEnabled = getPrefs().getBoolean(LIVE_WALLPAPER_DIM_ENABLED_PREF, false)
+            dimEnabled = isLiveWallpaperDimEnabled(this@ParallaxWallpaperService)
         }
 
         private fun loadColorPublicationFromPrefs() {

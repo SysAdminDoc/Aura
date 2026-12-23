@@ -321,7 +321,7 @@ class WeatherWallpaperService : WallpaperService() {
         }
 
         private fun loadDimmingFromPrefs() {
-            dimEnabled = weatherPrefs().getBoolean("live_wallpaper_dim_enabled", false)
+            dimEnabled = isLiveWallpaperDimEnabled(this@WeatherWallpaperService)
         }
 
         private fun loadColorPublicationFromPrefs() {

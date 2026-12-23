@@ -1,5 +1,6 @@
 package com.freevibe.service
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -26,6 +27,14 @@ const val REDUCE_ANIMATIONS_PREF = "reduce_animations"
 const val ADAPTIVE_TINT_ENABLED_PREF = "adaptive_tint_enabled"
 const val ADAPTIVE_TINT_INTENSITY_PREF = "adaptive_tint_intensity"
 const val LIVE_WALLPAPER_DIM_ENABLED_PREF = "live_wallpaper_dim_enabled"
+
+/**
+ * The switch is written to the weather wallpaper's file alone, so every engine reads it there. An
+ * engine that looked in its own file never saw it.
+ */
+internal fun isLiveWallpaperDimEnabled(context: Context): Boolean =
+    context.getSharedPreferences(WEATHER_WALLPAPER_PREFS_NAME, Context.MODE_PRIVATE)
+        .getBoolean(LIVE_WALLPAPER_DIM_ENABLED_PREF, false)
 const val DAILY_WALLPAPER_ENABLED_PREF = "daily_wallpaper_enabled"
 const val WEATHER_VFX_EFFECT_PREF = "vfx_effect"
 const val TOUCH_EFFECT_STRENGTH_PREF = "touch_effect_strength"
