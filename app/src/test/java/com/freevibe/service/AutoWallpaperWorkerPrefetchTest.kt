@@ -144,7 +144,7 @@ class AutoWallpaperWorkerPrefetchTest {
             moshi = Moshi.Builder().build(),
             now = { clock++ },
         )
-        coEvery { repo.getWallhaven(any(), any(), any(), any()) } returns
+        coEvery { repo.getWallhaven(any(), any(), any()) } returns
             SearchResult(listOf(first, second, third), totalCount = 3, currentPage = 1, hasMore = false)
         coEvery { exclusions.filter(any()) } answers { RotationCandidateSet(firstArg(), 0, false) }
         every { history.getRecent(any()) } returns flowOf(emptyList())
@@ -181,7 +181,7 @@ class AutoWallpaperWorkerPrefetchTest {
     fun `the saved wallpaper applies from its file when the source can't be reached`() = runBlocking {
         runWorker()
         val savedFile = cache.peek(slot)!!.file
-        coEvery { repo.getWallhaven(any(), any(), any(), any()) } throws java.io.IOException("offline")
+        coEvery { repo.getWallhaven(any(), any(), any()) } throws java.io.IOException("offline")
 
         assertEquals(ListenableWorker.Result.success(), runWorker())
 
@@ -268,7 +268,7 @@ class AutoWallpaperWorkerPrefetchTest {
             )
         }
         // One of each, both from the connected run: the offline run asked for neither.
-        coVerify(exactly = 1) { repo.getWallhaven(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { repo.getWallhaven(any(), any(), any()) }
         coVerify(exactly = 1) { applier.downloadToFile(any(), any()) }
         assertEquals(1, cache.diagnostics().hits)
         assertEquals(RotationPrefetchOutcome.DEFERRED_OFFLINE, cache.diagnostics().lastOutcome)
@@ -282,7 +282,7 @@ class AutoWallpaperWorkerPrefetchTest {
 
         assertEquals(ListenableWorker.Result.success(), runWorker())
 
-        coVerify(exactly = 0) { repo.getWallhaven(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { repo.getWallhaven(any(), any(), any()) }
         coVerify(exactly = 0) {
             applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
@@ -313,7 +313,7 @@ class AutoWallpaperWorkerPrefetchTest {
 
         assertEquals(ListenableWorker.Result.success(), runWorker())
 
-        coVerify(exactly = 0) { repo.getWallhaven(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { repo.getWallhaven(any(), any(), any()) }
         coVerify(exactly = 0) {
             applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
@@ -342,7 +342,7 @@ class AutoWallpaperWorkerPrefetchTest {
                 savedFile.absolutePath, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any(),
             )
         }
-        coVerify(exactly = 1) { repo.getWallhaven(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { repo.getWallhaven(any(), any(), any()) }
         coVerify(exactly = 1) { applier.downloadToFile(any(), any()) }
         // Its thumbnail isn't saved with it, so the widget's colors have to do without.
         coVerify(exactly = 1) { history.record(second, WallpaperTarget.BOTH, any(), allowNetwork = false) }
@@ -391,7 +391,7 @@ class AutoWallpaperWorkerPrefetchTest {
         val result = runWorker(workDataOf(AutoWallpaperWorker.CATCH_UP_KEY to true))
 
         assertEquals(ListenableWorker.Result.success(), result)
-        coVerify(exactly = 0) { repo.getWallhaven(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { repo.getWallhaven(any(), any(), any()) }
         verify(exactly = 1) { receipts.recordDeferred(AutoWallpaperWorker.CATCH_UP_WORK_NAME, any()) }
         verify(exactly = 0) { receipts.recordDeferred(AutoWallpaperWorker.WORK_NAME, any()) }
         assertTrue(waitingCatchUp().isEmpty())
@@ -877,7 +877,7 @@ class AutoWallpaperWorkerPrefetchTest {
 
     @Test
     fun `an automation's change that can't reach the source isn't tried again hours later`() = runBlocking {
-        coEvery { repo.getWallhaven(any(), any(), any(), any()) } throws java.io.IOException("reset")
+        coEvery { repo.getWallhaven(any(), any(), any()) } throws java.io.IOException("reset")
 
         val result = runWorker(workDataOf(AutoWallpaperWorker.REQUESTED_TARGET_KEY to WallpaperTarget.LOCK.name))
 

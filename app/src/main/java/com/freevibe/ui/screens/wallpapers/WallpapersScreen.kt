@@ -1846,13 +1846,13 @@ internal fun shouldRequestNextWallpaperPage(
         laidOutItemCount >= visibleItemCount &&
         lastRequestedItemCount != visibleItemCount
 
-/** Whether Newest has anything to show: getNewest() asks only Wallhaven and Pixabay, and Pixabay needs its key. */
+/** Whether Newest has anything to show: getNewest() asks only Wikimedia Commons and Wallhaven. */
 internal fun newestReachable(
     setup: ProviderSetup,
     build: ProviderBuild = currentProviderBuild,
     channel: ProviderChannel = currentProviderChannel,
-): Boolean = setup.blockFor(ContentSource.WALLHAVEN, build, channel) == null ||
-    setup.blockFor(ContentSource.PIXABAY, build, channel) == null
+): Boolean = setup.blockFor(ContentSource.WIKIMEDIA, build, channel) == null ||
+    setup.blockFor(ContentSource.WALLHAVEN, build, channel) == null
 
 internal data class WallpaperSourceEntry(val tab: WallpaperTab, val needsKey: Boolean)
 

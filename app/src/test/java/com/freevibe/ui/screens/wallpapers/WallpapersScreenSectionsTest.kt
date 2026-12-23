@@ -17,25 +17,22 @@ import org.junit.Test
 class WallpapersScreenSectionsTest {
 
     @Test
-    fun `Newest shows only with a source that can fill it, and Pixabay needs its key`() {
-        fun only(on: Set<ContentSource>, keyed: Set<ContentSource> = emptySet()) = ProviderSetup(
-            enabled = listOf(ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY).associateWith { it in on },
-            keyed = keyed,
-        )
+    fun `Newest shows only with a source that can fill it`() {
+        val searchable = listOf(ContentSource.WIKIMEDIA, ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY)
+        val keyed = setOf(ContentSource.PEXELS, ContentSource.PIXABAY)
+        fun only(source: ContentSource?) = ProviderSetup(searchable.associateWith { it == source }, keyed)
         fun newest(setup: ProviderSetup) = newestReachable(setup, ProviderBuild.FULL, ProviderChannel.GITHUB)
 
-        assertFalse(
-            "Newest never asks Pexels",
-            newest(only(setOf(ContentSource.PEXELS), keyed = setOf(ContentSource.PEXELS))),
-        )
-        assertFalse("Pixabay without a key reaches nothing", newest(only(setOf(ContentSource.PIXABAY))))
-        assertTrue(newest(only(setOf(ContentSource.PIXABAY), keyed = setOf(ContentSource.PIXABAY))))
-        assertFalse(newest(only(emptySet())))
+        assertFalse(newest(only(null)))
+        assertFalse("Newest never asks Pexels", newest(only(ContentSource.PEXELS)))
+        assertFalse("Newest never asks Pixabay", newest(only(ContentSource.PIXABAY)))
 
-        val wallhaven = only(setOf(ContentSource.WALLHAVEN))
-        for (build in ProviderBuild.entries) for (channel in ProviderChannel.entries) {
-            val ships = wallhaven.blockFor(ContentSource.WALLHAVEN, build, channel) == null
-            assertEquals("$build/$channel", ships, newestReachable(wallhaven, build, channel))
+        for (source in listOf(ContentSource.WIKIMEDIA, ContentSource.WALLHAVEN)) {
+            val setup = only(source)
+            for (build in ProviderBuild.entries) for (channel in ProviderChannel.entries) {
+                val ships = setup.blockFor(source, build, channel) == null
+                assertEquals("$source in $build/$channel", ships, newestReachable(setup, build, channel))
+            }
         }
     }
 

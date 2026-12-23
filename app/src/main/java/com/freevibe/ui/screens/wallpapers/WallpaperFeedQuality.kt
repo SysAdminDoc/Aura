@@ -72,6 +72,15 @@ internal fun rankWallpapers(
     return scored.map { it.first }
 }
 
+/** [shown] as it stands, then whatever in [added] isn't already there. Cards on screen never move or change. */
+internal fun appendNewWallpapers(shown: List<Wallpaper>, added: List<Wallpaper>): List<Wallpaper> {
+    val ids = shown.mapTo(HashSet()) { it.stableKey() }
+    val files = shown.mapTo(HashSet(), ::wallpaperKey)
+    return shown + added.filter { wallpaper ->
+        wallpaper.stableKey() !in ids && files.add(wallpaperKey(wallpaper)) && ids.add(wallpaper.stableKey())
+    }
+}
+
 private fun dedupeWallpapers(
     wallpapers: List<Wallpaper>,
     filter: WallpaperDiscoverFilter,
@@ -285,7 +294,7 @@ private val TRANSFORM_QUERY_HOSTS = listOf(
 
 /**
  * Hides a card whose thumbnail fingerprint matches an earlier card's, so one image posted under
- * two URLs shows once. The feed is ranked before this runs, so the card kept is the better one.
+ * two URLs shows once. Each page is ranked before this runs, so of two in one page the better one stays.
  */
 internal fun coalesceContentDuplicates(
     wallpapers: List<Wallpaper>,

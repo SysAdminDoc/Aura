@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
 import java.io.IOException
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,6 +42,12 @@ class CommonsRepository @Inject constructor(
 
     /** Several categories are read as one feed, up to [WikimediaCommonsApi] list limit pictures from each. */
     suspend fun getPictures(categories: List<String>, page: Int): SearchResult<Wallpaper> {
+        val dated = getDatedPictures(categories, page)
+        return SearchResult(dated.items.map { it.wallpaper }, dated.totalCount, dated.currentPage, dated.hasMore)
+    }
+
+    /** [getPictures], each with the time it joined its category. */
+    suspend fun getDatedPictures(categories: List<String>, page: Int): SearchResult<DatedWallpaper> {
         val start = (page - 1).coerceAtLeast(0) * COMMONS_PAGE_SIZE
         val end = start + COMMONS_PAGE_SIZE
         val list = readList(categories, startOver = page <= 1, upTo = end)
@@ -55,6 +62,7 @@ class CommonsRepository @Inject constructor(
         return SearchResult(
             items = wanted.mapNotNull { member ->
                 found[member.pageId]?.takeIf { showAdult || !isMarkedAdult(it.title) }?.toWallpaper()
+                    ?.let { DatedWallpaper(it, runCatching { Instant.parse(member.addedAt) }.getOrNull()) }
             },
             totalCount = list.members.size,
             currentPage = page,

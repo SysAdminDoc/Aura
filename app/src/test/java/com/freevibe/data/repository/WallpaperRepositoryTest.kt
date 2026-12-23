@@ -44,6 +44,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -740,6 +741,106 @@ class WallpaperRepositoryTest {
         .addConverterFactory(MoshiConverterFactory.create())
         .build()
         .create(NasaApodApi::class.java)
+
+    @Test
+    fun `Newest puts what Commons and Wallhaven added in one order by date`() = runTest {
+        val commons = mockk<CommonsRepository> {
+            coEvery { getDatedPictures(listOf("Category:Quality images"), 1) } returns datedCommons(
+                hasMore = true,
+                "commons_1" to Instant.parse("2026-12-22T05:33:00Z"),
+                "commons_2" to Instant.parse("2026-12-21T05:30:00Z"),
+            )
+            coEvery { getDatedPictures(listOf("Category:Quality images"), 2) } returns datedCommons(hasMore = false)
+        }
+        val wallhaven = mockk<WallhavenApi> {
+            coEvery {
+                search(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns WallhavenSearchResponse(
+                data = listOf(
+                    WallhavenWallpaper(id = "new", path = "https://w.wallhaven.cc/new.jpg", createdAt = "2026-12-22 20:01:11"),
+                    WallhavenWallpaper(id = "old", path = "https://w.wallhaven.cc/old.jpg", createdAt = "2026-12-21 23:59:59"),
+                ),
+                meta = WallhavenMeta(currentPage = 1, lastPage = 1, total = 2),
+            )
+        }
+
+        val result = wallpaperRepository(wallhavenApi = wallhaven, commons = commons).getNewest()
+
+        assertEquals(listOf("wh_new", "commons_1", "wh_old", "commons_2"), result.items.map { it.id })
+        assertFalse(result.hasMore)
+        coVerify(exactly = 1) {
+            wallhaven.search(any(), any(), any(), "date_added", any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `Newest never asks a source that's off, not even for a later page`() = runTest {
+        val wallhaven = mockk<WallhavenApi>()
+        val commons = mockk<CommonsRepository> {
+            coEvery { getDatedPictures(any(), 1) } returns
+                datedCommons(hasMore = false, "commons_1" to Instant.parse("2026-12-22T05:33:00Z"))
+        }
+        val metrics = SourceMetrics()
+
+        val result = wallpaperRepository(
+            wallhavenApi = wallhaven,
+            commons = commons,
+            sourceMetrics = metrics,
+            wallhavenProviderEnabled = false,
+        ).getNewest()
+
+        assertEquals(listOf("commons_1"), result.items.map { it.id })
+        assertFalse(result.hasMore)
+        coVerify(exactly = 0) {
+            wallhaven.search(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `Newest with no connection shows the last first page, without a source that's off now`() = runTest {
+        val commons = mockk<CommonsRepository> {
+            coEvery { getDatedPictures(any(), any()) } throws UnknownHostException("offline")
+        }
+        val saved = listOf("commons_1" to ContentSource.WIKIMEDIA, "wh_1" to ContentSource.WALLHAVEN).map { (id, source) ->
+            Wallpaper(
+                id = id,
+                source = source,
+                thumbnailUrl = "https://example.com/$id.jpg",
+                fullUrl = "https://example.com/$id.jpg",
+                width = 1440,
+                height = 3200,
+            )
+        }
+        val cache = mockk<WallpaperCacheManager>(relaxed = true) {
+            coEvery { getStaleCached("newest_1") } returns saved
+        }
+        val repository = wallpaperRepository(commons = commons, cacheManager = cache, wallhavenProviderEnabled = false)
+
+        val first = repository.getNewest()
+
+        assertEquals(listOf("commons_1"), first.items.map { it.id })
+        assertFalse(first.hasMore)
+        assertThrows(UnknownHostException::class.java) { runBlocking { repository.getNewest(page = 2) } }
+    }
+
+    private fun datedCommons(hasMore: Boolean, vararg pictures: Pair<String, Instant>) = SearchResult(
+        items = pictures.map { (id, addedAt) ->
+            DatedWallpaper(
+                Wallpaper(
+                    id = id,
+                    source = ContentSource.WIKIMEDIA,
+                    thumbnailUrl = "https://upload.wikimedia.org/$id.jpg",
+                    fullUrl = "https://upload.wikimedia.org/$id.jpg",
+                    width = 3000,
+                    height = 4000,
+                ),
+                addedAt,
+            )
+        },
+        totalCount = pictures.size,
+        currentPage = 1,
+        hasMore = hasMore,
+    )
 
     private fun quietCommons(): CommonsRepository = mockk {
         coEvery { getPictures(any(), any()) } returns SearchResult(emptyList(), 0, 1, false)

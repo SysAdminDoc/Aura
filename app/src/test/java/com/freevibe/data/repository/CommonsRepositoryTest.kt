@@ -72,6 +72,17 @@ class CommonsRepositoryTest {
     }
 
     @Test
+    fun `each picture comes with the time it joined the category`() = runTest {
+        answer = { url -> Answer(recorded(if (url.isList) "category_files.json" else "images.json")) }
+
+        val page = repository().getDatedPictures(listOf(FEATURED), page = 1)
+
+        assertEquals("commons_203344051", page.items.first().wallpaper.id)
+        assertTrue(page.items.all { it.addedAt != null })
+        assertEquals(page.items.map { it.addedAt }, page.items.map { it.addedAt }.sortedByDescending { it })
+    }
+
+    @Test
     fun `paging passes 200 pictures with no repeats and reads the list once`() = runTest {
         answer = { url -> if (url.isList) list(1L..500L, next = "older") else images(url) }
         val repository = repository()

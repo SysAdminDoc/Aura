@@ -27,7 +27,7 @@ data class WallpapersUiState(
     val degradedSources: Set<String> = emptySet(),
     // True when the last search failed because no switched-on source could look for its words.
     val searchNeedsSource: Boolean = false,
-    // True when Wallhaven or a keyed Pixabay is usable, the only sources getNewest() queries.
+    // True when Wikimedia Commons or Wallhaven is usable, the only sources getNewest() queries.
     val newestAvailable: Boolean = false,
 )
 

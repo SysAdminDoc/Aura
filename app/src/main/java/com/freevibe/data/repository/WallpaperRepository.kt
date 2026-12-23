@@ -17,6 +17,7 @@ import com.freevibe.data.remote.pexels.PexelsApi
 import com.freevibe.data.remote.pixabay.PixabayApi
 import com.freevibe.data.remote.toWallpaper
 import com.freevibe.data.remote.wallhaven.WallhavenApi
+import com.freevibe.data.remote.wallhaven.WallhavenWallpaper
 import com.freevibe.data.remote.wikimedia.WikimediaPotdApi
 import com.freevibe.service.SourceMetrics
 import kotlinx.coroutines.CancellationException
@@ -27,6 +28,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
@@ -123,6 +126,10 @@ private class QuietCommunityException(newest: Instant?) : Exception(
 private fun LemmyPost.publishedAt(): Instant? =
     runCatching { Instant.parse(if (published.endsWith("Z")) published else "${published}Z") }.getOrNull()
 
+/** Wallhaven writes UTC times with a space in the middle and no zone. */
+private fun WallhavenWallpaper.uploadedAt(): Instant? =
+    runCatching { Instant.parse("${createdAt.trim().replace(' ', 'T')}Z") }.getOrNull()
+
 internal fun shouldRetryBingHost(error: Throwable): Boolean = when (error) {
     is UnknownHostException,
     is ConnectException,
@@ -137,6 +144,7 @@ private const val DISCOVER_SECONDARY_SOURCE_BUDGET_MS = 1_200L
 private const val SEARCH_PER_SOURCE_TIMEOUT_MS = 8_000L
 private const val SAVED_ANSWER_TIMEOUT_MS = 500L
 private const val DISCOVER_PAGE_SIZE = 60
+private const val NEWEST_PAGE_SIZE = 30
 private val LEMMY_QUIET_AFTER: Duration = Duration.ofDays(60)
 private const val PIXABAY_MAX_BACKOFF_SECONDS = 24 * 60 * 60L
 private const val SOURCE_APOD = "nasa_apod"
@@ -155,6 +163,9 @@ private class AnswerLimit(val ms: Long) : AbstractCoroutineContextElement(Answer
 }
 
 private val COMMONS_FEATURED = listOf("Category:Featured pictures on Wikimedia Commons")
+
+/** Photos a Commons reviewer passed on sharpness, light and size. A new batch goes in every day. */
+private val COMMONS_QUALITY = listOf("Category:Quality images")
 
 private val DISCOVER_THEME_QUERIES = listOf(
     "minimal dark",
@@ -269,6 +280,9 @@ class WallpaperRepository @Inject constructor(
     @Volatile
     private var pixabayRateLimitedUntilMs: Long = 0L
 
+    private val newestLock = Mutex()
+    private var newestFeed: NewestFeed? = null
+
     /** Whether a Lemmy community had gone quiet when its first page was last read. */
     private val quietLemmyCommunities: MutableMap<String, Boolean> = ConcurrentHashMap()
 
@@ -297,30 +311,27 @@ class WallpaperRepository @Inject constructor(
         query: String = "",
         page: Int = 1,
         topRange: String = "1M",
-        sortingOverride: String? = null,
     ): SearchResult<Wallpaper> {
         if (!wallhavenProviderEnabled()) {
             sourceMetrics.recordDisabled(SOURCE_WALLHAVEN)
             return emptySourceResult(page)
         }
-        val cacheKey = when {
-            sortingOverride != null -> "wallhaven_${sortingOverride}_$page"
-            query.isBlank() -> "wallhaven_toplist_${topRange}_$page"
-            else -> "wallhaven_search_${query.hashCode()}_$page"
+        val cacheKey = if (query.isBlank()) {
+            "wallhaven_toplist_${topRange}_$page"
+        } else {
+            "wallhaven_search_${query.hashCode()}_$page"
         }
         return withCacheFallback(cacheKey, ContentSource.WALLHAVEN) {
             sourceMetrics.measure(SOURCE_WALLHAVEN) {
-                val sorting = sortingOverride ?: if (query.isBlank()) "toplist" else "relevance"
-                val apiKey = wallhavenApiKey()
                 val response = wallhavenApi.search(
                     query = wallhavenWords(query),
-                    sorting = sorting,
+                    sorting = if (query.isBlank()) "toplist" else "relevance",
                     topRange = topRange,
                     categories = "111",
                     purity = wallhavenPurity(),
                     minResolution = wallhavenMinRes(),
                     page = page,
-                    apiKey = apiKey,
+                    apiKey = wallhavenApiKey(),
                 )
                 SearchResult(
                     items = response.data.map { it.toWallpaper() },
@@ -398,32 +409,80 @@ class WallpaperRepository @Inject constructor(
         else -> null
     }
 
+    // -- Newest --
+
     /**
-     * Newest wallpapers across the searchable providers: Wallhaven sorted by date_added, plus
-     * Pixabay. Each provider self-gates on its enabled flag, so this returns whatever the user has
-     * opted into. Used by the Newest browse tab (which only appears when a searchable source is on).
+     * What Commons and Wallhaven added last, as one feed by date. Page one starts it over, and each later page goes
+     * on from the last one. A source that's off is left out.
      */
-    suspend fun getNewest(page: Int = 1): SearchResult<Wallpaper> = supervisorScope {
-        val sources = listOf(
-            async { loadSourceSafely { getWallhaven(page = page, sortingOverride = "date_added") } },
-            async { loadSourceSafely { getPixabay(page = page) } },
-        )
-        val results = sources.awaitAll()
-        val bySource = results.filterNotNull().map { it.items.toMutableList() }
-        val combined = mutableListOf<Wallpaper>()
-        while (bySource.any { it.isNotEmpty() }) {
-            bySource.forEach { source ->
-                if (source.isNotEmpty()) {
-                    combined.add(source.removeAt(0))
-                }
-            }
+    suspend fun getNewest(page: Int = 1): SearchResult<Wallpaper> = newestLock.withLock {
+        val feed = newestFeed.takeIf { page > 1 } ?: startNewestFeed().also { newestFeed = it }
+        val pictures = try {
+            feed.next(NEWEST_PAGE_SIZE)
+        } catch (e: Exception) {
+            e.rethrowIfCancelled()
+            // Saved pictures only stand in for the first page. Further down they'd be out of order.
+            val saved = if (page == 1) savedNewest() else emptyList()
+            if (saved.isEmpty()) throw e
+            return@withLock cachedSourceResult(saved, page)
         }
-        SearchResult(
-            items = combined,
-            totalCount = results.filterNotNull().sumOf { it.totalCount },
-            currentPage = page,
-            hasMore = results.any { it?.hasMore == true },
-        )
+        if (pictures.isNotEmpty()) cacheManager.cache("newest_$page", pictures)
+        SearchResult(items = pictures, totalCount = pictures.size, currentPage = page, hasMore = feed.hasMore)
+    }
+
+    private suspend fun startNewestFeed(): NewestFeed {
+        val sources: List<suspend (Int) -> SearchResult<DatedWallpaper>> =
+            listOf(::newCommonsPictures, ::newWallhavenPictures)
+        // With one source on there's nothing else to show, so it gets as long as it needs.
+        val bothOn = wikimediaProviderEnabled() && wallhavenProviderEnabled()
+        return NewestFeed(if (bothOn) sources.map(::answeringInTime) else sources)
+    }
+
+    private fun answeringInTime(
+        read: suspend (Int) -> SearchResult<DatedWallpaper>,
+    ): suspend (Int) -> SearchResult<DatedWallpaper> = { page ->
+        withTimeoutOrNull(DISCOVER_PER_SOURCE_TIMEOUT_MS) { read(page) }
+            ?: throw SocketTimeoutException("No answer in time")
+    }
+
+    private suspend fun newCommonsPictures(page: Int): SearchResult<DatedWallpaper> {
+        if (!wikimediaProviderEnabled()) {
+            sourceMetrics.recordDisabled(SOURCE_COMMONS)
+            return SearchResult(emptyList(), totalCount = 0, currentPage = page, hasMore = false)
+        }
+        return sourceMetrics.measure(SOURCE_COMMONS) { commons.getDatedPictures(COMMONS_QUALITY, page) }
+    }
+
+    private suspend fun newWallhavenPictures(page: Int): SearchResult<DatedWallpaper> {
+        if (!wallhavenProviderEnabled()) {
+            sourceMetrics.recordDisabled(SOURCE_WALLHAVEN)
+            return SearchResult(emptyList(), totalCount = 0, currentPage = page, hasMore = false)
+        }
+        return sourceMetrics.measure(SOURCE_WALLHAVEN) {
+            val response = wallhavenApi.search(
+                sorting = "date_added",
+                categories = "111",
+                purity = wallhavenPurity(),
+                minResolution = wallhavenMinRes(),
+                page = page,
+                apiKey = wallhavenApiKey(),
+            )
+            SearchResult(
+                items = response.data.map { DatedWallpaper(it.toWallpaper(), it.uploadedAt()) },
+                totalCount = response.meta.total,
+                currentPage = response.meta.currentPage,
+                hasMore = response.meta.currentPage < response.meta.lastPage,
+            )
+        }
+    }
+
+    /** The first page as it was last seen, without the sources that have been switched off since. */
+    private suspend fun savedNewest(): List<Wallpaper> {
+        val off = buildSet {
+            if (!wikimediaProviderEnabled()) add(ContentSource.WIKIMEDIA)
+            if (!wallhavenProviderEnabled()) add(ContentSource.WALLHAVEN)
+        }
+        return cacheManager.getStaleCached("newest_1").orEmpty().filterNot { it.source in off }
     }
 
     // -- Wallhaven color search --

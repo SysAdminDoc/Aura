@@ -354,7 +354,8 @@ class WallpapersViewModel @Inject constructor(
 
     fun loadMore() {
         val s = _state.value
-        if (s.isLoading || s.isLoadingMore || !s.hasMore) return
+        // A refresh replaces the whole list when it lands, so a page added meanwhile would go missing.
+        if (s.isLoading || s.isLoadingMore || s.isRefreshing || !s.hasMore) return
         _state.update { it.copy(currentPage = it.currentPage + 1) }
         browse.loadWallpapers(loadMore = true)
     }

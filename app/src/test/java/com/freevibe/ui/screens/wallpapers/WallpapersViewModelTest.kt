@@ -64,6 +64,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -381,18 +382,17 @@ class WallpapersViewModelTest {
     }
 
     @Test
-    fun `Newest counts keys, not just switches`() = runTest(dispatcher) {
+    fun `Newest needs Wikimedia or Wallhaven, whatever has a key`() = runTest(dispatcher) {
         val wallpaperRepo = mockk<WallpaperRepository>()
 
         stubCommonDependencies(
             wallpaperRepo = wallpaperRepo,
         )
 
-        // Pixabay is switched on but has no key, and Pexels has one.
+        // Pexels and Pixabay are on with their keys, and Newest asks neither.
         val viewModel = createViewModel(
             wallpaperRepo = wallpaperRepo,
             wallhavenProviderEnabled = false,
-            keyed = setOf(ContentSource.PEXELS),
         )
 
         advanceUntilIdle()
@@ -533,6 +533,134 @@ class WallpapersViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("wh_mountain"), viewModel.state.value.wallpapers.map { it.id })
+    }
+
+    @Test
+    fun `page two leaves every card where it was, in Popular and in a source's own tab`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo)
+        // The second page's pictures would outrank the first page's.
+        val small = listOf("wh_a", "wh_b", "wh_c").map { wallpaper(it, color = "#ffffff").copy(width = 800, height = 600) }
+        val large = listOf("wh_d", "wh_e").map { wallpaper(it, color = "#000000").copy(width = 4000, height = 6000) }
+        val pages = listOf(small, listOf(small[1]) + large)
+        val answer = { page: Int -> SearchResult(pages[page - 1], totalCount = 6, currentPage = page, hasMore = page < 2) }
+        coEvery { wallpaperRepo.getDiscover(any(), any()) } answers { answer(firstArg()) }
+        coEvery { wallpaperRepo.getWallhaven(any(), any(), any()) } answers { answer(secondArg()) }
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo)
+        val shown = { viewModel.state.value.wallpapers.map { it.id } }
+
+        for (tab in listOf(WallpaperTab.DISCOVER, WallpaperTab.WALLHAVEN)) {
+            viewModel.selectTab(tab)
+            advanceUntilIdle()
+            val first = shown()
+            viewModel.loadMore()
+            advanceUntilIdle()
+
+            assertEquals("$tab", first, shown().take(3))
+            assertEquals("$tab", setOf("wh_d", "wh_e"), shown().drop(3).toSet())
+        }
+        assertEquals("the toplist keeps its order", listOf("wh_a", "wh_b", "wh_c", "wh_d", "wh_e"), shown())
+    }
+
+    @Test
+    fun `Popular ranks inside each new page`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo)
+        coEvery { wallpaperRepo.getDiscover(any(), any()) } answers {
+            val page = firstArg<Int>()
+            SearchResult(
+                items = listOf(
+                    wallpaper("wh_small_$page", color = "#ffffff").copy(width = 800, height = 600),
+                    wallpaper("wh_large_$page", color = "#000000").copy(width = 4000, height = 6000),
+                ),
+                totalCount = 4,
+                currentPage = page,
+                hasMore = true,
+            )
+        }
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo)
+        viewModel.handleRouteFilters(query = null, color = null, similarId = null)
+        advanceUntilIdle()
+        viewModel.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("wh_large_1", "wh_small_1", "wh_large_2", "wh_small_2"),
+            viewModel.state.value.wallpapers.map { it.id },
+        )
+    }
+
+    @Test
+    fun `a page with nothing new leads on to the next one`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo)
+        coEvery { wallpaperRepo.getNewest(any()) } answers {
+            val page = firstArg<Int>()
+            val id = if (page <= 3) "wh_1" else "wh_$page"
+            SearchResult(listOf(wallpaper(id, color = "#112233")), totalCount = 1, currentPage = page, hasMore = true)
+        }
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo)
+        advanceUntilIdle()
+        viewModel.selectTab(WallpaperTab.NEWEST)
+        advanceUntilIdle()
+        viewModel.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(listOf("wh_1", "wh_4"), viewModel.state.value.wallpapers.map { it.id })
+        assertEquals(4, viewModel.state.value.currentPage)
+        assertFalse(viewModel.state.value.isLoadingMore)
+    }
+
+    @Test
+    fun `a page that failed is asked for again`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo)
+        val asked = mutableListOf<Int>()
+        coEvery { wallpaperRepo.getNewest(any()) } answers {
+            val page = firstArg<Int>()
+            asked += page
+            if (asked == listOf(1, 2)) throw java.net.SocketTimeoutException()
+            SearchResult(listOf(wallpaper("wh_$page", color = "#112233")), totalCount = 1, currentPage = page, hasMore = true)
+        }
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo)
+        advanceUntilIdle()
+        viewModel.selectTab(WallpaperTab.NEWEST)
+        advanceUntilIdle()
+        viewModel.loadMore()
+        advanceUntilIdle()
+        assertEquals(listOf("wh_1"), viewModel.state.value.wallpapers.map { it.id })
+        assertNotNull(viewModel.state.value.error)
+
+        viewModel.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 2, 2), asked)
+        assertEquals(listOf("wh_1", "wh_2"), viewModel.state.value.wallpapers.map { it.id })
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `skipping and bringing a card back leaves the others where they were`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo)
+        // Skipping a nature picture makes every other nature picture rank lower.
+        val cards = listOf("wh_a", "wh_b", "wh_c", "wh_d").mapIndexed { index, id ->
+            wallpaper(id, color = "#112233").copy(tags = if (index % 2 == 0) listOf("nature", "forest") else listOf("city"))
+        }
+        coEvery { wallpaperRepo.getDiscover(any(), any()) } returns
+            SearchResult(cards, totalCount = 4, currentPage = 1, hasMore = false)
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo)
+        viewModel.handleRouteFilters(query = null, color = null, similarId = null)
+        advanceUntilIdle()
+        val before = viewModel.state.value.wallpapers
+
+        viewModel.skipWallpaper(before[1])
+        advanceUntilIdle()
+        assertEquals(before - before[1], viewModel.state.value.wallpapers)
+
+        viewModel.undoSkipWallpaper(before[1])
+        advanceUntilIdle()
+        assertEquals(before, viewModel.state.value.wallpapers)
     }
 
     @Test

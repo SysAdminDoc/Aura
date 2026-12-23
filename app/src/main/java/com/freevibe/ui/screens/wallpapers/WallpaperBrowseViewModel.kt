@@ -176,7 +176,7 @@ internal class WallpaperBrowseViewModel(
             }
 
             val currentTab = state.value.selectedTab
-            val currentPage = state.value.currentPage
+            var currentPage = state.value.currentPage
             try {
                 val userStyles = loadUserStyles()
                 val styleLearningProfile = loadStyleLearningProfile()
@@ -195,34 +195,29 @@ internal class WallpaperBrowseViewModel(
                     }
                     return@launch
                 }
-                val result = when (currentTab) {
-                    WallpaperTab.DISCOVER -> wallpaperRepo.getDiscover(page = currentPage, userStyles = userStyles)
-                    WallpaperTab.NEWEST -> wallpaperRepo.getNewest(currentPage)
-                    WallpaperTab.PIXABAY -> wallpaperRepo.getPixabay(currentPage)
-                    WallpaperTab.PEXELS -> wallpaperRepo.getPexelsCurated(currentPage)
-                    WallpaperTab.WALLHAVEN -> wallpaperRepo.getWallhaven(page = currentPage, topRange = state.value.topRange)
-                    WallpaperTab.COMMUNITY -> wallpaperUploadRepo.getCommunityWallpapers()
-                    WallpaperTab.OWN -> ownSources.getWallpapers()
-                    WallpaperTab.SEARCH -> loadSearch(state.value.query, currentPage)
-                    WallpaperTab.COLOR -> wallpaperRepo.searchByColor(state.value.selectedColor ?: "", currentPage)
-                }
                 val preferredResolution = prefs.preferredResolution.first()
-                val activeFilter = if (currentTab == WallpaperTab.DISCOVER) {
-                    state.value.discoverFilter
-                } else {
-                    WallpaperDiscoverFilter.FOR_YOU
-                }
-                val combined = if (loadMore) state.value.wallpapers + result.items else result.items
-                val rankedWallpapers = if (currentTab == WallpaperTab.COMMUNITY || currentTab == WallpaperTab.OWN) {
-                    combined.distinctBy { it.stableKey() }
-                } else {
-                    rankWallpapers(
-                        wallpapers = combined,
-                        filter = activeFilter,
+                var result = loadPage(currentTab, currentPage, userStyles)
+                // Popular shows the best of each page first. Every other tab keeps the order its source sent.
+                fun arrange(items: List<Wallpaper>): List<Wallpaper> {
+                    if (currentTab != WallpaperTab.DISCOVER) return items
+                    val filter = state.value.discoverFilter
+                    return rankWallpapers(
+                        wallpapers = if (loadMore) items.filter { it.matchesDiscoverFilter(filter) } else items,
+                        filter = filter,
                         preferredResolution = preferredResolution,
                         userStyles = userStyles,
                         styleLearningProfile = styleLearningProfile,
                     )
+                }
+                var arranged = arrange(result.items)
+                // The grid asks again only once it has grown, so a page that adds nothing leads straight to the next.
+                var pagesLeft = MAX_EMPTY_PAGES
+                while (result.hasMore && pagesLeft-- > 0) {
+                    val shown = if (loadMore) state.value.wallpapers else emptyList()
+                    if (appendNewWallpapers(shown, arranged).size > shown.size) break
+                    currentPage++
+                    result = loadPage(currentTab, currentPage, userStyles)
+                    arranged = arrange(result.items)
                 }
                 val preserveExistingDiscoverFeed =
                     currentTab == WallpaperTab.DISCOVER &&
@@ -231,7 +226,12 @@ internal class WallpaperBrowseViewModel(
                         state.value.wallpapers.isNotEmpty()
                 state.update {
                     it.copy(
-                        wallpapers = if (preserveExistingDiscoverFeed) it.wallpapers else rankedWallpapers,
+                        wallpapers = when {
+                            preserveExistingDiscoverFeed -> it.wallpapers
+                            loadMore -> appendNewWallpapers(it.wallpapers, arranged)
+                            else -> appendNewWallpapers(emptyList(), arranged)
+                        },
+                        currentPage = currentPage,
                         isLoading = false,
                         isLoadingMore = false,
                         isRefreshing = false,
@@ -251,6 +251,8 @@ internal class WallpaperBrowseViewModel(
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 state.update {
                     it.copy(
+                        // The next try asks for the page that failed, not the one after it.
+                        currentPage = if (loadMore) (currentPage - 1).coerceAtLeast(1) else it.currentPage,
                         isLoading = false,
                         isLoadingMore = false,
                         isRefreshing = false,
@@ -262,6 +264,19 @@ internal class WallpaperBrowseViewModel(
             }
         }
     }
+
+    private suspend fun loadPage(tab: WallpaperTab, page: Int, userStyles: List<String>): SearchResult<Wallpaper> =
+        when (tab) {
+            WallpaperTab.DISCOVER -> wallpaperRepo.getDiscover(page = page, userStyles = userStyles)
+            WallpaperTab.NEWEST -> wallpaperRepo.getNewest(page)
+            WallpaperTab.PIXABAY -> wallpaperRepo.getPixabay(page)
+            WallpaperTab.PEXELS -> wallpaperRepo.getPexelsCurated(page)
+            WallpaperTab.WALLHAVEN -> wallpaperRepo.getWallhaven(page = page, topRange = state.value.topRange)
+            WallpaperTab.COMMUNITY -> wallpaperUploadRepo.getCommunityWallpapers()
+            WallpaperTab.OWN -> ownSources.getWallpapers()
+            WallpaperTab.SEARCH -> loadSearch(state.value.query, page)
+            WallpaperTab.COLOR -> wallpaperRepo.searchByColor(state.value.selectedColor ?: "", page)
+        }
 
     /** What the search found. With nothing to show, the reason goes up so the screen can say it. */
     private suspend fun loadSearch(query: String, page: Int): SearchResult<Wallpaper> {
@@ -364,5 +379,8 @@ internal class WallpaperBrowseViewModel(
     private companion object {
         const val SOURCE_WALLHAVEN = "wallhaven"
         const val SOURCE_COMMUNITY = "community"
+
+        /** How many pages in a row may bring nothing new before the feed waits for another scroll. */
+        const val MAX_EMPTY_PAGES = 5
     }
 }

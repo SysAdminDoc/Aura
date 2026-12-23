@@ -17,9 +17,10 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Owns the local wallpaper style-learning profile: signal recording, reset, and
- * Discover re-ranking. Signal writes are serialized behind a [Mutex] because apply,
- * favorite, and skip signals arrive from independent coroutines whose DataStore
- * read-modify-write would otherwise interleave and drop signals.
+ * the Discover filter. What it learns orders the pages still to come and leaves the
+ * cards already shown where they are. Signal writes are serialized behind a [Mutex]
+ * because apply, favorite, and skip signals arrive from independent coroutines whose
+ * DataStore read-modify-write would otherwise interleave and drop signals.
  */
 internal class WallpaperStyleActions(
     private val context: Context,
@@ -30,9 +31,14 @@ internal class WallpaperStyleActions(
 ) {
     private val styleLearningMutex = Mutex()
 
+    /** Where each skipped card stood, so undoing puts it back there. */
+    private val skippedFrom = mutableMapOf<String, Int>()
+
     fun skipWallpaper(wallpaper: Wallpaper) {
         scope.launch {
             recordSignal(wallpaper, WallpaperStyleLearningSignal.SKIPPED)
+            skippedFrom[wallpaper.stableKey()] =
+                state.value.wallpapers.indexOfFirst { it.stableKey() == wallpaper.stableKey() }
             state.update { s ->
                 s.copy(
                     wallpapers = s.wallpapers.filterNot { it.stableKey() == wallpaper.stableKey() },
@@ -44,9 +50,11 @@ internal class WallpaperStyleActions(
     fun undoSkipWallpaper(wallpaper: Wallpaper) {
         scope.launch {
             recordSignal(wallpaper, WallpaperStyleLearningSignal.UNSKIPPED)
+            val place = skippedFrom.remove(wallpaper.stableKey())
             state.update { s ->
-                if (s.wallpapers.any { it.stableKey() == wallpaper.stableKey() }) s
-                else s.copy(wallpapers = s.wallpapers + wallpaper)
+                if (s.wallpapers.any { it.stableKey() == wallpaper.stableKey() }) return@update s
+                val index = place?.takeIf { it in s.wallpapers.indices } ?: s.wallpapers.size
+                s.copy(wallpapers = s.wallpapers.take(index) + wallpaper + s.wallpapers.drop(index))
             }
         }
     }
@@ -54,7 +62,6 @@ internal class WallpaperStyleActions(
     fun resetStyleLearning() {
         scope.launch {
             prefs.clearWallpaperStyleLearning()
-            rerankCurrentDiscoverFeed(WallpaperStyleLearningProfile.EMPTY)
         }
     }
 
@@ -83,27 +90,10 @@ internal class WallpaperStyleActions(
         wallpaper: Wallpaper,
         signal: WallpaperStyleLearningSignal,
     ) {
-        val next = styleLearningMutex.withLock {
+        styleLearningMutex.withLock {
             val current = WallpaperStyleLearningProfile.parse(prefs.wallpaperStyleLearningJson.first())
             val updated = current.record(wallpaper, signal)
             prefs.setWallpaperStyleLearningJson(WallpaperStyleLearningProfile.serialize(updated))
-            updated
         }
-        rerankCurrentDiscoverFeed(next)
-    }
-
-    private suspend fun rerankCurrentDiscoverFeed(profile: WallpaperStyleLearningProfile) {
-        val current = state.value
-        if (current.selectedTab != WallpaperTab.DISCOVER || current.wallpapers.isEmpty()) return
-        val preferredResolution = prefs.preferredResolution.first()
-        val userStyles = browse.loadUserStyles()
-        val ranked = rankWallpapers(
-            wallpapers = current.wallpapers,
-            filter = current.discoverFilter,
-            preferredResolution = preferredResolution,
-            userStyles = userStyles,
-            styleLearningProfile = profile,
-        )
-        state.update { it.copy(wallpapers = ranked) }
     }
 }
