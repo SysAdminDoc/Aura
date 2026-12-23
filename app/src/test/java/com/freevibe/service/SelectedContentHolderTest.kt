@@ -39,6 +39,18 @@ class SelectedContentHolderTest {
         assertEquals(first.stableKey(), holder.wallpaperListAnchorKey.value)
     }
 
+    @Test
+    fun `a wallpaper from the open list is found with its credit`() {
+        val holder = testSelectedContentHolder()
+        val open = wallpaper(id = "7", source = ContentSource.WALLHAVEN)
+        val neighbor = wallpaper(id = "7", source = ContentSource.WIKIMEDIA).copy(uploaderName = "Ada", license = "CC BY-SA 4.0")
+
+        holder.selectWallpaper(open, listOf(open, neighbor))
+
+        assertEquals(neighbor, holder.findWallpaper("7", ContentSource.WIKIMEDIA))
+        assertNull(holder.findWallpaper("7", ContentSource.NASA))
+    }
+
     private fun wallpaper(id: String, source: ContentSource) = Wallpaper(
         id = id,
         source = source,

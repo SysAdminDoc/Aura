@@ -796,16 +796,25 @@ fun FreeVibeRoot(
             ) { backStackEntry ->
                 val wallpaperId = backStackEntry.arguments?.getString("id").orEmpty()
                 val fullUrl = backStackEntry.arguments?.getString("fullUrl").orEmpty()
-                val wallpaper = Wallpaper(
-                    id = wallpaperId,
-                    source = backStackEntry.arguments?.getString("source")
-                        ?.let { sourceName -> runCatching { ContentSource.valueOf(sourceName) }.getOrDefault(ContentSource.WALLHAVEN) }
-                        ?: ContentSource.WALLHAVEN,
-                    thumbnailUrl = backStackEntry.arguments?.getString("thumbnailUrl").orEmpty().ifBlank { fullUrl },
-                    fullUrl = fullUrl,
-                    width = backStackEntry.arguments?.getInt("width") ?: 0,
-                    height = backStackEntry.arguments?.getInt("height") ?: 0,
-                )
+                val wallpaper = remember(backStackEntry) {
+                    val routed = Wallpaper(
+                        id = wallpaperId,
+                        source = backStackEntry.arguments?.getString("source")
+                            ?.let { sourceName -> runCatching { ContentSource.valueOf(sourceName) }.getOrDefault(ContentSource.WALLHAVEN) }
+                            ?: ContentSource.WALLHAVEN,
+                        thumbnailUrl = backStackEntry.arguments?.getString("thumbnailUrl").orEmpty().ifBlank { fullUrl },
+                        fullUrl = fullUrl,
+                        width = backStackEntry.arguments?.getInt("width") ?: 0,
+                        height = backStackEntry.arguments?.getInt("height") ?: 0,
+                    )
+                    // The license decides whether this picture may be applied, and history keeps its credit.
+                    entryPoint.selectedContentHolder().findWallpaper(routed.id, routed.source)?.copy(
+                        thumbnailUrl = routed.thumbnailUrl,
+                        fullUrl = routed.fullUrl,
+                        width = routed.width,
+                        height = routed.height,
+                    ) ?: routed
+                }
                 // previewVm is used only for color extraction — the actual apply runs in
                 // the root `scope` so it cannot be cancelled by popBackStack().
                 val previewVm: com.freevibe.ui.screens.wallpapers.WallpapersViewModel = androidx.hilt.navigation.compose.hiltViewModel()

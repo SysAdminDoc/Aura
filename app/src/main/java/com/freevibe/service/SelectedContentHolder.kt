@@ -1,6 +1,7 @@
 package com.freevibe.service
 
 import android.content.Context
+import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Sound
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.stableKey
@@ -88,6 +89,10 @@ class SelectedContentHolder @Inject constructor(
         _selectedWallpaper.value = wallpaper
         persistWallpaper(wallpaper)
     }
+
+    /** The open wallpaper or a neighbor from its list, with the credit and license a navigation route doesn't carry. */
+    fun findWallpaper(id: String, source: ContentSource): Wallpaper? =
+        (listOfNotNull(_selectedWallpaper.value) + _wallpaperList.value).firstOrNull { it.id == id && it.source == source }
 
     @Synchronized
     fun selectSound(sound: Sound) {
