@@ -121,6 +121,8 @@ internal fun BackupSettingsSection(
                 folderUri = autoBackupFolderUri,
                 folderPermissionActive = autoBackupFolderPermissionActive,
             ),
+            // Two lines cut off what the files hold.
+            subtitleMaxLines = 4,
             onClick = { onChooseAutoBackupFolder(false) },
         )
         if (autoBackupFolderUri.isNotBlank()) {

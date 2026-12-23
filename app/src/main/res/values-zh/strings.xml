@@ -1377,7 +1377,7 @@
     <string name="settings_backup_status_paused">已暂停。在 Aura 可以写入备份之前需要修复文件夹权限</string>
     <string name="settings_backup_status_active">%1$s; %2$s</string>
     <string name="settings_backup_folder_choose_subtitle">选择 Aura 写入 JSON 备份文件的位置。文件包含您的收藏和 Aura 设置过的联系人铃声。</string>
-    <string name="settings_backup_folder_selected_subtitle">已为定时备份选择可写文件夹</string>
+    <string name="settings_backup_folder_selected_subtitle">定时备份会保存到您选择的文件夹。文件包含您的收藏和 Aura 设置过的联系人铃声。</string>
     <plurals name="settings_backup_keeping_files">
         <item quantity="one">保留 %1$d 个文件</item>
         <item quantity="other">保留 %1$d 个文件</item>
@@ -1786,7 +1786,7 @@
     <string name="settings_perm_location">大致位置</string>
     <string name="settings_perm_location_desc">天气壁纸效果从 Open-Meteo 获取本地天气状况。坐标会被取整，并在天气效果关闭时清除。</string>
     <string name="settings_perm_contacts">联系人</string>
-    <string name="settings_perm_contacts_desc">为每个联系人分配铃声。联系人数据保留在设备上，绝不会被上传。</string>
+    <string name="settings_perm_contacts_desc">为单个联系人设置铃声。Aura 本身不会上传您的联系人。备份文件会列出您设置过铃声的联系人，包括姓名和 Android 为其分配的 ID。如果备份文件夹会同步到云端，这份列表也会一起同步。</string>
     <string name="settings_perm_microphone">麦克风</string>
     <string name="settings_perm_microphone_desc">录制音频以制作自定义声音。仅在你点击时开始录音，且在你选择上传前一直保留在本地。</string>
     <string name="settings_perm_modify_settings">修改设置</string>

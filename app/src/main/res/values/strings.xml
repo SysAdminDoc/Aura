@@ -1528,7 +1528,7 @@
     <string name="settings_backup_status_paused">Paused. Folder permission needs repair before Aura can write backups</string>
     <string name="settings_backup_status_active">%1$s; %2$s</string>
     <string name="settings_backup_folder_choose_subtitle">Choose where Aura should write JSON backup files. They hold your favorites and the contact ringtones Aura set.</string>
-    <string name="settings_backup_folder_selected_subtitle">Writable folder selected for scheduled backup</string>
+    <string name="settings_backup_folder_selected_subtitle">Scheduled backups go in the folder you picked. They hold your favorites and the contact ringtones Aura set.</string>
     <plurals name="settings_backup_keeping_files">
         <item quantity="one">keeping %1$d file</item>
         <item quantity="other">keeping %1$d files</item>
@@ -1957,7 +1957,7 @@
     <string name="settings_perm_location">Approximate location</string>
     <string name="settings_perm_location_desc">Weather wallpaper effects fetch local conditions from Open-Meteo. Coordinates are rounded and cleared when weather effects are disabled.</string>
     <string name="settings_perm_contacts">Contacts</string>
-    <string name="settings_perm_contacts_desc">Assign per-contact ringtones. Contact data stays on-device and is never uploaded.</string>
+    <string name="settings_perm_contacts_desc">Set a ringtone for one contact. Aura itself doesn\'t upload your contacts. Backup files do list the contacts you gave a ringtone, with their name and Android\'s ID for them. If the backup folder syncs to the cloud, that list goes with it.</string>
     <string name="settings_perm_dnd">Do Not Disturb access</string>
     <string name="settings_perm_dnd_desc">Check whether priority callers can ring while Do Not Disturb is active. Aura uses this for per-contact ringtone guidance.</string>
     <string name="settings_perm_microphone">Microphone</string>
