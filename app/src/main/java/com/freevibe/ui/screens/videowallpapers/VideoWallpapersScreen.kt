@@ -1552,6 +1552,7 @@ private fun ImmersiveVideoPage(
                             repeatMode = Player.REPEAT_MODE_ALL
                             setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
                             volume = 0f
+                            addListener(VideoPreviewTimer())
                             prepare()
                             play()
                         }
@@ -1802,6 +1803,7 @@ internal fun VideoCard(
                         repeatMode = Player.REPEAT_MODE_ALL
                         setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
                         volume = 0f
+                        addListener(VideoPreviewTimer())
                         prepare()
                         play()
                     }
