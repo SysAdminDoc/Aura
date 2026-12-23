@@ -23,6 +23,7 @@ import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.HiddenItemLabel
 import com.freevibe.data.repository.RedditRepository
+import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.service.SourceMetrics
@@ -56,7 +57,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 
 @HiltViewModel
 class VideoWallpapersViewModel @Inject constructor(
@@ -66,7 +66,7 @@ class VideoWallpapersViewModel @Inject constructor(
     private val pexelsApi: PexelsApi,
     private val pixabayApi: com.freevibe.data.remote.pixabay.PixabayApi,
     private val prefs: PreferencesManager,
-    private val okHttpClient: OkHttpClient,
+    private val videoRemote: VideoRemoteRepository,
     private val videoWallpaperStorage: VideoWallpaperStorage,
     private val sourceMetrics: SourceMetrics,
     private val ytDlpUpdateManager: YtDlpUpdateManager,
@@ -139,7 +139,7 @@ class VideoWallpapersViewModel @Inject constructor(
         pexelsApi = pexelsApi,
         pixabayApi = pixabayApi,
         prefs = prefs,
-        okHttpClient = okHttpClient,
+        videoRemote = videoRemote,
         sourceMetrics = sourceMetrics,
         state = _state,
         resolvedIds = _resolvedIds,
@@ -151,7 +151,7 @@ class VideoWallpapersViewModel @Inject constructor(
         context = context,
         youtubeRepo = youtubeRepo,
         prefs = prefs,
-        okHttpClient = okHttpClient,
+        videoRemote = videoRemote,
         videoWallpaperStorage = videoWallpaperStorage,
         sourceMetrics = sourceMetrics,
         ytDlpUpdateManager = ytDlpUpdateManager,

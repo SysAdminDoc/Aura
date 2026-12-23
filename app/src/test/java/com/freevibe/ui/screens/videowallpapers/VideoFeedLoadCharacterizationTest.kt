@@ -25,6 +25,7 @@ import com.freevibe.data.remote.pixabay.PixabayVideoResponse
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.RedditRepository
+import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.service.Av1CodecSupport
@@ -180,7 +181,7 @@ class VideoFeedLoadCharacterizationTest {
         pexelsApi = pexelsApi,
         pixabayApi = pixabayApi,
         prefs = prefs,
-        okHttpClient = okHttpClient,
+        videoRemote = VideoRemoteRepository(context, okHttpClient, redditRepo),
         videoWallpaperStorage = mockk<VideoWallpaperStorage>(relaxed = true),
         sourceMetrics = SourceMetrics(),
         ytDlpUpdateManager = mockk<YtDlpUpdateManager>(relaxed = true),

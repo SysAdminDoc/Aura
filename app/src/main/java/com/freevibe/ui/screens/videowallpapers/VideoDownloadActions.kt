@@ -8,18 +8,13 @@ import com.freevibe.data.model.FitCanvasStyle
 import com.freevibe.data.model.VideoWallpaperAction
 import com.freevibe.data.model.canUseVideoAction
 import com.freevibe.data.model.videoActionMessage
-import com.freevibe.data.remote.RequestPurpose
-import com.freevibe.data.remote.purpose
+import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.YouTubeRepository
-import com.freevibe.service.MAX_VIDEO_WALLPAPER_BYTES
 import com.freevibe.service.SourceMetrics
 import com.freevibe.service.VideoWallpaperStorage
 import com.freevibe.service.YouTubeYtDlpRequestFactory
 import com.freevibe.service.YtDlpUpdateManager
-import com.freevibe.service.advertisedLengthExceeds
 import com.freevibe.service.applyYtDlpDownloadBounds
-import com.freevibe.service.copyStreamCapped
-import com.freevibe.service.moveIntoPlace
 import com.freevibe.util.displayMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -29,14 +24,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 
 internal class VideoDownloadActions(
     private val context: Context,
     private val youtubeRepo: YouTubeRepository,
     private val prefs: PreferencesManager,
-    private val okHttpClient: OkHttpClient,
+    private val videoRemote: VideoRemoteRepository,
     private val videoWallpaperStorage: VideoWallpaperStorage,
     private val sourceMetrics: SourceMetrics,
     private val ytDlpUpdateManager: YtDlpUpdateManager,
@@ -168,25 +161,7 @@ internal class VideoDownloadActions(
             provenanceUrl = item.sourcePageUrl.ifBlank { videoUrl },
         ) { cacheFile ->
             if (isHlsMotionUrl(videoUrl)) {
-                // A Reddit HLS URL is a playlist, not a video file. Media3 fetches its
-                // segments into a bounded MP4; raw-copying the m3u8 bytes would create an
-                // invalid wallpaper file.
-                val hlsOutput = java.io.File(cacheFile.parentFile, "${cacheFile.name}.hls.mp4")
-                try {
-                    try {
-                        com.freevibe.service.transmuxHlsToMp4(context, videoUrl, hlsOutput)
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        throw java.io.IOException(com.freevibe.service.hlsDownloadFailureText(context, e), e)
-                    }
-                    // Move rather than copy: both files live in the same
-                    // directory, so a copy would briefly need twice the
-                    // video's size on a device already near its cap.
-                    moveIntoPlace(hlsOutput, cacheFile)
-                } finally {
-                    hlsOutput.delete()
-                }
+                videoRemote.downloadHlsVideo(videoUrl, cacheFile)
             } else if (item.source == "YouTube" && item.videoId.isNotEmpty()) {
                 // YouTube: use yt-dlp for download
                 try {
@@ -207,35 +182,11 @@ internal class VideoDownloadActions(
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     ytDlpUpdateManager.recordExtractionFailure(e)
                     if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoWP", "yt-dlp download failed: ${e.message}, using stream URL")
-                    okHttpClient.newCall(Request.Builder().purpose(RequestPurpose.DOWNLOAD).url(videoUrl).build()).execute().use { resp ->
-                        if (!resp.isSuccessful) throw Exception(context.getString(com.freevibe.R.string.download_failed_http, resp.code))
-                        val body = resp.body ?: throw Exception(context.getString(com.freevibe.R.string.video_wp_err_empty_body))
-                        if (advertisedLengthExceeds(body.contentLength(), MAX_VIDEO_WALLPAPER_BYTES)) {
-                            throw Exception(context.getString(com.freevibe.R.string.video_wp_err_too_large))
-                        }
-                        body.byteStream().use { input ->
-                            cacheFile.parentFile?.mkdirs()
-                            cacheFile.outputStream().use { output ->
-                                copyStreamCapped(input, output, MAX_VIDEO_WALLPAPER_BYTES)
-                            }
-                        }
-                    }
+                    videoRemote.downloadVideo(videoUrl, cacheFile)
                 }
             } else {
                 // Pexels / direct URL: simple download
-                okHttpClient.newCall(Request.Builder().purpose(RequestPurpose.DOWNLOAD).url(videoUrl).build()).execute().use { resp ->
-                    if (!resp.isSuccessful) throw Exception(context.getString(com.freevibe.R.string.download_failed_http, resp.code))
-                    val body = resp.body ?: throw Exception(context.getString(com.freevibe.R.string.video_wp_err_empty_body))
-                    if (advertisedLengthExceeds(body.contentLength(), MAX_VIDEO_WALLPAPER_BYTES)) {
-                        throw Exception(context.getString(com.freevibe.R.string.video_wp_err_too_large))
-                    }
-                    body.byteStream().use { input ->
-                        cacheFile.parentFile?.mkdirs()
-                        cacheFile.outputStream().use { output ->
-                            copyStreamCapped(input, output, MAX_VIDEO_WALLPAPER_BYTES)
-                        }
-                    }
-                }
+                videoRemote.downloadVideo(videoUrl, cacheFile)
             }
             if (com.freevibe.BuildConfig.DEBUG) Log.d("VideoWP", "Downloaded: ${cacheFile.length() / 1024}KB")
         }.getOrElse { throw it }

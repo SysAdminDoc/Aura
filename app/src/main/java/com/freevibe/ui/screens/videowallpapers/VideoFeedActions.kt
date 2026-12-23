@@ -9,16 +9,14 @@ import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.RedditFeedPreset
 import com.freevibe.data.model.activePreset
-import com.freevibe.data.remote.RequestPurpose
 import com.freevibe.data.remote.pexels.PexelsApi
 import com.freevibe.data.remote.pixabay.PixabayApi
-import com.freevibe.data.remote.purpose
+import com.freevibe.data.repository.RedditFeedRateLimited
 import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RedditRssMediaEntry
+import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.data.repository.createLegacyCompatibleYouTubeSearchHandler
-import com.freevibe.data.repository.readRedditListing
-import com.freevibe.data.repository.redditUserAgent
 import com.freevibe.service.SourceMetrics
 import com.freevibe.util.rethrowIfCancelled
 import kotlinx.coroutines.CoroutineScope
@@ -37,15 +35,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 private const val REDDIT_CLIP_LENGTH_PARALLELISM = 4
-// A clip's DASH manifest is a few KB, and the duration sits in its opening tag.
-private const val REDDIT_CLIP_MANIFEST_MAX_BYTES = 64L * 1024L
 private const val PIXABAY_VIDEO_RATE_LIMITED_UNTIL_KEY = "pixabay_video_rate_limited_until_ms"
 private const val YOUTUBE_VIDEO_METADATA_PROBE_LIMIT = 30
 private const val MAX_CACHED_VIDEO_FEED_ITEMS = 120
@@ -61,8 +55,6 @@ private data class RedditRssMotionPage(
     val deferred: Boolean = false,
 )
 
-private class RedditFeedRateLimited : java.io.IOException()
-
 internal class VideoFeedActions(
     private val context: Context,
     private val youtubeRepo: YouTubeRepository,
@@ -70,7 +62,7 @@ internal class VideoFeedActions(
     private val pexelsApi: PexelsApi,
     private val pixabayApi: PixabayApi,
     private val prefs: PreferencesManager,
-    private val okHttpClient: OkHttpClient,
+    private val videoRemote: VideoRemoteRepository,
     private val sourceMetrics: SourceMetrics,
     private val state: MutableStateFlow<VideoWallpapersState>,
     private val resolvedIds: MutableStateFlow<Set<String>>,
@@ -539,28 +531,15 @@ internal class VideoFeedActions(
         val permits = Semaphore(REDDIT_CLIP_LENGTH_PARALLELISM)
         entries.mapNotNull { entry -> redditHostedVideoId(entry.mediaUrl)?.let { entry.id to it } }
             .map { (entryId, videoId) ->
-                async { permits.withPermit { readRedditClipLength(videoId)?.let { entryId to it } } }
+                async {
+                    permits.withPermit { videoRemote.redditClipManifest(videoId) }
+                        ?.let(::dashManifestDurationSeconds)
+                        ?.let { entryId to it }
+                }
             }
             .awaitAll()
             .filterNotNull()
             .toMap()
-    }
-
-    private fun readRedditClipLength(videoId: String): Int? = try {
-        val request = Request.Builder().purpose(RequestPurpose.RESOLVE)
-            .url("https://v.redd.it/$videoId/DASHPlaylist.mpd")
-            .header("User-Agent", redditUserAgent())
-            .build()
-        okHttpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) null
-            else response.body?.source()?.let { body ->
-                body.request(REDDIT_CLIP_MANIFEST_MAX_BYTES)
-                dashManifestDurationSeconds(body.buffer.snapshot().utf8())
-            }
-        }
-    } catch (e: java.io.IOException) {
-        if (com.freevibe.BuildConfig.DEBUG) Log.w("VideoWP", "Reddit clip length unread for $videoId: ${e.message}")
-        null
     }
 
     private suspend fun loadRedditRssMotionMetadata(
@@ -591,19 +570,8 @@ internal class VideoFeedActions(
             return staleRedditMotionPage(group, cacheKey) ?: deferredRedditMotionPage(group)
         }
         return try {
-            val request = Request.Builder().purpose(RequestPurpose.CATALOG)
-                .url(redditRssMotionUrl(group, after, count))
-                .header("User-Agent", redditUserAgent())
-                .header("Accept", "application/json")
-                .build()
             val rssPage = sourceMetrics.measure("reddit") {
-                okHttpClient.newCall(request).execute().use { response ->
-                    if (response.code == 429) {
-                        redditRepo.recordRssRateLimit(response.headers)
-                        throw RedditFeedRateLimited()
-                    }
-                    readRedditListing(response, group.subreddits.first())
-                }
+                videoRemote.redditListing(redditRssMotionUrl(group, after, count), group.subreddits.first())
             }
             val urls = linkedMapOf<String, String>()
             val candidates = redditMotionEntriesFor(

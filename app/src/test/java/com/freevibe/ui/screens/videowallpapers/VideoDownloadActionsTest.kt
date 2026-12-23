@@ -7,6 +7,7 @@ import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.FitCanvasStyle
 import com.freevibe.data.model.MediaTechnicalMetadata
+import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.service.Av1CodecSupport
 import com.freevibe.service.SourceMetrics
@@ -80,7 +81,11 @@ class VideoDownloadActionsTest {
         context = context,
         youtubeRepo = mockk<YouTubeRepository>(),
         prefs = mockk<PreferencesManager> { every { youtubeProviderEnabled } returns flowOf(true) },
-        okHttpClient = mockk { every { newCall(any()) } answers { throw IOException("offline") } },
+        videoRemote = VideoRemoteRepository(
+            context,
+            mockk { every { newCall(any()) } answers { throw IOException("offline") } },
+            mockk(),
+        ),
         videoWallpaperStorage = storage,
         sourceMetrics = SourceMetrics(),
         ytDlpUpdateManager = mockk(relaxed = true),
