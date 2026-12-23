@@ -149,6 +149,9 @@ class VideoWallpaperService : WallpaperService() {
         private var gifValidationGeneration = 0L
         private var activePlaylist: VideoPlaylist? = null
         private var playlistIndex = 0
+        // Clips that failed since the list last ran well, and the ones that failed again and are passed over.
+        private val failedClips = mutableSetOf<String>()
+        private val leftOutClips = mutableSetOf<String>()
         private var playlistAdvanceRunnable: Runnable? = null
         private var playlistAdvanceDueMs = 0L
         private var playlistAdvanceLeftMs = 0L
@@ -256,7 +259,7 @@ class VideoWallpaperService : WallpaperService() {
             if (!visible) return
             currentHolder?.let { drawGifFrame(it) }
             if (!motionPausedForPowerSave) return
-            try { player?.let { it.seekTo(it.currentPosition) } } catch (_: Exception) {}
+            try { player?.redrawFrame() } catch (_: Exception) {}
             if (!dimming.isRevealing) return
             val runnable = Runnable {
                 revealEndRunnable = null
@@ -264,6 +267,11 @@ class VideoWallpaperService : WallpaperService() {
             }
             revealEndRunnable = runnable
             recoveryHandler.postDelayed(runnable, LiveWallpaperDimming.REVEAL_DURATION_MS + 50L)
+        }
+
+        /** A reveal that ended behind an app or a dark screen left its last picture up, and nothing else replaces it. */
+        private fun redrawIfHeldStill() {
+            if (motionPausedForPowerSave && dimEnabled) redrawForReveal()
         }
 
         private fun cancelRevealEnd() {
@@ -369,6 +377,7 @@ class VideoWallpaperService : WallpaperService() {
             loadColorPublicationFromPrefs()
             loadDimmingFromPrefs()
             dimPassFailed = false
+            leftOutClips.clear()
             initializePlayer(holder)
         }
 
@@ -415,6 +424,7 @@ class VideoWallpaperService : WallpaperService() {
                 }
                 gifMovie?.let {
                     currentHolder?.let { resumeGifPlayback(it) }
+                    redrawIfHeldStill()
                     return
                 }
                 if (player != null && wantsDimPass() != (dimPassSize != null)) {
@@ -431,6 +441,7 @@ class VideoWallpaperService : WallpaperService() {
                         }
                     }
                 } catch (_: Exception) {}
+                redrawIfHeldStill()
                 startPlaylistAdvance()
             } else {
                 stopTelemetryHeartbeat()
@@ -520,9 +531,13 @@ class VideoWallpaperService : WallpaperService() {
          * One player runs the whole list, so moving between clips never swaps a surface, and the
          * frame rate cap, the low battery cap and the visibility pause all stay in charge of it.
          */
-        private fun initializePlaylistPlayer(holder: SurfaceHolder, playlist: VideoPlaylist) {
+        private fun initializePlaylistPlayer(holder: SurfaceHolder, wholeList: VideoPlaylist) {
             try {
-                val key = videoPlaylistKey(playlist)
+                val key = videoPlaylistKey(wholeList)
+                if (key != lastPath) leftOutClips.clear()
+                val playlist = wholeList.copy(
+                    clips = wholeList.clips.filterNot { it.path in leftOutClips }.ifEmpty { wholeList.clips },
+                )
                 if (key != lastPath) {
                     recoveryState = VideoWallpaperRecovery.reset()
                     playlistAdvanceLeftMs = 0L
@@ -616,6 +631,10 @@ class VideoWallpaperService : WallpaperService() {
             val positionMs = runCatching { player?.currentPosition?.toInt() ?: 0 }.getOrDefault(0)
             val failedPlaylist = activePlaylist
             releasePlayback()
+            if (failedPlaylist != null && passOverFailedClip(failedPlaylist)) {
+                // The next clip is a fresh start, so the one that failed doesn't use up its attempts.
+                recoveryState = VideoWallpaperRecovery.reset()
+            }
             receiptStore.recordError(
                 LiveWallpaperReceiptStore.ENGINE_VIDEO,
                 "${failure.name}: $detail",
@@ -634,11 +653,7 @@ class VideoWallpaperService : WallpaperService() {
                         "rebuild attempt ${decision.attempt} in ${decision.delayMs}ms",
                     )
                     scheduleRebuild(decision)
-                    if (failedPlaylist != null) {
-                        // A broken clip doesn't hold up the rest of the list.
-                        pendingResumePositionMs = 0
-                        playlistIndex = nextVideoPlaylistIndex(playlistIndex, failedPlaylist.clips.size)
-                    }
+                    if (failedPlaylist != null) pendingResumePositionMs = 0
                 }
                 VideoRecoveryDecision.Fallback -> {
                     // Leave the last frame on the surface: a still image beats a loop
@@ -649,6 +664,26 @@ class VideoWallpaperService : WallpaperService() {
                     )
                 }
             }
+        }
+
+        /**
+         * Points the list at the clip after the one that failed. A clip that fails again when its turn comes back is
+         * left out, so it can't stop the list for good. False when that leaves nothing to play, and then the usual
+         * limit on attempts applies.
+         */
+        private fun passOverFailedClip(playlist: VideoPlaylist): Boolean {
+            if (recoveryState.attempt == 0) failedClips.clear()
+            val path = playlist.clips.getOrNull(playlistIndex)?.path ?: return false
+            val failedBefore = !failedClips.add(path)
+            if (failedBefore) leftOutClips += path
+            val left = playlist.clips.count { it.path !in leftOutClips }
+            playlistIndex = when {
+                left == 0 -> nextVideoPlaylistIndex(playlistIndex, playlist.clips.size)
+                // The list is one shorter, so the clip after this one has moved into its place.
+                failedBefore -> playlistIndex % left
+                else -> nextVideoPlaylistIndex(playlistIndex, playlist.clips.size)
+            }
+            return left > 0
         }
 
         private fun scheduleRebuild(decision: VideoRecoveryDecision.Rebuild) {

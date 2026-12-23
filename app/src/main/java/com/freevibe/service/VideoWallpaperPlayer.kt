@@ -115,6 +115,12 @@ internal fun PlaybackException.isVideoDimPassFailure(): Boolean =
     errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED ||
         errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
 
+/** Draws a paused picture again. Media3 ignores a seek to the millisecond it's already at, so this moves by one. */
+internal fun ExoPlayer.redrawFrame() {
+    val at = currentPosition
+    seekTo(if (at > 0L) at - 1L else 1L)
+}
+
 /**
  * Every frame the decoder has handed back, however it was used. A slow device can drop
  * most of a heavy clip's frames, and that still counts as a decoder that's alive.

@@ -70,6 +70,7 @@ class VideoWallpaperEngineTest {
         var format: Format? = null
         var items: List<MediaItem> = emptyList()
         var index = 0
+        var redraws = 0
         private val listener = slot<Player.Listener>()
 
         init {
@@ -88,6 +89,11 @@ class VideoWallpaperEngineTest {
             every { mock.play() } answers { wantsToPlay = true }
             every { mock.pause() } answers { wantsToPlay = false }
             every { mock.currentPosition } answers { position }
+            // Media3 does nothing for a seek to the millisecond it's already at.
+            every { mock.seekTo(any<Long>()) } answers {
+                if (firstArg<Long>() != position) redraws += 1
+                position = firstArg()
+            }
             every { mock.videoDecoderCounters } answers { counters }
             every { mock.videoFormat } answers { format }
             every { mock.setMediaItem(any<MediaItem>(), any<Long>()) } answers {
@@ -499,15 +505,35 @@ class VideoWallpaperEngineTest {
         setPowerSave(true)
 
         engine.doubleTap()
-        verify(exactly = 1) { player.mock.seekTo(1_200L) }
+        assertEquals(1, player.redraws)
 
         idleFor(LiveWallpaperDimming.REVEAL_DURATION_MS + 50L)
-        verify(exactly = 2) { player.mock.seekTo(1_200L) }
+        assertEquals(2, player.redraws)
+        assertEquals("the picture stays where it was", 1_200.0, player.position.toDouble(), 5.0)
         assertFalse("battery saver still holds the picture", player.wantsToPlay)
 
         engine.onSurfaceDestroyed(holder)
         engine.onDestroy()
         assertTrue(engine.resourceSnapshot().isDrained)
+    }
+
+    @Test
+    fun `a paused clip hidden while it's bright is dimmed again when it comes back`() {
+        setDimmed(true)
+        storePlaylist()
+        val engine = engine()
+        engine.showOnScreen()
+        val player = players.single()
+        setPowerSave(true)
+        engine.doubleTap()
+
+        engine.onVisibilityChanged(false)
+        idleFor(LiveWallpaperDimming.REVEAL_DURATION_MS * 2)
+        val before = player.redraws
+        engine.onVisibilityChanged(true)
+
+        assertEquals(before + 1, player.redraws)
+        assertEquals(1f - LiveWallpaperDimming.DEFAULT_DIM_AMOUNT, player.effects().brightness(), 0.001f)
     }
 
     @Test
@@ -768,6 +794,45 @@ class VideoWallpaperEngineTest {
         assertEquals(2, players.size)
         assertEquals(1, players.last().index)
         assertEquals(0L, players.last().startPosition)
+    }
+
+    @Test
+    fun `a clip that never plays is left out and the rest go on for good`() {
+        val files = storePlaylist()
+        engine().showOnScreen()
+
+        repeat(2) {
+            players.last().playFor(10_000L)
+            players.last().index = 1
+            players.last().fail()
+            idleFor(VideoWallpaperRecovery.BASE_BACKOFF_MS)
+        }
+
+        val player = players.last()
+        assertEquals(3, players.size)
+        assertEquals(listOf(files[0], files[2]).map { Uri.fromFile(it) }, player.items.map { it.localConfiguration?.uri })
+        assertEquals("the clip after the broken one is next", 1, player.index)
+        player.playFor(10_000L)
+        assertEquals(3, players.size)
+        assertTrue(player.wantsToPlay)
+    }
+
+    @Test
+    fun `a list where nothing plays stops trying`() {
+        storePlaylist(clipCount = 2)
+        val engine = engine()
+        engine.showOnScreen()
+
+        repeat(30) {
+            if (engine.resourceSnapshot().players > 0) players.last().fail()
+            idleFor(VideoWallpaperRecovery.MAX_BACKOFF_MS)
+        }
+
+        assertEquals(0, engine.resourceSnapshot().players)
+        val tried = players.size
+        assertTrue("$tried players", tried < 10)
+        idleFor(600_000L)
+        assertEquals(tried, players.size)
     }
 
     @Test
