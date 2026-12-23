@@ -1,7 +1,7 @@
 {
   "counts": {
-    "dependencyRecords": 324,
-    "noticeSections": 328
+    "dependencyRecords": 327,
+    "noticeSections": 331
   },
   "dependencies": [
     {
@@ -737,6 +737,12 @@
       "version": "1.11.1"
     },
     {
+      "coordinate": "androidx.media3:media3-common-ktx:1.11.1",
+      "group": "androidx.media3",
+      "name": "media3-common-ktx",
+      "version": "1.11.1"
+    },
+    {
       "coordinate": "androidx.media3:media3-container:1.11.1",
       "group": "androidx.media3",
       "name": "media3-container",
@@ -806,6 +812,18 @@
       "coordinate": "androidx.media3:media3-ui:1.11.1",
       "group": "androidx.media3",
       "name": "media3-ui",
+      "version": "1.11.1"
+    },
+    {
+      "coordinate": "androidx.media3:media3-ui-compose:1.11.1",
+      "group": "androidx.media3",
+      "name": "media3-ui-compose",
+      "version": "1.11.1"
+    },
+    {
+      "coordinate": "androidx.media3:media3-ui-compose-material3:1.11.1",
+      "group": "androidx.media3",
+      "name": "media3-ui-compose-material3",
       "version": "1.11.1"
     },
     {
@@ -1955,8 +1973,8 @@
     "licenseText": "app/build/generated/res/fullReleaseOssLicensesTask/raw/third_party_licenses"
   },
   "inputSha256": {
-    "dependencies": "901d089387dad77902b2e3fbe7a044e414428966bbbbb13c265d3d842375a14d",
-    "licenseMetadata": "d1fe71d006468735a3e065fe41099277463e9b817f1fd16bb2ae250290803c85",
+    "dependencies": "d5558f75ade1f4802daffe0eb252341ebac10465740b08222c24b94a9f361cd9",
+    "licenseMetadata": "791e89d6c2a89a142531de31323ba2493e04792d37113ab9222594805c67ffef",
     "licenseText": "bddc7352da0f80de195427ca61c5fd113e8bb157d88fcea23cf6a555b0933660"
   },
   "noticeSections": [
@@ -2496,6 +2514,12 @@
     },
     {
       "length": 46,
+      "name": "Media3 common KTX module",
+      "noticeSha256": "0dec6aeec4006c044352a33f0825bf879bcd810e5e38e2b3230e4475916cdd2f",
+      "offset": 0
+    },
+    {
+      "length": 46,
       "name": "Media3 Container module",
       "noticeSha256": "0dec6aeec4006c044352a33f0825bf879bcd810e5e38e2b3230e4475916cdd2f",
       "offset": 0
@@ -2563,6 +2587,18 @@
     {
       "length": 46,
       "name": "Media3 UI module",
+      "noticeSha256": "0dec6aeec4006c044352a33f0825bf879bcd810e5e38e2b3230e4475916cdd2f",
+      "offset": 0
+    },
+    {
+      "length": 46,
+      "name": "Media3 UI Compose module",
+      "noticeSha256": "0dec6aeec4006c044352a33f0825bf879bcd810e5e38e2b3230e4475916cdd2f",
+      "offset": 0
+    },
+    {
+      "length": 46,
+      "name": "Media3 UI Compose Material3 module",
       "noticeSha256": "0dec6aeec4006c044352a33f0825bf879bcd810e5e38e2b3230e4475916cdd2f",
       "offset": 0
     },
