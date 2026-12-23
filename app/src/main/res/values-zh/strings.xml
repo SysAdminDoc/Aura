@@ -1595,6 +1595,9 @@
     <string name="settings_services_wikimedia_enable_title">启用维基共享资源来源</string>
     <string name="settings_services_wikimedia_on_subtitle">显示维基共享资源的特色图片和每日图片，并按主题回应搜索</string>
     <string name="settings_services_wikimedia_off_subtitle">隐藏维基共享资源图片，不再向维基媒体发送新请求</string>
+    <string name="settings_services_nasa_enable_title">启用 NASA 来源</string>
+    <string name="settings_services_nasa_on_subtitle">显示 NASA 每日天文图片和往期精选</string>
+    <string name="settings_services_nasa_off_subtitle">隐藏 NASA 图片，不再向 NASA 发送新请求</string>
     <string name="settings_services_wallhaven_key_title">Wallhaven API 密钥</string>
     <string name="settings_services_wallhaven_key_subtitle">可选：更高的限额 + NSFW（wallhaven.cc/settings）</string>
     <string name="settings_services_provider_key_storage_warning_title">提供商密钥存储需要处理</string>

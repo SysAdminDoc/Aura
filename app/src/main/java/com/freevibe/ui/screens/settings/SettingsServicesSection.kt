@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Report
+import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -74,6 +75,7 @@ internal fun ServicesCommunitySettingsSection(
     generatedContentDisclosureAccepted: Boolean,
     wallhavenProviderEnabled: Boolean,
     wikimediaProviderEnabled: Boolean,
+    nasaProviderEnabled: Boolean,
     pexelsProviderEnabled: Boolean,
     pixabayProviderEnabled: Boolean,
     showSketchyContent: Boolean,
@@ -222,6 +224,17 @@ internal fun ServicesCommunitySettingsSection(
             },
             checked = wikimediaProviderEnabled,
             onCheckedChange = viewModel::setWikimediaProviderEnabled,
+        )
+        SettingsToggle(
+            icon = Icons.Default.RocketLaunch,
+            title = stringResource(R.string.settings_services_nasa_enable_title),
+            subtitle = if (nasaProviderEnabled) {
+                stringResource(R.string.settings_services_nasa_on_subtitle)
+            } else {
+                stringResource(R.string.settings_services_nasa_off_subtitle)
+            },
+            checked = nasaProviderEnabled,
+            onCheckedChange = viewModel::setNasaProviderEnabled,
         )
         SettingsItem(
             icon = Icons.Default.Key,

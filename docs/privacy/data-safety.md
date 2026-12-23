@@ -70,7 +70,7 @@ must have a matching `networkSurfaces` row in `docs/privacy/data-safety.json`.
 | `pexels-api` | Search queries and provider response metadata shared with Pexels when enabled. | Pexels source switch and optional key controls. |
 | `pixabay-api` | Search queries and provider response metadata shared with Pixabay when enabled. | Pixabay source switch and optional key controls. |
 | `reddit-saved-media` | The address of a picture or video the user saved from Reddit, sent to Reddit's media servers when that item is opened, applied or downloaded. | Removing the saved item, and local cache cleanup. |
-| `nasa-apod` | Date parameters, APOD metadata, and provider key parameter shared with NASA when enabled. | Wallpaper source/provider controls and local cache cleanup. |
+| `nasa-apod` | Page numbers and APOD metadata shared with NASA when enabled. | NASA provider toggle and local cache cleanup. |
 | `wikimedia-potd` | Date parameters and provider response metadata shared with Wikimedia when enabled. | Wallpaper source/provider controls and local cache cleanup. |
 | `wikimedia-commons` | Commons category names, file IDs and provider response metadata shared with Wikimedia when enabled. | Wikimedia Commons provider toggle and local cache cleanup. |
 | `lemmy-wallpapers` | Community names, post metadata, and source URLs shared with Lemmy when enabled. | Wallpaper source/provider controls and local cache cleanup. |

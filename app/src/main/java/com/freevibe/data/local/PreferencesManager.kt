@@ -211,6 +211,10 @@ class PreferencesManager @Inject constructor(
         Keys.WIKIMEDIA_PROVIDER_ENABLED,
         providerCapability(ContentSource.WIKIMEDIA).enabledByDefault,
     )
+    val nasaProviderEnabled: Flow<Boolean> = get(
+        Keys.NASA_PROVIDER_ENABLED,
+        providerCapability(ContentSource.NASA).enabledByDefault,
+    )
     val pexelsProviderEnabled: Flow<Boolean> = get(
         Keys.PEXELS_PROVIDER_ENABLED,
         providerCapability(ContentSource.PEXELS).enabledByDefault,
@@ -269,6 +273,7 @@ class PreferencesManager @Inject constructor(
     suspend fun setWallhavenProviderEnabled(enabled: Boolean) = set(Keys.WALLHAVEN_PROVIDER_ENABLED, enabled)
     suspend fun setBingProviderEnabled(enabled: Boolean) = set(Keys.BING_PROVIDER_ENABLED, enabled)
     suspend fun setWikimediaProviderEnabled(enabled: Boolean) = set(Keys.WIKIMEDIA_PROVIDER_ENABLED, enabled)
+    suspend fun setNasaProviderEnabled(enabled: Boolean) = set(Keys.NASA_PROVIDER_ENABLED, enabled)
     suspend fun setPexelsProviderEnabled(enabled: Boolean) = set(Keys.PEXELS_PROVIDER_ENABLED, enabled)
     suspend fun setPixabayProviderEnabled(enabled: Boolean) = set(Keys.PIXABAY_PROVIDER_ENABLED, enabled)
     suspend fun setCommunityProviderEnabled(enabled: Boolean) {
@@ -661,12 +666,14 @@ class PreferencesManager @Inject constructor(
             bingProviderEnabled,
             youtubeProviderEnabled,
             communityProviderEnabled,
-        ) { wallhaven, bing, youtube, community ->
+            nasaProviderEnabled,
+        ) { wallhaven, bing, youtube, community, nasa ->
             mapOf(
                 ContentSource.WALLHAVEN to wallhaven,
                 ContentSource.BING to bing,
                 ContentSource.YOUTUBE to youtube,
                 ContentSource.COMMUNITY to community,
+                ContentSource.NASA to nasa,
             )
         },
         combine(
@@ -1078,6 +1085,7 @@ class PreferencesManager @Inject constructor(
         val WALLHAVEN_PROVIDER_ENABLED = booleanPreferencesKey("wallhaven_provider_enabled")
         val BING_PROVIDER_ENABLED = booleanPreferencesKey("bing_provider_enabled")
         val WIKIMEDIA_PROVIDER_ENABLED = booleanPreferencesKey("wikimedia_provider_enabled")
+        val NASA_PROVIDER_ENABLED = booleanPreferencesKey("nasa_provider_enabled")
         val PEXELS_PROVIDER_ENABLED = booleanPreferencesKey("pexels_provider_enabled")
         val PIXABAY_PROVIDER_ENABLED = booleanPreferencesKey("pixabay_provider_enabled")
         val COMMUNITY_PROVIDER_ENABLED = booleanPreferencesKey("community_provider_enabled")

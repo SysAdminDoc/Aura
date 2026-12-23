@@ -24,7 +24,9 @@ import com.freevibe.data.remote.wallhaven.WallhavenMeta
 import com.freevibe.data.remote.wallhaven.WallhavenSearchResponse
 import com.freevibe.data.remote.wallhaven.WallhavenThumbs
 import com.freevibe.data.remote.wallhaven.WallhavenWallpaper
+import com.freevibe.service.ScriptedHttp
 import com.freevibe.service.SourceMetrics
+import com.freevibe.service.answer
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -42,8 +44,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.moshi.MoshiConverterFactory
 import java.net.ConnectException
 import java.net.UnknownHostException
+import kotlin.random.Random
 
 class WallpaperRepositoryTest {
 
@@ -64,6 +69,80 @@ class WallpaperRepositoryTest {
 
         coVerify(exactly = 0) { commons.getPictures(any(), any()) }
         coVerify(exactly = 0) { potd.getFeatured(any(), any(), any()) }
+    }
+
+    @Test
+    fun `NASA's picture of the day comes from its new feed without a key`() = runTest {
+        val http = ScriptedHttp().apply { enqueue { it.answer(200, nasaRecording()) } }
+        val cache = mockk<WallpaperCacheManager>(relaxed = true) {
+            coEvery { getCached(any(), any()) } returns null
+        }
+
+        val picture = wallpaperRepository(nasaApodApi = nasaApi(http), cacheManager = cache).getNasaApod()
+
+        assertEquals("nasa_apod_2026-12-23", picture?.id)
+        val asked = http.requests.single().url
+        assertEquals("science.nasa.gov", asked.host)
+        assertEquals("1", asked.queryParameter("page"))
+        assertNull(asked.queryParameter("api_key"))
+    }
+
+    @Test
+    fun `NASA's videos are left out and the credit and page link are kept`() = runTest {
+        val http = ScriptedHttp().apply { enqueue { it.answer(200, nasaRecording()) } }
+
+        val pictures = wallpaperRepository(nasaApodApi = nasaApi(http)).getNasaApodRandom().items
+
+        assertEquals(
+            listOf("nasa_apod_2026-12-23", "nasa_apod_2026-12-21", "nasa_apod_2026-01-07", "nasa_apod_2026-01-06"),
+            pictures.map { it.id },
+        )
+        assertEquals(
+            listOf(
+                "Beman Astrophotography",
+                "Michele Hernandez Bayliss",
+                "Saverio Ferretti",
+                "NASA / JPL-Caltech / SwRI / MSSS; Processing & License: Thomas Thomopoulos",
+            ),
+            pictures.map { it.uploaderName },
+        )
+        assertEquals(
+            "https://science.nasa.gov/image-article/apod-2026-december-21-ngc-1365-the-great-barred-spiral-galaxy/",
+            pictures[1].sourcePageUrl,
+        )
+        val resized = "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december"
+        assertEquals("$resized/SNR_G1562_57.png?w=640", pictures[0].thumbnailUrl)
+        assertEquals("$resized/NGC1365_Bayliss.jpg?w=960", pictures[1].thumbnailUrl)
+        assertEquals(
+            "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/NGC1365_Bayliss.jpg",
+            pictures[1].fullUrl,
+        )
+    }
+
+    @Test
+    fun `NASA's past picks draw from well over a thousand entries`() = runTest {
+        val pages = mutableListOf<Int>()
+        val nasa = mockk<NasaApodApi> { coEvery { getEntries(capture(pages), any(), any()) } returns emptyList() }
+        val repository = wallpaperRepository(nasaApodApi = nasa)
+        val random = Random(7)
+
+        repeat(500) { repository.getNasaApodRandom(random) }
+
+        assertTrue(pages.distinct().size * NasaApodApi.PAGE_SIZE >= 1_000)
+        assertTrue("page 1 is today's", pages.all { it in 2..NasaApodApi.HISTORY_PAGES })
+    }
+
+    @Test
+    fun `NASA is asked for nothing while its switch is off`() = runTest {
+        val nasa = mockk<NasaApodApi>()
+        val metrics = SourceMetrics()
+        val repository = wallpaperRepository(nasaApodApi = nasa, sourceMetrics = metrics, nasaProviderEnabled = false)
+
+        assertNull(repository.getNasaApod())
+        assertTrue(repository.getNasaApodRandom().items.isEmpty())
+
+        coVerify(exactly = 0) { nasa.getEntries(any(), any(), any()) }
+        assertEquals(2L, metrics.snapshot("nasa_apod")?.disabledCount)
     }
 
     @Test
@@ -518,6 +597,17 @@ class WallpaperRepositoryTest {
         assertEquals("cooled lava", wallhavenWords("cooled lava"))
     }
 
+    /** Five entries saved from science.nasa.gov on 2026-12-23: a video among pictures, old credit labels included. */
+    private fun nasaRecording(): ByteArray =
+        checkNotNull(javaClass.getResourceAsStream("/nasa/apod-basic.json")).use { it.readBytes() }
+
+    private fun nasaApi(http: ScriptedHttp): NasaApodApi = Retrofit.Builder()
+        .baseUrl(NasaApodApi.BASE_URL)
+        .client(http.client())
+        .addConverterFactory(MoshiConverterFactory.create())
+        .build()
+        .create(NasaApodApi::class.java)
+
     private fun quietCommons(): CommonsRepository = mockk {
         coEvery { getPictures(any(), any()) } returns SearchResult(emptyList(), 0, 1, false)
     }
@@ -536,6 +626,7 @@ class WallpaperRepositoryTest {
         wallhavenProviderEnabled: Boolean = true,
         bingProviderEnabled: Boolean = true,
         wikimediaProviderEnabled: Boolean = true,
+        nasaProviderEnabled: Boolean = true,
         pexelsProviderEnabled: Boolean = true,
         pixabayProviderEnabled: Boolean = true,
         pexelsApiKey: String = "",
@@ -545,6 +636,7 @@ class WallpaperRepositoryTest {
         every { prefs.wallhavenProviderEnabled } returns flowOf(wallhavenProviderEnabled)
         every { prefs.bingProviderEnabled } returns flowOf(bingProviderEnabled)
         every { prefs.wikimediaProviderEnabled } returns flowOf(wikimediaProviderEnabled)
+        every { prefs.nasaProviderEnabled } returns flowOf(nasaProviderEnabled)
         every { prefs.pexelsProviderEnabled } returns flowOf(pexelsProviderEnabled)
         every { prefs.pixabayProviderEnabled } returns flowOf(pixabayProviderEnabled)
         every { prefs.providerSetup } returns flowOf(

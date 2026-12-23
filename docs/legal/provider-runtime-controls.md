@@ -14,7 +14,7 @@ runtime-control row.
 | Wikimedia Commons | Covered | Settings exposes a Wikimedia Commons provider-enabled flag. | Disabled mode skips Wikimedia list and Picture of the Day calls, returns empty source results, and records disabled diagnostics; saved rows keep attribution. | None. |
 | Internet Archive | Covered | Removed active feed. | New sound feeds do not request Internet Archive; old saved records can still render. | None. |
 | Reddit | Covered | No active repository path. | New feeds do not request Reddit, and requests to reddit.com are refused. Saved items still open, apply and export, and their files load from redd.it. | None. |
-| NASA | Covered | Discover can request the daily APOD and a small historical selection through the shared secondary-source budget. | It is skipped when secondary discovery is disabled or the provider is unavailable; saved rows keep attribution. | None. |
+| NASA | Covered | Settings exposes a NASA provider-enabled flag. Discover asks science.nasa.gov for the daily picture and a handful of past ones inside the shared secondary-source budget. | Disabled mode asks NASA for nothing and records disabled diagnostics; saved rows keep attribution. | None. |
 | Freesound | Covered | No active browsing tab uses Freesound; any old stored key is deleted at startup. | New sound browsing uses YouTube/community/bundled paths; saved records keep attribution. | None. |
 | Jamendo | Covered | No active repository path. | New feeds do not request Jamendo; saved legacy rows can remain visible. | None. |
 | Audius | Covered | No active browsing tab uses Audius. | New feeds do not request Audius; saved legacy rows can remain visible. | None. |

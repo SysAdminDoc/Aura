@@ -204,7 +204,7 @@
       "health": "NETWORKED",
       "requiresAttribution": true,
       "enabledByDefault": true,
-      "killSwitchKey": null,
+      "killSwitchKey": "nasa_provider_enabled",
       "endpointIds": ["nasa-apod"]
     },
     {

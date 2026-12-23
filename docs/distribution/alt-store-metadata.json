@@ -269,7 +269,7 @@
     },
     {
       "id": "nasa-apod",
-      "disclosure": "NASA Astronomy Picture of the Day discovery provider using api.nasa.gov metadata and NASA source pages."
+      "disclosure": "NASA Astronomy Picture of the Day discovery provider using NASA's public science.nasa.gov feed, with a toggle in Settings."
     },
     {
       "id": "wikimedia-potd",

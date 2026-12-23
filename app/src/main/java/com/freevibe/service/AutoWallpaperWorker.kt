@@ -483,6 +483,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
         ContentSource.WALLHAVEN -> prefs.wallhavenProviderEnabled.first()
         ContentSource.BING -> prefs.bingProviderEnabled.first()
         ContentSource.WIKIMEDIA -> prefs.wikimediaProviderEnabled.first()
+        ContentSource.NASA -> prefs.nasaProviderEnabled.first()
         ContentSource.PIXABAY -> prefs.pixabayProviderEnabled.first()
         ContentSource.PEXELS -> prefs.pexelsProviderEnabled.first()
         ContentSource.SELF_HOSTED -> prefs.ownSourcesEnabled.first()

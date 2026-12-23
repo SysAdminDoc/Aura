@@ -120,9 +120,9 @@ val providerDisclosures = listOf(
         termsUrl = "https://www.nasa.gov/nasa-brand-center/images-and-media/",
         licenseSummary = "NASA media guidelines; some images have third-party copyright",
         attribution = "Keep NASA APOD source links and photographer credit lines.",
-        cachePolicy = "Cache daily image; random historical images cached per session.",
+        cachePolicy = "Cache the daily picture; past picks are not kept between refreshes.",
         userActions = "Browse, save, apply, download.",
-        storeDisclosure = "Astronomy Picture of the Day from NASA public API.",
+        storeDisclosure = "Astronomy Picture of the Day from NASA's public science.nasa.gov feed.",
     ),
     ProviderDisclosure(
         source = ContentSource.FREESOUND,
@@ -387,8 +387,8 @@ val providerRuntimeControls = listOf(
         source = ContentSource.NASA,
         surfaces = "Discover feed (daily APOD + random historical), detail screen, favorites.",
         status = ProviderRuntimeControlStatus.COVERED,
-        currentControl = "APOD fetched via api.nasa.gov with DEMO_KEY; cached per session.",
-        disabledBehavior = "Discover omits APOD card; saved NASA records keep source attribution.",
+        currentControl = "Settings exposes a NASA provider-enabled flag; pictures come from science.nasa.gov without a key.",
+        disabledBehavior = "Disabled mode asks NASA for nothing and records disabled diagnostics; saved NASA records keep source attribution.",
         followUp = "None.",
     ),
     ProviderRuntimeControl(

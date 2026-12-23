@@ -443,6 +443,7 @@ fun SettingsScreen(
                 generatedContentDisclosureAccepted = generatedContentDisclosureAccepted,
                 wallhavenProviderEnabled = wallhavenProviderEnabled,
                 wikimediaProviderEnabled = wikimediaProviderEnabled,
+                nasaProviderEnabled = nasaProviderEnabled,
                 pexelsProviderEnabled = pexelsProviderEnabled,
                 pixabayProviderEnabled = pixabayProviderEnabled,
                 showSketchyContent = showSketchyContent,

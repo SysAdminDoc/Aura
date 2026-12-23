@@ -298,7 +298,7 @@ val providerCapabilities: List<ProviderCapability> = listOf(
         health = ProviderHealth.NETWORKED,
         requiresAttribution = true,
         enabledByDefault = true,
-        killSwitchKey = null,
+        killSwitchKey = "nasa_provider_enabled",
         endpointIds = setOf("nasa-apod"),
     ),
     legacy(ContentSource.FREESOUND, ProviderMediaType.SOUND),

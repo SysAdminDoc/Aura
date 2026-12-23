@@ -117,6 +117,7 @@ internal class SettingsMediaDelegate(
     val generatedContentDisclosureAccepted = prefs.generatedContentDisclosureAccepted.stateIn(scope, sharing, false)
     val wallhavenProviderEnabled = prefs.wallhavenProviderEnabled.stateIn(scope, sharing, true)
     val wikimediaProviderEnabled = prefs.wikimediaProviderEnabled.stateIn(scope, sharing, true)
+    val nasaProviderEnabled = prefs.nasaProviderEnabled.stateIn(scope, sharing, true)
     val bingProviderEnabled = prefs.bingProviderEnabled.stateIn(scope, sharing, true)
     val pexelsProviderEnabled = prefs.pexelsProviderEnabled.stateIn(scope, sharing, true)
     val pixabayProviderEnabled = prefs.pixabayProviderEnabled.stateIn(scope, sharing, true)
@@ -223,6 +224,7 @@ internal class SettingsMediaDelegate(
     fun retryProviderCredentials() = prefs.retryProviderCredentials()
     fun setWallhavenProviderEnabled(enabled: Boolean) = scope.launch { prefs.setWallhavenProviderEnabled(enabled) }
     fun setWikimediaProviderEnabled(enabled: Boolean) = scope.launch { prefs.setWikimediaProviderEnabled(enabled) }
+    fun setNasaProviderEnabled(enabled: Boolean) = scope.launch { prefs.setNasaProviderEnabled(enabled) }
     fun setBingProviderEnabled(enabled: Boolean) = scope.launch { prefs.setBingProviderEnabled(enabled) }
     fun setPexelsProviderEnabled(enabled: Boolean) = scope.launch { prefs.setPexelsProviderEnabled(enabled) }
     fun setPixabayProviderEnabled(enabled: Boolean) = scope.launch { prefs.setPixabayProviderEnabled(enabled) }

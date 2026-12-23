@@ -6,42 +6,36 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 
 /**
- * NASA Astronomy Picture of the Day (APOD) API.
- * No auth required — uses the public DEMO_KEY by default (30 req/hour, 50/day).
- * Callers should cache aggressively since the image changes at most once per day.
+ * NASA's Astronomy Picture of the Day, newest first, from the feed behind science.nasa.gov.
+ * It needs no key. The old api.nasa.gov endpoint stopped answering in 2026.
  */
 interface NasaApodApi {
 
-    @GET("planetary/apod")
-    suspend fun getApod(
-        @Query("api_key") apiKey: String = DEFAULT_KEY,
-        @Query("date") date: String? = null,
-        @Query("count") count: Int? = null,
-        @Query("thumbs") thumbs: Boolean = true,
-    ): NasaApodResponse
-
-    @GET("planetary/apod")
-    suspend fun getApodList(
-        @Query("api_key") apiKey: String = DEFAULT_KEY,
-        @Query("count") count: Int = 10,
-        @Query("thumbs") thumbs: Boolean = true,
-    ): List<NasaApodResponse>
+    /** [fields] keeps the article text out of the answer, which is most of its size. */
+    @GET("wp-json/wp/v2/apod-basic")
+    suspend fun getEntries(
+        @Query("page") page: Int = 1,
+        @Query("per_page") perPage: Int = PAGE_SIZE,
+        @Query("_fields") fields: String = FIELDS,
+    ): List<NasaApodEntry>
 
     companion object {
-        const val BASE_URL = "https://api.nasa.gov/"
-        const val DEFAULT_KEY = "DEMO_KEY"
+        const val BASE_URL = "https://science.nasa.gov/"
+        const val PAGE_SIZE = 5
+
+        /** Past picks come from the newest 2,000 entries, which are all full-size pictures. */
+        const val HISTORY_PAGES = 400
+        private const val FIELDS = "date,title,permalink,media_type,copyright,hdurl"
     }
 }
 
 @JsonClass(generateAdapter = true)
-data class NasaApodResponse(
+data class NasaApodEntry(
     @Json(name = "date") val date: String = "",
-    @Json(name = "title") val title: String = "",
-    @Json(name = "explanation") val explanation: String = "",
-    @Json(name = "url") val url: String = "",
-    @Json(name = "hdurl") val hdUrl: String? = null,
-    @Json(name = "thumbnail_url") val thumbnailUrl: String? = null,
-    @Json(name = "media_type") val mediaType: String = "image",
+    @Json(name = "title") val title: String? = null,
+    @Json(name = "permalink") val permalink: String? = null,
+    @Json(name = "media_type") val mediaType: String? = null,
+    /** HTML, sometimes with its own "Image Credit & Copyright:" label in front. */
     @Json(name = "copyright") val copyright: String? = null,
-    @Json(name = "service_version") val serviceVersion: String = "",
+    @Json(name = "hdurl") val hdUrl: String? = null,
 )

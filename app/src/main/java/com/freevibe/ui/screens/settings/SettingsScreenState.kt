@@ -127,6 +127,7 @@ internal data class SettingsScreenState(
     val generatedContentDisclosureAccepted: Boolean,
     val wallhavenProviderEnabled: Boolean,
     val wikimediaProviderEnabled: Boolean,
+    val nasaProviderEnabled: Boolean,
     val bingProviderEnabled: Boolean,
     val pexelsProviderEnabled: Boolean,
     val pixabayProviderEnabled: Boolean,
@@ -255,6 +256,7 @@ internal fun rememberSettingsScreenState(
     val generatedContentDisclosureAccepted by viewModel.generatedContentDisclosureAccepted.collectAsStateWithLifecycle()
     val wallhavenProviderEnabled by viewModel.wallhavenProviderEnabled.collectAsStateWithLifecycle()
     val wikimediaProviderEnabled by viewModel.wikimediaProviderEnabled.collectAsStateWithLifecycle()
+    val nasaProviderEnabled by viewModel.nasaProviderEnabled.collectAsStateWithLifecycle()
     val bingProviderEnabled by viewModel.bingProviderEnabled.collectAsStateWithLifecycle()
     val pexelsProviderEnabled by viewModel.pexelsProviderEnabled.collectAsStateWithLifecycle()
     val pixabayProviderEnabled by viewModel.pixabayProviderEnabled.collectAsStateWithLifecycle()
@@ -383,6 +385,7 @@ internal fun rememberSettingsScreenState(
         generatedContentDisclosureAccepted = generatedContentDisclosureAccepted,
         wallhavenProviderEnabled = wallhavenProviderEnabled,
         wikimediaProviderEnabled = wikimediaProviderEnabled,
+        nasaProviderEnabled = nasaProviderEnabled,
         bingProviderEnabled = bingProviderEnabled,
         pexelsProviderEnabled = pexelsProviderEnabled,
         pixabayProviderEnabled = pixabayProviderEnabled,

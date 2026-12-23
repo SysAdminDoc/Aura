@@ -182,7 +182,7 @@ val providerNetworkPolicies = listOf(
         timeoutPolicy = "OkHttp connect/read/write timeouts",
         backoffPolicy = "degraded-source cooldown after repeated failures",
         cacheFallbackPolicy = "six-hour APOD cache with saved-item fallback",
-        disabledBehavior = "temporary failures skip the APOD enhancement; saved items remain",
+        disabledBehavior = "disabled mode asks NASA for nothing, and temporary failures skip its pictures; saved items remain",
         quotaSummary = "One APOD request per Discover refresh; random history requests stay inside the secondary-source budget.",
     ),
     legacyProviderNetworkPolicy(

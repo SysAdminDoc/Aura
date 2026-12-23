@@ -272,10 +272,10 @@
     },
     {
       "endpointId": "nasa-apod",
-      "dataTypes": ["Date parameters", "Provider response metadata", "Provider API key"],
+      "dataTypes": ["Page numbers", "Provider response metadata"],
       "collectionStatus": "featureDependentCollection",
       "sharingStatus": "sharedWithSelectedProviders",
-      "userControl": "Wallpaper source/provider controls and local cache cleanup.",
+      "userControl": "NASA provider toggle and local cache cleanup.",
       "retention": "Returned APOD metadata and source URLs can be cached as wallpaper metadata.",
       "deletionPath": "Clear caches, remove downloads/favorites, disable the provider path, or clear app data."
     },

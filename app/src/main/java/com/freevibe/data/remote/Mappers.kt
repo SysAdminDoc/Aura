@@ -4,7 +4,7 @@ import com.freevibe.data.model.*
 import com.freevibe.data.remote.bing.BingDailyApi
 import com.freevibe.data.remote.bing.BingImage
 import com.freevibe.data.remote.lemmy.LemmyPostView
-import com.freevibe.data.remote.nasa.NasaApodResponse
+import com.freevibe.data.remote.nasa.NasaApodEntry
 import com.freevibe.data.remote.pixabay.PixabayPhoto
 import com.freevibe.data.remote.wallhaven.WallhavenWallpaper
 import com.freevibe.data.remote.wikimedia.COMMONS_FULL_WIDTH
@@ -51,21 +51,42 @@ fun BingImage.toWallpaper(bingBaseUrl: String = BingDailyApi.BASE_URL) = Wallpap
 
 // -- NASA APOD -> Wallpaper --
 
-fun NasaApodResponse.toWallpaper(): Wallpaper? {
-    if (mediaType != "image") return null
-    val imageUrl = hdUrl ?: url
-    if (imageUrl.isBlank()) return null
+private const val NASA_FILE_PATH = "/content/dam/science/"
+private const val NASA_RESIZED_PATH = "/dynamicimage/assets/science/"
+private const val NASA_THUMBNAIL_WIDTH = 960
+
+/** A resized PNG stays a PNG, so it gets a smaller width to keep the download reasonable. */
+private const val NASA_PNG_THUMBNAIL_WIDTH = 640
+private const val NASA_CREDIT_LENGTH = 200
+private val NASA_CREDIT_LABEL = Regex("""^[\w ]{0,20}Credits?\b[^:]{0,40}:\s*""", RegexOption.IGNORE_CASE)
+
+private val SPACE_BEFORE_PUNCTUATION = Regex("""\s+([,;:])""")
+
+/** Null on the days NASA posts a video. */
+fun NasaApodEntry.toWallpaper(): Wallpaper? {
+    val imageUrl = hdUrl.orEmpty()
+    if (mediaType != "image" || imageUrl.isBlank()) return null
+    val width = if (imageUrl.endsWith(".png", ignoreCase = true)) NASA_PNG_THUMBNAIL_WIDTH else NASA_THUMBNAIL_WIDTH
     return Wallpaper(
         id = "nasa_apod_$date",
         source = ContentSource.NASA,
-        thumbnailUrl = thumbnailUrl ?: url,
+        thumbnailUrl = if (NASA_FILE_PATH in imageUrl) {
+            imageUrl.replace(NASA_FILE_PATH, NASA_RESIZED_PATH) + "?w=$width"
+        } else {
+            imageUrl
+        },
         fullUrl = imageUrl,
         width = 0,
         height = 0,
         category = "astronomy",
         tags = listOf("nasa", "apod", "astronomy", "space"),
-        sourcePageUrl = "https://apod.nasa.gov/apod/ap${date.replace("-", "").drop(2)}.html",
-        uploaderName = copyright?.trim() ?: "NASA",
+        sourcePageUrl = permalink?.takeIf { it.isNotBlank() }
+            ?: "https://apod.nasa.gov/apod/ap${date.replace("-", "").drop(2)}.html",
+        uploaderName = plainText(copyright.orEmpty())
+            .replace(NASA_CREDIT_LABEL, "")
+            .replace(SPACE_BEFORE_PUNCTUATION, "$1")
+            .take(NASA_CREDIT_LENGTH)
+            .ifBlank { "NASA" },
     )
 }
 

@@ -1756,6 +1756,9 @@
     <string name="settings_services_wikimedia_enable_title">Enable Wikimedia Commons source</string>
     <string name="settings_services_wikimedia_on_subtitle">Shows Commons featured pictures and the picture of the day, and answers searches by subject</string>
     <string name="settings_services_wikimedia_off_subtitle">Hides Commons pictures and sends Wikimedia no new requests</string>
+    <string name="settings_services_nasa_enable_title">Enable NASA source</string>
+    <string name="settings_services_nasa_on_subtitle">Shows NASA\'s astronomy picture of the day and past picks</string>
+    <string name="settings_services_nasa_off_subtitle">Hides NASA pictures and sends NASA no new requests</string>
     <string name="settings_services_wallhaven_key_title">Wallhaven API Key</string>
     <string name="settings_services_wallhaven_key_subtitle">Optional: higher limits + NSFW (wallhaven.cc/settings)</string>
     <string name="settings_services_provider_key_storage_warning_title">Provider key storage needs attention</string>

@@ -35,6 +35,7 @@ import java.util.Locale
 import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.random.Random
 
 internal fun mergeDiscoverResults(
     results: List<SearchResult<Wallpaper>?>,
@@ -240,6 +241,7 @@ class WallpaperRepository @Inject constructor(
     private suspend fun wallhavenProviderEnabled(): Boolean = prefs.wallhavenProviderEnabled.first()
     private suspend fun bingProviderEnabled(): Boolean = prefs.bingProviderEnabled.first()
     private suspend fun wikimediaProviderEnabled(): Boolean = prefs.wikimediaProviderEnabled.first()
+    private suspend fun nasaProviderEnabled(): Boolean = prefs.nasaProviderEnabled.first()
     private suspend fun pixabayProviderEnabled(): Boolean = prefs.pixabayProviderEnabled.first()
     private suspend fun pexelsProviderEnabled(): Boolean = prefs.pexelsProviderEnabled.first()
 
@@ -478,14 +480,19 @@ class WallpaperRepository @Inject constructor(
         }
     }
 
+    // -- NASA picture of the day --
+
+    /** The newest picture. On a day with a video that's the day before's. */
     suspend fun getNasaApod(): Wallpaper? {
+        if (!nasaProviderEnabled()) {
+            sourceMetrics.recordDisabled(SOURCE_APOD)
+            return null
+        }
         return try {
             sourceMetrics.measure(SOURCE_APOD) {
                 val cached = cacheManager.getCached("nasa_apod_today", ContentSource.NASA)
                 if (!cached.isNullOrEmpty()) return@measure cached.first()
-                val response = withTimeoutOrNull(8_000L) { nasaApodApi.getApod() }
-                    ?: throw SocketTimeoutException("NASA APOD request timed out")
-                val wallpaper = response.toWallpaper() ?: return@measure null
+                val wallpaper = nasaPictures(page = 1).firstOrNull() ?: return@measure null
                 cacheManager.cache("nasa_apod_today", listOf(wallpaper))
                 wallpaper
             }
@@ -495,12 +502,15 @@ class WallpaperRepository @Inject constructor(
         }
     }
 
-    suspend fun getNasaApodRandom(count: Int = 10): SearchResult<Wallpaper> {
+    /** A handful of past pictures from a random spot in NASA's archive. */
+    suspend fun getNasaApodRandom(random: Random = Random.Default): SearchResult<Wallpaper> {
+        if (!nasaProviderEnabled()) {
+            sourceMetrics.recordDisabled(SOURCE_APOD)
+            return emptySourceResult(1)
+        }
         return try {
             sourceMetrics.measure(SOURCE_APOD) {
-                val responses = withTimeoutOrNull(8_000L) { nasaApodApi.getApodList(count = count) }
-                    ?: throw SocketTimeoutException("NASA APOD request timed out")
-                val wallpapers = responses.mapNotNull { it.toWallpaper() }
+                val wallpapers = nasaPictures(page = random.nextInt(2, NasaApodApi.HISTORY_PAGES + 1))
                 SearchResult(
                     items = wallpapers,
                     totalCount = wallpapers.size,
@@ -512,6 +522,12 @@ class WallpaperRepository @Inject constructor(
             if (e is CancellationException) throw e
             emptySourceResult(1)
         }
+    }
+
+    private suspend fun nasaPictures(page: Int): List<Wallpaper> {
+        val entries = withTimeoutOrNull(8_000L) { nasaApodApi.getEntries(page = page) }
+            ?: throw SocketTimeoutException("NASA APOD request timed out")
+        return entries.mapNotNull { it.toWallpaper() }
     }
 
     // -- Wikimedia Commons --
@@ -771,7 +787,7 @@ class WallpaperRepository @Inject constructor(
                                 SearchResult(listOf(it), 1, 1, false)
                             }
                         } else {
-                            loadSourceSafely(failures::add) { getNasaApodRandom(count = 5) }
+                            loadSourceSafely(failures::add) { getNasaApodRandom() }
                         }
                     },
                     async {

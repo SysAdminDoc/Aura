@@ -210,6 +210,7 @@ class SettingsViewModel @Inject constructor(
     val generatedContentDisclosureAccepted get() = media.generatedContentDisclosureAccepted
     val wallhavenProviderEnabled get() = media.wallhavenProviderEnabled
     val wikimediaProviderEnabled get() = media.wikimediaProviderEnabled
+    val nasaProviderEnabled get() = media.nasaProviderEnabled
     val bingProviderEnabled get() = media.bingProviderEnabled
     val pexelsProviderEnabled get() = media.pexelsProviderEnabled
     val pixabayProviderEnabled get() = media.pixabayProviderEnabled
@@ -378,6 +379,7 @@ class SettingsViewModel @Inject constructor(
     fun retryProviderCredentials() = media.retryProviderCredentials()
     fun setWallhavenProviderEnabled(enabled: Boolean) = media.setWallhavenProviderEnabled(enabled)
     fun setWikimediaProviderEnabled(enabled: Boolean) = media.setWikimediaProviderEnabled(enabled)
+    fun setNasaProviderEnabled(enabled: Boolean) = media.setNasaProviderEnabled(enabled)
     fun setBingProviderEnabled(enabled: Boolean) = media.setBingProviderEnabled(enabled)
     fun setPexelsProviderEnabled(enabled: Boolean) = media.setPexelsProviderEnabled(enabled)
     fun setPixabayProviderEnabled(enabled: Boolean) = media.setPixabayProviderEnabled(enabled)
