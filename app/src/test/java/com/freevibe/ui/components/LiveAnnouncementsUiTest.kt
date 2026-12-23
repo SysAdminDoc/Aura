@@ -145,6 +145,15 @@ class LiveAnnouncementsUiTest {
 
         change { loading = false }
         composeRule.onNodeWithTag(STATUS).assertContentDescriptionEquals("Feed loaded")
+
+        // It isn't left behind as a stop for whoever swipes past the list later.
+        composeRule.mainClock.advanceTimeBy(STATUS_LINGER_MS + 100)
+        composeRule.onNodeWithTag(STATUS).assert(polite).assert(nothingToSay)
+
+        change { loading = true }
+        composeRule.onNodeWithTag(STATUS).assertContentDescriptionEquals("Loading feed")
+        change { loading = false }
+        composeRule.onNodeWithTag(STATUS).assertContentDescriptionEquals("Feed loaded")
     }
 
     @Test
@@ -257,6 +266,9 @@ class LiveAnnouncementsUiTest {
 
         change { playing = false }
         composeRule.onNodeWithTag(STATUS).assertContentDescriptionEquals("Preview stopped")
+
+        composeRule.mainClock.advanceTimeBy(STATUS_LINGER_MS + 100)
+        composeRule.onNodeWithTag(STATUS).assert(polite).assert(nothingToSay)
     }
 
     @Test

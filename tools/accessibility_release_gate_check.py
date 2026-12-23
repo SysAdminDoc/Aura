@@ -67,6 +67,7 @@ def large_enough_scale(value: Any, minimum: float) -> bool:
 REQUIRED_EXECUTED_SURFACES = {
     "wallpapers-grid",
     "wallpapers-offline",
+    "sounds-feed",
     "sounds-detail",
     "settings-diagnostics",
     "video-wallpapers",
@@ -78,6 +79,7 @@ REQUIRED_EXECUTED_SURFACES = {
 REQUIRED_LIVE_REGION_SURFACES = {
     "wallpapers-grid",
     "wallpapers-offline",
+    "sounds-feed",
     "sounds-detail",
     "video-wallpapers",
     "wallpaper-editor",
@@ -87,7 +89,7 @@ LIVE_REGION_TEST_TERMS = (
     "LiveRegionMode.Polite",
     "in asyncScenarios",
 )
-ASYNC_SCENARIOS_RE = re.compile(r"asyncScenarios\s*=\s*setOf\((.*?)\)", re.DOTALL)
+ASYNC_SCENARIOS_RE = re.compile(r"asyncScenarios\s*=\s*mapOf\((.*?)\)", re.DOTALL)
 SCENARIO_NAME_RE = re.compile(r"ProductionRouteScenario\.(\w+)")
 
 PRODUCTION_ROUTE_SOURCE = "app/src/main/java/com/freevibe/ui/qa/ProductionRouteState.kt"
@@ -222,7 +224,7 @@ def validate_live_region_coverage(
             raise AccessibilityReleaseGateError(f"{test_path} missing live region assertion term: {term}")
     declared = ASYNC_SCENARIOS_RE.search(test_text)
     if not declared:
-        raise AccessibilityReleaseGateError(f"{test_path} declares no asyncScenarios set")
+        raise AccessibilityReleaseGateError(f"{test_path} declares no asyncScenarios map")
     asserted = set(SCENARIO_NAME_RE.findall(declared.group(1)))
     for row in executed_rows:
         if not row["liveRegion"]:

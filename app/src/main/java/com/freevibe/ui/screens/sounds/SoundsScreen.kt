@@ -965,7 +965,7 @@ private fun SoundModeBar(
 // -- Sounds List --
 
 @Composable
-private fun SoundsList(
+internal fun SoundsList(
     sounds: List<Sound>,
     selectedTab: SoundTab,
     query: String,

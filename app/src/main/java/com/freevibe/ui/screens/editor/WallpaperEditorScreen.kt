@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,6 +58,7 @@ import com.freevibe.ui.components.AuraSnackbarHost
 import com.freevibe.ui.components.AuraStatusBanner
 import com.freevibe.ui.components.AuraStateAction
 import com.freevibe.ui.components.AuraStateCard
+import com.freevibe.ui.components.EDITOR_LOADING_TAG
 import com.freevibe.ui.components.politeAnnouncement
 import com.freevibe.ui.launchLiveWallpaperPicker
 import com.freevibe.ui.liveWallpaperBlock
@@ -287,7 +289,7 @@ fun WallpaperEditorScreen(
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(stringResource(R.string.editor_wallpaper_loading_image), color = Color.White.copy(alpha = 0.6f),
-                                modifier = Modifier.politeAnnouncement(),
+                                modifier = Modifier.testTag(EDITOR_LOADING_TAG).politeAnnouncement(),
                                 style = MaterialTheme.typography.labelSmall)
                         }
                     }

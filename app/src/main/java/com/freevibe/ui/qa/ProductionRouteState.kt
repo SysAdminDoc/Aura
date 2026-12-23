@@ -35,13 +35,18 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,10 +62,12 @@ import com.freevibe.data.model.ROTATION_MEDIA_VIDEO
 import com.freevibe.data.model.ROTATION_MEDIA_WALLPAPER
 import com.freevibe.data.model.RotationExclusionEntity
 import com.freevibe.data.model.WALLPAPER_PRESENTATION_FIT
-import com.freevibe.ui.components.AuraLiveStatus
+import com.freevibe.data.model.stableKey
+import com.freevibe.ui.components.AuraFeedStatus
 import com.freevibe.ui.components.AuraStatusAction
 import com.freevibe.ui.components.AuraStatusBanner
 import com.freevibe.ui.components.CompactSearchField
+import com.freevibe.ui.components.EDITOR_LOADING_TAG
 import com.freevibe.ui.components.EqualColumnsOrStack
 import com.freevibe.ui.components.FitCanvasControls
 import com.freevibe.ui.components.FitCanvasMedia
@@ -89,6 +96,8 @@ import com.freevibe.service.SoundShuffleTarget
 import com.freevibe.ui.screens.sounds.ApplyButton
 import com.freevibe.ui.screens.sounds.DetailWaveform
 import com.freevibe.ui.screens.sounds.PreviewPlaybackStatus
+import com.freevibe.ui.screens.sounds.SoundTab
+import com.freevibe.ui.screens.sounds.SoundsList
 import com.freevibe.ui.screens.videowallpapers.VideoCard
 import com.freevibe.ui.screens.videowallpapers.VideoWallpaperItem
 import com.freevibe.ui.screens.videowallpapers.rememberVideoPreviewPlayers
@@ -110,6 +119,7 @@ enum class ProductionRouteScenario(
 ) {
     WallpapersGridSuccess("wallpapers_grid_success", R.string.nav_wallpapers),
     WallpapersOfflineEmpty("wallpapers_offline_empty", R.string.wallpapers_empty_default_title),
+    SoundsFeedSuccess("sounds_feed_success", R.string.nav_sounds),
     SoundDetailReady("sound_detail_ready", R.string.nav_sounds),
     SettingsProviderDisabled("settings_provider_disabled", R.string.nav_settings),
     SettingsCredentialRecovery("settings_credential_recovery", R.string.settings_services_provider_key_reentry_title),
@@ -136,6 +146,7 @@ fun ProductionRouteState(
         when (scenario) {
             ProductionRouteScenario.WallpapersGridSuccess -> WallpapersGridState()
             ProductionRouteScenario.WallpapersOfflineEmpty -> WallpapersOfflineState()
+            ProductionRouteScenario.SoundsFeedSuccess -> SoundsFeedState()
             ProductionRouteScenario.SoundDetailReady -> SoundDetailState()
             ProductionRouteScenario.SettingsProviderDisabled -> SettingsState()
             ProductionRouteScenario.SettingsCredentialRecovery -> SettingsCredentialRecoveryState()
@@ -166,6 +177,14 @@ private fun RouteColumn(
     )
 }
 
+/** A feed's own status line after one load has landed, which is when it says it's ready. */
+@Composable
+private fun LoadedFeedStatus(loading: String, ready: String) {
+    var isLoading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { isLoading = false }
+    AuraFeedStatus(isLoading = isLoading, hasContent = true, loading = loading, ready = ready)
+}
+
 @Composable
 private fun WallpapersGridState() {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -193,7 +212,10 @@ private fun WallpapersGridState() {
                 favoriteIdentities = emptySet(),
                 onLoadMore = {},
             )
-            AuraLiveStatus(stringResource(R.string.a11y_wallpapers_loaded))
+            LoadedFeedStatus(
+                loading = stringResource(R.string.wallpapers_loading_title),
+                ready = stringResource(R.string.a11y_wallpapers_loaded),
+            )
         }
     }
 }
@@ -229,7 +251,10 @@ private fun WallpapersSearchHistoryState() {
                 favoriteIdentities = emptySet(),
                 onLoadMore = {},
             )
-            AuraLiveStatus(stringResource(R.string.a11y_wallpapers_loaded))
+            LoadedFeedStatus(
+                loading = stringResource(R.string.wallpapers_loading_title),
+                ready = stringResource(R.string.a11y_wallpapers_loaded),
+            )
         }
     }
 }
@@ -258,6 +283,53 @@ private fun WallpapersOfflineState() {
         }
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             ShimmerWallpaperGrid(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** The Sounds feed with results in and the first one playing. */
+@Composable
+private fun SoundsFeedState() {
+    val playing = PREVIEW_SOUNDS.first()
+    Column(modifier = Modifier.fillMaxSize()) {
+        RouteColumn(modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.nav_sounds), style = MaterialTheme.typography.headlineSmall)
+            CompactSearchField(
+                value = "",
+                onValueChange = {},
+                placeholder = stringResource(R.string.sounds_search_generic),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            SoundsList(
+                sounds = PREVIEW_SOUNDS,
+                selectedTab = SoundTab.RINGTONES,
+                query = "",
+                isLoading = false,
+                isRefreshing = false,
+                playingId = playing.stableKey(),
+                resolvingId = null,
+                isLoadingMore = false,
+                hasMore = false,
+                previewReadyIds = emptySet(),
+                filterKey = 0,
+                onSoundClick = {},
+                onLongPress = {},
+                onPlayClick = {},
+                onLoadMore = {},
+                playbackProgress = 0.42f,
+            )
+            LoadedFeedStatus(
+                loading = stringResource(R.string.sounds_loading_title),
+                ready = stringResource(R.string.a11y_sounds_loaded),
+            )
+            PreviewPlaybackStatus(
+                isPreparing = false,
+                isPlaying = true,
+                soundName = playing.name,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
         }
     }
 }
@@ -482,7 +554,7 @@ private fun WallpaperEditorState() {
                     CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
                     Text(
                         stringResource(R.string.editor_wallpaper_loading_image),
-                        modifier = Modifier.politeAnnouncement(),
+                        modifier = Modifier.testTag(EDITOR_LOADING_TAG).politeAnnouncement(),
                         color = Color.White,
                     )
                 }

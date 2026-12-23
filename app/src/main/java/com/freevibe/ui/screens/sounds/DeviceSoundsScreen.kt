@@ -386,6 +386,13 @@ internal fun DeviceSoundsContent(
                 }
             }
         }
+        // Last, so the list isn't drawn over it.
+        PreviewPlaybackStatus(
+            isPreparing = false,
+            isPlaying = previewingUri != null,
+            soundName = state.sounds.firstOrNull { it.uri == previewingUri }?.title,
+            modifier = Modifier.padding(padding),
+        )
     }
 }
 

@@ -53,6 +53,7 @@ import com.freevibe.service.decibelsToGain
 import com.freevibe.ui.components.AuraSnackbarHost
 import com.freevibe.ui.components.AuraStateAction
 import com.freevibe.ui.components.AuraStateCard
+import com.freevibe.ui.screens.sounds.PreviewPlaybackStatus
 import com.freevibe.ui.theme.AuraShapes
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -661,6 +662,13 @@ fun SoundEditorScreen(
                 }
             }
         }
+        // Last, so the controls aren't drawn over it.
+        PreviewPlaybackStatus(
+            isPreparing = false,
+            isPlaying = state.isPlaying,
+            soundName = state.fileName,
+            modifier = Modifier.padding(padding),
+        )
     }
 }
 

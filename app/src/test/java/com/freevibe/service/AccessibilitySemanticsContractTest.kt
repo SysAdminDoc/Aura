@@ -142,7 +142,12 @@ class AccessibilitySemanticsContractTest {
                     "R.string.editor_sound_export_to_music",
                     "onClick(label = if (state.isPlaying) pausePreviewLabel else playPreviewLabel",
                     "onClick(label = applyLabel",
+                    "PreviewPlaybackStatus(",
                 ),
+            ),
+            SemanticsRequirement(
+                path = "src/main/java/com/freevibe/ui/screens/sounds/DeviceSoundsScreen.kt",
+                tokens = listOf("PreviewPlaybackStatus("),
             ),
         )
 

@@ -600,8 +600,8 @@ class AccessibilityReleaseGateCheckTest(unittest.TestCase):
             complete_primary_matrix(repo)
             test_path = repo / GATE_TEST
             original = test_path.read_text(encoding="utf-8")
-            # The trailing comma picks the set entry and leaves the test that renders the scenario.
-            edited = original.replace("ProductionRouteScenario.SoundDetailReady,", "")
+            # The tag picks the map entry and leaves the test that renders the scenario.
+            edited = original.replace("ProductionRouteScenario.SoundDetailReady to PREVIEW_STATUS_TAG,", "")
             self.assertNotEqual(original, edited)
             test_path.write_text(edited, encoding="utf-8")
 
@@ -628,20 +628,20 @@ class AccessibilityReleaseGateCheckTest(unittest.TestCase):
 
                 self.assertIn(f"missing live region assertion term: {term}", str(ctx.exception))
 
-    def test_rejects_a_test_with_no_async_scenario_set(self) -> None:
+    def test_rejects_a_test_with_no_async_scenario_map(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = copy_required_tree(Path(tmpdir))
             complete_primary_matrix(repo)
             test_path = repo / GATE_TEST
             original = test_path.read_text(encoding="utf-8")
-            edited = original.replace("asyncScenarios = setOf(", "asyncScenarios = listOf(")
+            edited = original.replace("asyncScenarios = mapOf(", "asyncScenarios = listOf(")
             self.assertNotEqual(original, edited)
             test_path.write_text(edited, encoding="utf-8")
 
             with self.assertRaises(AccessibilityReleaseGateError) as ctx:
                 validate_accessibility_release_gate(repo, POLICY)
 
-            self.assertIn("declares no asyncScenarios set", str(ctx.exception))
+            self.assertIn("declares no asyncScenarios map", str(ctx.exception))
 
 
 def copy_file(relative_path: str, destination: Path) -> None:

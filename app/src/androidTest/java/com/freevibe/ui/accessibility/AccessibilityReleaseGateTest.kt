@@ -6,15 +6,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
+import com.freevibe.ui.components.EDITOR_LOADING_TAG
+import com.freevibe.ui.components.FEED_STATUS_TAG
+import com.freevibe.ui.components.PREVIEW_STATUS_TAG
+import com.freevibe.ui.components.STATE_MESSAGE_TAG
+import com.freevibe.ui.components.STATUS_BANNER_TAG
 import com.freevibe.ui.qa.ProductionRouteScenario
 import com.freevibe.ui.qa.ProductionRouteState
 import com.freevibe.ui.theme.FreeVibeTheme
@@ -37,17 +43,19 @@ class AccessibilityReleaseGateTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     /**
-     * Surfaces whose content loads, fails or changes while they're open. Each one has to carry a
-     * polite live region, or TalkBack has nothing to read when that happens.
+     * Surfaces whose content loads, fails or changes while they're open, each with the tag of the
+     * node that has to say so. Without that node being a polite live region, TalkBack has nothing to
+     * read when it happens. An older banner on the same screen doesn't count.
      */
-    private val asyncScenarios = setOf(
-        ProductionRouteScenario.WallpapersGridSuccess,
-        ProductionRouteScenario.WallpapersOfflineEmpty,
-        ProductionRouteScenario.SoundDetailReady,
-        ProductionRouteScenario.VideoWallpapersError,
-        ProductionRouteScenario.WallpaperEditorLoading,
-        ProductionRouteScenario.DownloadsMediaCopies,
-        ProductionRouteScenario.DownloadsMissingMedia,
+    private val asyncScenarios = mapOf(
+        ProductionRouteScenario.WallpapersGridSuccess to FEED_STATUS_TAG,
+        ProductionRouteScenario.WallpapersOfflineEmpty to STATE_MESSAGE_TAG,
+        ProductionRouteScenario.SoundsFeedSuccess to FEED_STATUS_TAG,
+        ProductionRouteScenario.SoundDetailReady to PREVIEW_STATUS_TAG,
+        ProductionRouteScenario.VideoWallpapersError to STATUS_BANNER_TAG,
+        ProductionRouteScenario.WallpaperEditorLoading to EDITOR_LOADING_TAG,
+        ProductionRouteScenario.DownloadsMediaCopies to STATUS_BANNER_TAG,
+        ProductionRouteScenario.DownloadsMissingMedia to STATUS_BANNER_TAG,
     )
 
     @Before
@@ -65,6 +73,12 @@ class AccessibilityReleaseGateTest {
     @Test
     fun wallpapersOfflineProductionStatePassesAccessibilityChecks() {
         renderScenario(ProductionRouteScenario.WallpapersOfflineEmpty, darkTheme = false)
+    }
+
+    @SdkSuppress(minSdkVersion = 34)
+    @Test
+    fun soundsFeedProductionStatePassesAccessibilityChecks() {
+        renderScenario(ProductionRouteScenario.SoundsFeedSuccess)
     }
 
     @SdkSuppress(minSdkVersion = 34)
@@ -143,10 +157,8 @@ class AccessibilityReleaseGateTest {
         composeRule.mainClock.advanceTimeBy(LIVE_REGION_SETTLE_MS)
         composeRule.onNodeWithText(composeRule.activity.getString(scenario.assertionResource)).assertExists()
         if (scenario in asyncScenarios) {
-            composeRule
-                .onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
-                .onFirst()
-                .assertExists()
+            composeRule.onNodeWithTag(asyncScenarios.getValue(scenario))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         }
         composeRule.onRoot().tryPerformAccessibilityChecks()
     }

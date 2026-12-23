@@ -25,9 +25,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import com.freevibe.ui.theme.AuraShapes
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +52,8 @@ import com.freevibe.ui.components.AuraLiveStatus
 import com.freevibe.ui.components.AuraSnackbarHost
 import com.freevibe.ui.components.AuraStateAction
 import com.freevibe.ui.components.AuraStateCard
+import com.freevibe.ui.components.PREVIEW_STATUS_TAG
+import com.freevibe.ui.components.STATUS_LINGER_MS
 import com.freevibe.ui.components.ShimmerBox
 import com.freevibe.ui.components.politeAnnouncement
 import com.freevibe.data.model.ContentSource
@@ -865,8 +869,9 @@ private fun SimilarSoundsSection(
 
 /**
  * Says when a preview is being fetched, starts or stops, for anyone who can't see the play button
- * change. It stays quiet until something has played, so opening a screen says nothing. The waveform
- * can't do this job, because its state carries a percent that moves many times a second.
+ * change. It stays quiet until something has played, so opening a screen says nothing, and goes quiet
+ * again a few seconds after a stop. The waveform can't do this job, because its state carries a
+ * percent that moves many times a second.
  */
 @Composable
 internal fun PreviewPlaybackStatus(
@@ -877,15 +882,22 @@ internal fun PreviewPlaybackStatus(
 ) {
     var hasPlayed by remember { mutableStateOf(false) }
     SideEffect { if (isPreparing || isPlaying) hasPlayed = true }
+    val stopped = hasPlayed && !isPreparing && !isPlaying
+    LaunchedEffect(stopped) {
+        if (stopped) {
+            delay(STATUS_LINGER_MS)
+            hasPlayed = false
+        }
+    }
     val name = soundName?.takeIf { it.isNotBlank() }
     val status = when {
         isPreparing -> stringResource(R.string.a11y_preview_preparing)
         isPlaying && name != null -> stringResource(R.string.a11y_preview_playing_named, name)
         isPlaying -> stringResource(R.string.a11y_preview_playing)
-        hasPlayed -> stringResource(R.string.a11y_preview_stopped)
+        stopped -> stringResource(R.string.a11y_preview_stopped)
         else -> ""
     }
-    AuraLiveStatus(status = status, modifier = modifier)
+    AuraLiveStatus(status = status, modifier = modifier.testTag(PREVIEW_STATUS_TAG))
 }
 
 @Composable
