@@ -69,7 +69,9 @@ class PatternViewModelTest {
         val another = viewModel.settled { it.recipe?.seed != rings.recipe?.seed }
         assertEquals(PatternStyle.RINGS, another.recipe?.style)
 
+        // Waited for, or the redraw comes back to a Main dispatcher that is already gone.
         viewModel.setStyle(null)
+        viewModel.settled { it.recipe?.style == PatternStyle.GLOW }
         assertEquals("", style.value)
     }
 
