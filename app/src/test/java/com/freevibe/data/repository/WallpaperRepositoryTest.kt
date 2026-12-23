@@ -1,5 +1,6 @@
 package com.freevibe.data.repository
 
+import com.freevibe.data.legal.ProviderSetup
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.WallpaperCacheManager
 import com.freevibe.data.model.ContentSource
@@ -428,6 +429,71 @@ class WallpaperRepositoryTest {
         assertNull(pixabayRateLimitBackoffMillis(IllegalStateException("not rate limited")))
     }
 
+    @Test
+    fun `a search keeps what one source found when the others fail`() = runTest {
+        val wallhavenApi = mockk<WallhavenApi>()
+        coEvery {
+            wallhavenApi.search(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns wallhavenResponse("forest")
+        val commons = mockk<CommonsRepository>()
+        coEvery { commons.getPictures(any(), any()) } throws java.io.IOException("Wikimedia Commons is busy")
+        val cacheManager = mockk<WallpaperCacheManager>(relaxed = true)
+        coEvery { cacheManager.getStaleCached(any()) } returns null
+
+        val search = wallpaperRepository(wallhavenApi = wallhavenApi, commons = commons, cacheManager = cacheManager)
+            .searchAll("forest")
+
+        assertEquals(listOf("wh_forest"), search.result.items.map { it.id })
+        assertEquals(setOf(ContentSource.WIKIMEDIA, ContentSource.WALLHAVEN), search.asked)
+        assertEquals(setOf(ContentSource.WIKIMEDIA), search.failures.keys)
+    }
+
+    @Test
+    fun `a source that never answers fails the search's own time limit instead of holding it up`() = runTest {
+        val wallhavenApi = mockk<WallhavenApi>()
+        coEvery {
+            wallhavenApi.search(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } coAnswers { kotlinx.coroutines.awaitCancellation() }
+        val commons = mockk<CommonsRepository>()
+        coEvery { commons.getPictures(any(), any()) } returns SearchResult(listOf(wallpaper("commons_1", ContentSource.WIKIMEDIA)), 1, 1, false)
+
+        val search = wallpaperRepository(wallhavenApi = wallhavenApi, commons = commons).searchAll("forest")
+
+        assertEquals(listOf("commons_1"), search.result.items.map { it.id })
+        assertTrue(search.failures.getValue(ContentSource.WALLHAVEN) is java.net.SocketTimeoutException)
+    }
+
+    @Test
+    fun `words Commons has no category for leave a search with nobody to ask once Wallhaven is off`() = runTest {
+        val commons = mockk<CommonsRepository>()
+
+        val search = wallpaperRepository(commons = commons, wallhavenProviderEnabled = false).searchAll("neon glow cyberpunk")
+
+        assertTrue(search.asked.isEmpty())
+        assertTrue(search.failures.isEmpty())
+        coVerify(exactly = 0) { commons.getPictures(any(), any()) }
+    }
+
+    @Test
+    fun `the feed takes the user's styles in turn, each with its own pages`() {
+        val styles = listOf("minimal", "amoled", "unknown", "dark")
+
+        assertEquals(
+            listOf("minimal clean" to 1, "dark background" to 1, "dark night" to 1, "minimal clean" to 2),
+            (1..4).map { styleQueryForPage(styles, it) },
+        )
+        assertNull(styleQueryForPage(listOf("unknown"), 1))
+        assertNull(styleQueryForPage(emptyList(), 1))
+    }
+
+    @Test
+    fun `amoled is put into words Wallhaven has`() {
+        assertEquals("dark background anime", wallhavenWords("AMOLED anime"))
+        assertEquals("black dark background", wallhavenWords("black oled"))
+        assertEquals("like:abc123", wallhavenWords("like:abc123"))
+        assertEquals("cooled lava", wallhavenWords("cooled lava"))
+    }
+
     private fun quietCommons(): CommonsRepository = mockk {
         coEvery { getPictures(any(), any()) } returns SearchResult(emptyList(), 0, 1, false)
     }
@@ -457,6 +523,21 @@ class WallpaperRepositoryTest {
         every { prefs.wikimediaProviderEnabled } returns flowOf(wikimediaProviderEnabled)
         every { prefs.pexelsProviderEnabled } returns flowOf(pexelsProviderEnabled)
         every { prefs.pixabayProviderEnabled } returns flowOf(pixabayProviderEnabled)
+        every { prefs.providerSetup } returns flowOf(
+            ProviderSetup(
+                enabled = mapOf(
+                    ContentSource.REDDIT to false,
+                    ContentSource.WALLHAVEN to wallhavenProviderEnabled,
+                    ContentSource.WIKIMEDIA to wikimediaProviderEnabled,
+                    ContentSource.PEXELS to pexelsProviderEnabled,
+                    ContentSource.PIXABAY to pixabayProviderEnabled,
+                ),
+                keyed = buildSet {
+                    if (pexelsApiKey.isNotEmpty()) add(ContentSource.PEXELS)
+                    if (pixabayApiKey.isNotEmpty()) add(ContentSource.PIXABAY)
+                },
+            ),
+        )
         every { prefs.wallhavenApiKey } returns flowOf("")
         every { prefs.pexelsApiKey } returns flowOf(pexelsApiKey)
         every { prefs.pixabayApiKey } returns flowOf(pixabayApiKey)

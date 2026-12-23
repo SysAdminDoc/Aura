@@ -337,7 +337,7 @@ val providerRuntimeControls = listOf(
     ),
     ProviderRuntimeControl(
         source = ContentSource.WIKIMEDIA,
-        surfaces = "Wallpaper Discover featured pictures and the Picture of the Day.",
+        surfaces = "Wallpaper Discover featured pictures, searches and categories by subject, and the Picture of the Day.",
         status = ProviderRuntimeControlStatus.COVERED,
         currentControl = "Settings exposes a Wikimedia Commons provider-enabled flag.",
         disabledBehavior = "Disabled mode skips Wikimedia list and Picture of the Day calls, returns empty source results, and records disabled diagnostics; saved rows keep author/license attribution.",

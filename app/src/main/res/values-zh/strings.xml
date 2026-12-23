@@ -1282,7 +1282,7 @@
     <string name="settings_wp_bing_on_subtitle">将 Bing 每日图片添加到发现和轮换中</string>
     <string name="settings_wp_bing_off_subtitle">跳过 Bing 每日图片请求，并将其从轮换选择器中隐藏</string>
     <string name="settings_wp_categories_title">浏览类别</string>
-    <string name="settings_wp_categories_subtitle">自然、太空、动漫、深色、霓虹及另外 12 个</string>
+    <string name="settings_wp_categories_subtitle">自然、太空、动漫、深色、霓虹及另外 11 个</string>
     <string name="settings_wp_categories_unavailable_subtitle">启用 Wallhaven，或启用已填写密钥的 Pexels 或 Pixabay，以浏览类别</string>
     <string name="settings_wp_categories_unavailable_feedback">请先在高级外部服务中启用 Wallhaven，或启用 Pexels 或 Pixabay 并填写密钥。</string>
     <string name="settings_wp_collections_title">收藏集</string>
@@ -1583,7 +1583,7 @@
     <string name="settings_services_reports_title">社区举报</string>
     <string name="settings_services_reports_subtitle">查看未处理的权利、来源和安全举报</string>
     <string name="settings_services_wikimedia_enable_title">启用维基共享资源来源</string>
-    <string name="settings_services_wikimedia_on_subtitle">显示维基共享资源的特色图片和每日图片</string>
+    <string name="settings_services_wikimedia_on_subtitle">显示维基共享资源的特色图片和每日图片，并按主题回应搜索</string>
     <string name="settings_services_wikimedia_off_subtitle">隐藏维基共享资源图片，不再向维基媒体发送新请求</string>
     <string name="settings_services_wallhaven_key_title">Wallhaven API 密钥</string>
     <string name="settings_services_wallhaven_key_subtitle">可选：更高的限额 + NSFW（wallhaven.cc/settings）</string>
@@ -2383,6 +2383,9 @@
     <string name="sound_download_started">已开始下载</string>
     <string name="wallpaper_source_disabled">%1$s 数据源已在设置中停用</string>
     <string name="wallpaper_reddit_disabled">Reddit 已在设置中停用，已缓存和已保存的壁纸仍可使用。</string>
+    <string name="wallpaper_search_needs_source">已启用的来源都无法搜索这个内容。Wallhaven 可以搜索任意内容，之后可在设置的“高级外部服务”中关闭。</string>
+    <string name="wallpaper_search_turn_on_wallhaven">启用 Wallhaven</string>
+    <string name="wallpaper_search_failed">%1$s 没有回应。%2$s</string>
     <string name="wallpaper_error_no_internet">无网络连接</string>
     <string name="wallpaper_error_timed_out">连接超时，请重试。</string>
     <string name="wallpaper_error_connect_failed">无法连接到服务器。</string>

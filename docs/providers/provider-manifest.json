@@ -109,7 +109,7 @@
       "permission": "NONE",
       "health": "NETWORKED",
       "requiresAttribution": true,
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "killSwitchKey": "wallhaven_provider_enabled",
       "endpointIds": ["wallhaven-api"]
     },
@@ -200,7 +200,7 @@
       "credentialNeed": "NONE",
       "buildFlavors": ["FULL", "FOSS"],
       "releaseChannels": ["GITHUB", "PLAY"],
-      "permittedActions": ["BROWSE", "FAVORITE", "DOWNLOAD", "APPLY", "EDIT", "SHARE", "OPEN_SOURCE"],
+      "permittedActions": ["BROWSE", "SEARCH", "FAVORITE", "DOWNLOAD", "APPLY", "EDIT", "SHARE", "OPEN_SOURCE"],
       "permission": "NONE",
       "health": "NETWORKED",
       "requiresAttribution": true,

@@ -27,6 +27,7 @@ import com.freevibe.data.repository.RedditSearchPage
 import com.freevibe.data.repository.SearchHistoryRepository
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.WallpaperRepository
+import com.freevibe.data.repository.WallpaperSearch
 import com.freevibe.data.repository.WallpaperUploadRepository
 import com.freevibe.service.ColorExtractor
 import com.freevibe.service.DownloadManager
@@ -99,11 +100,14 @@ class WallpapersViewModelTest {
         )
 
         coEvery { wallpaperRepo.getPexelsCurated(1) } returns emptyWallpaperResult()
-        coEvery { wallpaperRepo.searchAll("mountain", 1) } returns SearchResult(
-            items = listOf(wallpaper("wh_search", color = "#112233")),
-            totalCount = 1,
-            currentPage = 1,
-            hasMore = false,
+        coEvery { wallpaperRepo.searchAll("mountain", 1) } returns WallpaperSearch(
+            result = SearchResult(
+                items = listOf(wallpaper("wh_search", color = "#112233")),
+                totalCount = 1,
+                currentPage = 1,
+                hasMore = false,
+            ),
+            asked = setOf(ContentSource.WALLHAVEN),
         )
 
         val viewModel = createViewModel(
@@ -448,7 +452,7 @@ class WallpapersViewModelTest {
     }
 
     @Test
-    fun `newest and the search tabs count keys, not just switches`() = runTest(dispatcher) {
+    fun `Newest counts keys, not just switches`() = runTest(dispatcher) {
         val wallpaperRepo = mockk<WallpaperRepository>()
         val redditRepo = mockk<RedditRepository>()
 
@@ -469,7 +473,6 @@ class WallpapersViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.state.value.newestAvailable)
-        assertTrue(viewModel.state.value.extendedBrowseSourcesEnabled)
         viewModel.selectTab(WallpaperTab.NEWEST)
         advanceUntilIdle()
         assertEquals(WallpaperTab.DISCOVER, viewModel.state.value.selectedTab)
@@ -773,7 +776,82 @@ class WallpapersViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.state.value.wallpapers.isEmpty())
-        assertEquals(REDDIT_BLOCKED, viewModel.state.value.error)
+        assertEquals("No answer from Reddit. $REDDIT_BLOCKED", viewModel.state.value.error)
+        assertFalse(viewModel.state.value.searchNeedsSource)
+    }
+
+    @Test
+    fun `a search every source failed names them all`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { wallpaperRepo.searchAll("forest", 1) } returns WallpaperSearch(
+            result = emptyWallpaperResult(),
+            asked = setOf(ContentSource.WIKIMEDIA, ContentSource.WALLHAVEN),
+            failures = mapOf(
+                ContentSource.WIKIMEDIA to java.net.UnknownHostException(),
+                ContentSource.WALLHAVEN to java.net.UnknownHostException(),
+            ),
+        )
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo, redditProviderEnabled = false)
+        advanceUntilIdle()
+
+        viewModel.search("forest")
+        advanceUntilIdle()
+
+        assertEquals("No answer from Wikimedia Commons, Wallhaven. $NO_INTERNET", viewModel.state.value.error)
+        assertFalse(viewModel.state.value.searchNeedsSource)
+    }
+
+    @Test
+    fun `a source that answers with nothing is no error, whatever the others did`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { redditRepo.searchWallpapers("zzz", 1) } throws RedditHttpException(403)
+        coEvery { wallpaperRepo.searchAll("zzz", 1) } returns WallpaperSearch(emptyWallpaperResult(), asked = setOf(ContentSource.WALLHAVEN))
+        val viewModel = createViewModel(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        advanceUntilIdle()
+
+        viewModel.search("zzz")
+        advanceUntilIdle()
+
+        assertNull(viewModel.state.value.error)
+        assertFalse(viewModel.state.value.searchNeedsSource)
+    }
+
+    @Test
+    fun `a search nobody can answer offers Wallhaven, and turning it on searches again`() = runTest(dispatcher) {
+        val wallpaperRepo = mockk<WallpaperRepository>()
+        val redditRepo = mockk<RedditRepository>()
+        stubCommonDependencies(wallpaperRepo = wallpaperRepo, redditRepo = redditRepo)
+        coEvery { wallpaperRepo.searchAll("anime", 1) } returns
+            WallpaperSearch(emptyWallpaperResult(), asked = emptySet()) andThen
+            WallpaperSearch(
+                result = emptyWallpaperResult().copy(items = listOf(wallpaper("wh_anime", color = "#112233"))),
+                asked = setOf(ContentSource.WALLHAVEN),
+            )
+        var turnedOn = false
+        val viewModel = createViewModel(
+            wallpaperRepo = wallpaperRepo,
+            redditRepo = redditRepo,
+            wallhavenProviderEnabled = false,
+            redditProviderEnabled = false,
+            onWallhavenSwitched = { turnedOn = it },
+        )
+        advanceUntilIdle()
+
+        viewModel.search("anime")
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.searchNeedsSource)
+        assertEquals(NEEDS_SOURCE, viewModel.state.value.error)
+
+        viewModel.turnOnWallhaven()
+        advanceUntilIdle()
+        assertTrue(turnedOn)
+        assertFalse(viewModel.state.value.searchNeedsSource)
+        assertNull(viewModel.state.value.error)
+        assertEquals(listOf("wh_anime"), viewModel.state.value.wallpapers.map { it.id })
     }
 
     @Test
@@ -1395,6 +1473,7 @@ class WallpapersViewModelTest {
         communityProviderEnabled: Boolean = true,
         generatedContentProviderEnabled: Boolean = true,
         keyed: Set<ContentSource> = setOf(ContentSource.PEXELS, ContentSource.PIXABAY),
+        onWallhavenSwitched: (Boolean) -> Unit = {},
     ): WallpapersViewModel {
         val favoritesRepo = favoritesRepoOverride ?: mockk<FavoritesRepository>()
         every { favoritesRepo.allIdentities() } returns flowOf(emptySet<FavoriteIdentity>())
@@ -1416,6 +1495,7 @@ class WallpapersViewModelTest {
         every { prefs.staticFitCanvasMode } returns flowOf(FitCanvasMode.AMOLED_BLACK.preferenceValue)
         every { prefs.staticFitCanvasColor } returns flowOf(DEFAULT_FIT_CANVAS_COLOR)
         every { prefs.wallhavenProviderEnabled } returns flowOf(wallhavenProviderEnabled)
+        coEvery { prefs.setWallhavenProviderEnabled(any()) } answers { onWallhavenSwitched(firstArg()) }
         every { prefs.bingProviderEnabled } returns flowOf(bingProviderEnabled)
         every { prefs.wikimediaProviderEnabled } returns flowOf(wikimediaProviderEnabled)
         every { prefs.redditProviderEnabled } returns flowOf(redditProviderEnabled)
@@ -1496,7 +1576,7 @@ class WallpapersViewModelTest {
         wallpaperRepo: WallpaperRepository,
         redditRepo: RedditRepository,
     ) {
-        coEvery { wallpaperRepo.searchAll(any(), any()) } returns emptyWallpaperResult()
+        coEvery { wallpaperRepo.searchAll(any(), any()) } returns WallpaperSearch(emptyWallpaperResult(), asked = emptySet())
         coEvery { wallpaperRepo.searchByColor(any(), any()) } returns emptyWallpaperResult()
         coEvery { wallpaperRepo.getPexelsCurated(any()) } returns emptyWallpaperResult()
         coEvery { wallpaperRepo.getPixabay(any(), any()) } returns emptyWallpaperResult()
@@ -1564,10 +1644,16 @@ class WallpapersViewModelTest {
         every { context.getString(com.freevibe.R.string.feedback_upload_deleted) } returns "Upload deleted"
         every { context.getString(com.freevibe.R.string.wallpaper_error_reddit_blocked) } returns REDDIT_BLOCKED
         every { context.getString(com.freevibe.R.string.wallpaper_error_no_internet) } returns NO_INTERNET
+        every { context.getString(com.freevibe.R.string.wallpaper_search_needs_source) } returns NEEDS_SOURCE
+        every { context.getString(com.freevibe.R.string.wallpaper_search_failed, any(), any()) } answers {
+            val (names, reason) = secondArg<Array<Any>>()
+            "No answer from $names. $reason"
+        }
     }
 
     private companion object {
         const val REDDIT_BLOCKED = "Reddit turned this request away"
         const val NO_INTERNET = "No internet connection"
+        const val NEEDS_SOURCE = "None of your sources can search for this"
     }
 }

@@ -1433,7 +1433,7 @@
     <string name="settings_wp_bing_on_subtitle">Adds Bing Image of the Day to Discover and rotations</string>
     <string name="settings_wp_bing_off_subtitle">Skips Bing daily-image calls and hides it from rotation pickers</string>
     <string name="settings_wp_categories_title">Browse categories</string>
-    <string name="settings_wp_categories_subtitle">Nature, Space, Anime, Dark, Neon + 12 more</string>
+    <string name="settings_wp_categories_subtitle">Nature, Space, Anime, Dark, Neon + 11 more</string>
     <string name="settings_wp_categories_unavailable_subtitle">Turn on Wallhaven, or Pexels or Pixabay with a key, to browse categories</string>
     <string name="settings_wp_categories_unavailable_feedback">Turn on Wallhaven, or Pexels or Pixabay with its key, in Advanced external services first.</string>
     <string name="settings_wp_collections_title">Collections</string>
@@ -1745,7 +1745,7 @@
     <string name="settings_community_identity_missing">No local community identity was stored</string>
     <string name="settings_community_cleanup_failed">Local cleanup failed: %1$s</string>
     <string name="settings_services_wikimedia_enable_title">Enable Wikimedia Commons source</string>
-    <string name="settings_services_wikimedia_on_subtitle">Shows Commons featured pictures and the picture of the day</string>
+    <string name="settings_services_wikimedia_on_subtitle">Shows Commons featured pictures and the picture of the day, and answers searches by subject</string>
     <string name="settings_services_wikimedia_off_subtitle">Hides Commons pictures and sends Wikimedia no new requests</string>
     <string name="settings_services_wallhaven_key_title">Wallhaven API Key</string>
     <string name="settings_services_wallhaven_key_subtitle">Optional: higher limits + NSFW (wallhaven.cc/settings)</string>
@@ -2604,6 +2604,9 @@
     <string name="sound_download_started">Download started</string>
     <string name="wallpaper_source_disabled">%1$s source is disabled in Settings</string>
     <string name="wallpaper_reddit_disabled">Reddit is disabled in Settings. Cached and saved wallpapers remain available.</string>
+    <string name="wallpaper_search_needs_source">None of your sources can search for this. Wallhaven can search for anything, and you can turn it off again in Settings under Advanced external services.</string>
+    <string name="wallpaper_search_turn_on_wallhaven">Turn on Wallhaven</string>
+    <string name="wallpaper_search_failed">No answer from %1$s. %2$s</string>
     <string name="wallpaper_error_no_internet">No internet connection</string>
     <string name="wallpaper_error_timed_out">Connection timed out. Try again.</string>
     <string name="wallpaper_error_connect_failed">Couldn\'t connect to the server.</string>

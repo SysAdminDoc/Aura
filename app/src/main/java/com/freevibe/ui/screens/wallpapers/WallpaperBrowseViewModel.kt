@@ -1,8 +1,10 @@
 package com.freevibe.ui.screens.wallpapers
 
 import com.freevibe.data.legal.ProviderSetup
+import com.freevibe.data.legal.providerDisplayName
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.WallpaperCacheManager
+import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.stableKey
@@ -47,6 +49,12 @@ internal fun mergeRedditFirstHomeResults(
     )
 }
 
+/** No switched-on source can look for these words. */
+private class NoSearchSourceException : Exception()
+
+/** Every source that was asked failed. */
+private class SearchFailedException(val failures: Map<ContentSource, Exception>) : Exception()
+
 internal class WallpaperBrowseViewModel(
     private val context: android.content.Context,
     private val wallpaperRepo: WallpaperRepository,
@@ -87,18 +95,10 @@ internal class WallpaperBrowseViewModel(
             }
         }
         scope.launch {
-            // Newest is backed by getNewest(), which only queries Wallhaven and Pixabay; Categories
-            // run a wallpaper search, which Reddit or a keyed Pexels can also answer. Bing (single
-            // daily image) can enrich Discover but serves neither, and keys count, so Bing alone or
-            // Pixabay without a key doesn't show tabs that return nothing.
             providerSetup
-                .map { setup -> wallpaperRailReach(setup) }
+                .map { setup -> newestReachable(setup) }
                 .distinctUntilChanged()
-                .collect { reach ->
-                    state.update { s ->
-                        s.copy(newestAvailable = reach.newest, extendedBrowseSourcesEnabled = reach.search)
-                    }
-                }
+                .collect { reachable -> state.update { s -> s.copy(newestAvailable = reachable) } }
         }
     }
 
@@ -175,7 +175,9 @@ internal class WallpaperBrowseViewModel(
         loadJob = scope.launch {
             val s = state.value
             if (!isRefresh && !loadMore) {
-                state.update { it.copy(isLoading = true, waitingForReddit = false, error = null, errorSource = null) }
+                state.update {
+                    it.copy(isLoading = true, waitingForReddit = false, searchNeedsSource = false, error = null, errorSource = null)
+                }
             } else if (loadMore) {
                 state.update { it.copy(isLoadingMore = true) }
             }
@@ -293,6 +295,7 @@ internal class WallpaperBrowseViewModel(
                         isRefreshing = false,
                         hasMore = result.hasMore,
                         waitingForReddit = searchWaiting && rankedWallpapers.isEmpty(),
+                        searchNeedsSource = false,
                         error = null,
                         errorSource = null,
                     )
@@ -316,6 +319,7 @@ internal class WallpaperBrowseViewModel(
                         isLoadingMore = false,
                         isRefreshing = false,
                         waitingForReddit = false,
+                        searchNeedsSource = e is NoSearchSourceException,
                         error = categorizeError(e),
                         errorSource = currentTab.name,
                     )
@@ -424,20 +428,25 @@ internal class WallpaperBrowseViewModel(
         }
         val redditAttempt = reddit?.await()
         val redditPage = redditAttempt?.getOrNull()
-        val secondaryResult = secondary.await()
+        val search = secondary.await()
+        val secondaryResult = search.result
         redditRetry.recordSecondaryPage(page, secondaryResult.hasMore)
         if (redditPage?.waiting == true) {
             redditRetry.schedule(redditRepo.retryDelayMs(), WallpaperTab.SEARCH, page, query)
         }
-        RedditSearchPage(
-            result = mergeRedditFirstHomeResults(redditPage?.result, secondaryResult, page)
-                .also { merged -> redditAttempt?.throwIfItLeftNothing(merged) },
-            waiting = redditPage?.waiting == true,
-        )
+        val merged = mergeRedditFirstHomeResults(redditPage?.result, secondaryResult, page)
+        if (merged.items.isEmpty()) {
+            val asked = if (redditAttempt == null) search.asked else search.asked + ContentSource.REDDIT
+            val redditFailure = redditAttempt?.exceptionOrNull() as? Exception
+            val failures = if (redditFailure == null) search.failures else search.failures + (ContentSource.REDDIT to redditFailure)
+            if (asked.isEmpty()) throw NoSearchSourceException()
+            if (failures.keys == asked) throw SearchFailedException(failures)
+        }
+        RedditSearchPage(result = merged, waiting = redditPage?.waiting == true)
     }
 
     fun isProviderDisabledTab(tab: WallpaperTab): Boolean = when (tab) {
-        WallpaperTab.NEWEST -> !wallpaperRailReach(providerSetup.value).newest
+        WallpaperTab.NEWEST -> !newestReachable(providerSetup.value)
         WallpaperTab.WALLHAVEN -> !wallhavenProviderEnabled.value
         WallpaperTab.REDDIT -> !redditProviderEnabled.value
         WallpaperTab.PEXELS -> !pexelsProviderEnabled.value
@@ -457,6 +466,12 @@ internal class WallpaperBrowseViewModel(
     }
 
     private fun categorizeError(e: Exception): String = when (e) {
+        is NoSearchSourceException -> context.getString(com.freevibe.R.string.wallpaper_search_needs_source)
+        is SearchFailedException -> context.getString(
+            com.freevibe.R.string.wallpaper_search_failed,
+            e.failures.keys.joinToString { it.providerDisplayName() },
+            categorizeError(e.failures.values.first()),
+        )
         is java.net.UnknownHostException -> context.getString(com.freevibe.R.string.wallpaper_error_no_internet)
         is java.net.SocketTimeoutException -> context.getString(com.freevibe.R.string.wallpaper_error_timed_out)
         is java.net.ConnectException -> context.getString(com.freevibe.R.string.wallpaper_error_connect_failed)

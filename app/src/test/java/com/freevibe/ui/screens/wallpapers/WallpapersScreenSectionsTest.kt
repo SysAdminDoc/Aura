@@ -2,10 +2,8 @@ package com.freevibe.ui.screens.wallpapers
 
 import com.freevibe.data.legal.ProviderBuild
 import com.freevibe.data.legal.ProviderChannel
-import com.freevibe.data.legal.ProviderMediaType
 import com.freevibe.data.legal.ProviderSetup
 import com.freevibe.data.legal.blockFor
-import com.freevibe.data.legal.searchSourcesFor
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.stableKey
@@ -19,43 +17,26 @@ import org.junit.Test
 class WallpapersScreenSectionsTest {
 
     @Test
-    fun `rail tabs count keys and gate Newest apart from search`() {
+    fun `Newest shows only with a source that can fill it, and Pixabay needs its key`() {
         fun only(on: Set<ContentSource>, keyed: Set<ContentSource> = emptySet()) = ProviderSetup(
             enabled = listOf(ContentSource.REDDIT, ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY).associateWith { it in on },
             keyed = keyed,
         )
-        fun reach(setup: ProviderSetup) = wallpaperRailReach(setup, ProviderBuild.FULL, ProviderChannel.GITHUB)
+        fun newest(setup: ProviderSetup) = newestReachable(setup, ProviderBuild.FULL, ProviderChannel.GITHUB)
 
-        assertEquals(
-            "A fresh install has only Reddit on, and it can search",
-            WallpaperRailReach(newest = false, search = true),
-            reach(only(setOf(ContentSource.REDDIT))),
+        assertFalse("Newest never asks Reddit", newest(only(setOf(ContentSource.REDDIT))))
+        assertFalse(
+            "Newest never asks Pexels",
+            newest(only(setOf(ContentSource.PEXELS), keyed = setOf(ContentSource.PEXELS))),
         )
-
-        assertEquals(
-            "Pexels with a key can search, but Newest never queries it",
-            WallpaperRailReach(newest = false, search = true),
-            reach(only(setOf(ContentSource.PEXELS), keyed = setOf(ContentSource.PEXELS))),
-        )
-        assertEquals(
-            "Pixabay without a key reaches nothing",
-            WallpaperRailReach(newest = false, search = false),
-            reach(only(setOf(ContentSource.PIXABAY))),
-        )
-        assertEquals(
-            WallpaperRailReach(newest = true, search = true),
-            reach(only(setOf(ContentSource.PIXABAY), keyed = setOf(ContentSource.PIXABAY))),
-        )
-        assertEquals(WallpaperRailReach(newest = false, search = false), reach(only(emptySet())))
+        assertFalse("Pixabay without a key reaches nothing", newest(only(setOf(ContentSource.PIXABAY))))
+        assertTrue(newest(only(setOf(ContentSource.PIXABAY), keyed = setOf(ContentSource.PIXABAY))))
+        assertFalse(newest(only(emptySet())))
 
         val wallhaven = only(setOf(ContentSource.WALLHAVEN))
         for (build in ProviderBuild.entries) for (channel in ProviderChannel.entries) {
             val ships = wallhaven.blockFor(ContentSource.WALLHAVEN, build, channel) == null
-            assertEquals(
-                "$build/$channel",
-                WallpaperRailReach(newest = ships, search = ships && ContentSource.WALLHAVEN in searchSourcesFor(ProviderMediaType.WALLPAPER, build, channel)),
-                wallpaperRailReach(wallhaven, build, channel),
-            )
+            assertEquals("$build/$channel", ships, newestReachable(wallhaven, build, channel))
         }
     }
 

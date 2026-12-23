@@ -296,6 +296,14 @@ class WallpapersViewModel @Inject constructor(
         browse.loadWallpapers()
     }
 
+    /** Runs the search that had nobody to ask again, with Wallhaven on. */
+    fun turnOnWallhaven() {
+        viewModelScope.launch {
+            prefs.setWallhavenProviderEnabled(true)
+            refresh()
+        }
+    }
+
     fun removeSearch(query: String) {
         viewModelScope.launch { searchHistoryRepo.removeSearch(query, "WALLPAPER") }
     }

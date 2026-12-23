@@ -1,5 +1,7 @@
 package com.freevibe.data.repository
 
+import com.freevibe.data.legal.ProviderMediaType
+import com.freevibe.data.legal.searchReach
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.WallpaperCacheManager
 import com.freevibe.util.rethrowIfCancelled
@@ -103,6 +105,7 @@ internal fun shouldRetryBingHost(error: Throwable): Boolean = when (error) {
 
 private const val DISCOVER_PER_SOURCE_TIMEOUT_MS = 4_500L
 private const val DISCOVER_SECONDARY_SOURCE_BUDGET_MS = 1_200L
+private const val SEARCH_PER_SOURCE_TIMEOUT_MS = 8_000L
 private const val DISCOVER_PAGE_SIZE = 60
 private const val PIXABAY_MAX_BACKOFF_SECONDS = 24 * 60 * 60L
 private const val SOURCE_APOD = "nasa_apod"
@@ -143,6 +146,41 @@ internal fun discoverThemeForPage(page: Int): String =
  */
 internal fun discoverSourcePageForPage(page: Int): Int =
     ((page - 1).coerceAtLeast(0) / DISCOVER_THEME_QUERIES.size) + 1
+
+/** The onboarding styles as searches. Wallhaven only finds pictures with every word, so these stay short. */
+private val STYLE_QUERIES = mapOf(
+    "minimal" to "minimal clean",
+    "amoled" to "dark background",
+    "nature" to "nature landscape",
+    "space" to "space galaxy",
+    "anime" to "anime art",
+    "abstract" to "abstract colorful",
+    "neon" to "neon cyberpunk",
+    "city" to "city urban",
+    "gradient" to "gradient colorful",
+    "dark" to "dark night",
+)
+
+/** One of the user's styles for a feed page and the page of its results to ask for, taking the styles in turn. */
+internal fun styleQueryForPage(styles: List<String>, page: Int): Pair<String, Int>? {
+    val queries = styles.mapNotNull { STYLE_QUERIES[it] }.distinct()
+    if (queries.isEmpty()) return null
+    val index = (page - 1).coerceAtLeast(0)
+    return queries[index % queries.size] to index / queries.size + 1
+}
+
+/** Nothing on Wallhaven is tagged "amoled", so that one word would empty any search it's in. */
+internal fun wallhavenWords(query: String): String = query.replace(AMOLED_WORD, "dark background")
+
+private val AMOLED_WORD = Regex("\\b(?:amoled|oled)\\b", RegexOption.IGNORE_CASE)
+
+/** What a search found, the sources that were asked, and the ones that failed. */
+data class WallpaperSearch(
+    val result: SearchResult<Wallpaper>,
+    /** Empty when no switched-on source can answer these words. */
+    val asked: Set<ContentSource>,
+    val failures: Map<ContentSource, Exception> = emptyMap(),
+)
 
 /**
  * Wallhaven purity bitfield: bit0=SFW, bit1=Sketchy, bit2=NSFW (string of three '0'/'1').
@@ -235,7 +273,7 @@ class WallpaperRepository @Inject constructor(
                 val sorting = sortingOverride ?: if (query.isBlank()) "toplist" else "relevance"
                 val apiKey = wallhavenApiKey()
                 val response = wallhavenApi.search(
-                    query = query,
+                    query = wallhavenWords(query),
                     sorting = sorting,
                     topRange = topRange,
                     categories = "111",
@@ -286,31 +324,47 @@ class WallpaperRepository @Inject constructor(
     }
 
     /**
-     * The keyed catalogs the registry lets search (see `searchSourcesFor`); each one checks its own
-     * switch and key. Reddit searches apart, because of its request budget (`RedditRepository.searchWallpapers`).
+     * Asks every switched-on source the registry lets search, except Reddit, which searches apart because of its
+     * request budget (`RedditRepository.searchWallpapers`). A source that fails is reported next to what the others
+     * found, never in place of it.
      */
-    suspend fun searchAll(query: String, page: Int = 1): SearchResult<Wallpaper> = supervisorScope {
-        val sources = listOf(
-            async { loadSourceSafely { getWallhaven(query = query, page = page) } },
-            async { loadSourceSafely { getPexels(page = page, query = query) } },
-            async { loadSourceSafely { getPixabay(query = query, page = page) } },
+    suspend fun searchAll(query: String, page: Int = 1): WallpaperSearch = supervisorScope {
+        val attempts = prefs.providerSetup.first().searchReach(ProviderMediaType.WALLPAPER).sources
+            .mapNotNull { source -> searchRequest(source, query, page)?.let { source to it } }
+            .map { (source, request) -> source to async { attempt(request) } }
+            .associate { (source, attempt) -> source to attempt.await() }
+        WallpaperSearch(
+            result = mergeDiscoverResults(attempts.values.map { it.getOrNull() }, page),
+            asked = attempts.keys,
+            failures = buildMap {
+                attempts.forEach { (source, attempt) -> (attempt.exceptionOrNull() as? Exception)?.let { put(source, it) } }
+            },
         )
-        val results = sources.awaitAll()
-        val bySource = results.filterNotNull().map { it.items.toMutableList() }
-        val combined = mutableListOf<Wallpaper>()
-        while (bySource.any { it.isNotEmpty() }) {
-            bySource.forEach { source ->
-                if (source.isNotEmpty()) {
-                    combined.add(source.removeAt(0))
-                }
-            }
+    }
+
+    /** Null when [source] has no way to look for these words. */
+    private fun searchRequest(
+        source: ContentSource,
+        query: String,
+        page: Int,
+    ): (suspend () -> SearchResult<Wallpaper>)? = when (source) {
+        ContentSource.WIKIMEDIA -> {
+            val categories = commonsCategoriesFor(query)
+            val cacheKey = "commons_search_${categories.hashCode()}_$page"
+            if (categories.isEmpty()) null else suspend { getCommonsPictures(cacheKey, categories, page) }
         }
-        SearchResult(
-            items = combined,
-            totalCount = results.filterNotNull().sumOf { it.totalCount },
-            currentPage = page,
-            hasMore = results.any { it?.hasMore == true },
-        )
+        ContentSource.WALLHAVEN -> suspend { getWallhaven(query = query, page = page) }
+        ContentSource.PEXELS -> suspend { getPexels(query = query, page = page) }
+        ContentSource.PIXABAY -> suspend { getPixabay(query = query, page = page) }
+        else -> null
+    }
+
+    private suspend fun attempt(request: suspend () -> SearchResult<Wallpaper>): Result<SearchResult<Wallpaper>> = try {
+        withTimeoutOrNull(SEARCH_PER_SOURCE_TIMEOUT_MS) { request() }?.let { Result.success(it) }
+            ?: Result.failure(SocketTimeoutException("No answer in time"))
+    } catch (e: Exception) {
+        e.rethrowIfCancelled()
+        Result.failure(e)
     }
 
     /**
@@ -463,13 +517,20 @@ class WallpaperRepository @Inject constructor(
     // -- Wikimedia Commons --
 
     /** Commons' reviewed best photos, newest first. */
-    suspend fun getCommonsFeatured(page: Int = 1): SearchResult<Wallpaper> {
+    suspend fun getCommonsFeatured(page: Int = 1): SearchResult<Wallpaper> =
+        getCommonsPictures("commons_featured_$page", COMMONS_FEATURED, page)
+
+    private suspend fun getCommonsPictures(
+        cacheKey: String,
+        categories: List<String>,
+        page: Int,
+    ): SearchResult<Wallpaper> {
         if (!wikimediaProviderEnabled()) {
             sourceMetrics.recordDisabled(SOURCE_COMMONS)
             return emptySourceResult(page)
         }
-        return withCacheFallback("commons_featured_$page", ContentSource.WIKIMEDIA) {
-            sourceMetrics.measure(SOURCE_COMMONS) { commons.getPictures(COMMONS_FEATURED, page) }
+        return withCacheFallback(cacheKey, ContentSource.WIKIMEDIA) {
+            sourceMetrics.measure(SOURCE_COMMONS) { commons.getPictures(categories, page) }
         }
     }
 
@@ -696,12 +757,11 @@ class WallpaperRepository @Inject constructor(
                     async { loadSourceSafely { getPixabay(query = rotatingTheme, page = sourcePage) } },
                     async { loadSourceSafely { getPexelsCurated(page = sourcePage) } },
                 )
-                if (userStyles.isNotEmpty()) {
-                    val styleQuery = styleToWallhavenQuery(userStyles)
-                    primarySources.add(async { loadSourceSafely { getWallhaven(query = styleQuery, page = sourcePage) } })
+                styleQueryForPage(userStyles, page)?.let { (styleQuery, stylePage) ->
+                    primarySources.add(async { loadSourceSafely { getWallhaven(query = styleQuery, page = stylePage) } })
                     // Also bias Pexels and Pixabay by style
-                    primarySources.add(async { loadSourceSafely { getPixabay(query = styleQuery, page = sourcePage) } })
-                    primarySources.add(async { loadSourceSafely { getPexels(query = styleQuery, page = sourcePage) } })
+                    primarySources.add(async { loadSourceSafely { getPixabay(query = styleQuery, page = stylePage) } })
+                    primarySources.add(async { loadSourceSafely { getPexels(query = styleQuery, page = stylePage) } })
                 }
                 val secondarySources = listOf(
                     async { loadSourceSafely { getBingDaily(page = page) } },
@@ -756,26 +816,6 @@ class WallpaperRepository @Inject constructor(
         }
 
     // -- Error handling with cache fallback --
-
-    /**
-     * Converts the user's onboarding style preferences into a Wallhaven search query
-     * so the Discover feed is biased toward their aesthetics.
-     */
-    private fun styleToWallhavenQuery(styles: List<String>): String {
-        val queryMap = mapOf(
-            "minimal" to "minimal clean",
-            "amoled" to "amoled dark",
-            "nature" to "nature landscape",
-            "space" to "space galaxy",
-            "anime" to "anime art",
-            "abstract" to "abstract colorful",
-            "neon" to "neon cyberpunk",
-            "city" to "city urban",
-            "gradient" to "gradient colorful",
-            "dark" to "dark night",
-        )
-        return styles.mapNotNull { queryMap[it] }.take(3).joinToString(" ")
-    }
 
     private suspend fun withCacheFallback(
         cacheKey: String,

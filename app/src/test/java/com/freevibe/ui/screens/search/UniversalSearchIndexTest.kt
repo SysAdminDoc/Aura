@@ -19,6 +19,7 @@ class UniversalSearchIndexTest {
                 ContentSource.WALLHAVEN to false,
                 ContentSource.PEXELS to true,
                 ContentSource.PIXABAY to true,
+                ContentSource.WIKIMEDIA to false,
                 ContentSource.REDDIT to true,
                 ContentSource.YOUTUBE to false,
                 ContentSource.COMMUNITY to true,

@@ -65,12 +65,10 @@ import com.freevibe.ui.screens.reddit.RedditFeedPresetChip
 import com.freevibe.data.legal.ProviderBlock
 import com.freevibe.data.legal.ProviderBuild
 import com.freevibe.data.legal.ProviderChannel
-import com.freevibe.data.legal.ProviderMediaType
 import com.freevibe.data.legal.ProviderSetup
 import com.freevibe.data.legal.blockFor
 import com.freevibe.data.legal.currentProviderBuild
 import com.freevibe.data.legal.currentProviderChannel
-import com.freevibe.data.legal.searchReach
 import com.freevibe.data.model.COMMUNITY_UPLOAD_LICENSES
 import com.freevibe.data.model.CommunityUploadRights
 import com.freevibe.data.model.FavoriteIdentity
@@ -230,7 +228,7 @@ fun WallpapersScreen(
         (communityProviderEnabled && state.selectedTab == WallpaperTab.COMMUNITY)
     LaunchedEffect(wallhavenProviderEnabled, redditProviderEnabled, pexelsProviderEnabled, pixabayProviderEnabled, communityProviderEnabled, providerSetup, state.selectedTab) {
         val disabledTab = when (state.selectedTab) {
-            WallpaperTab.NEWEST -> !wallpaperRailReach(providerSetup).newest
+            WallpaperTab.NEWEST -> !newestReachable(providerSetup)
             WallpaperTab.WALLHAVEN -> !wallhavenProviderEnabled
             WallpaperTab.REDDIT -> !redditProviderEnabled
             WallpaperTab.PEXELS -> !pexelsProviderEnabled
@@ -599,8 +597,8 @@ fun WallpapersScreen(
                 }
 
                 Spacer(Modifier.height(8.dp))
-                // Newest needs Wallhaven or a keyed Pixabay, so the default Reddit-only mode leaves it
-                // out. Categories and Collections need any wallpaper search (wallpaperRailReach).
+                // Newest hides without a source of its own. Categories stays, and says what to turn on if nothing
+                // can answer it.
                 val popularLabel = stringResource(R.string.browse_rail_popular)
                 val newestLabel = stringResource(R.string.browse_rail_newest)
                 val categoriesLabel = stringResource(R.string.browse_rail_categories)
@@ -634,22 +632,20 @@ fun WallpapersScreen(
                                 ),
                             )
                         }
-                        if (state.extendedBrowseSourcesEnabled) {
-                            add(
-                                BrowseRailItem(
-                                    label = categoriesLabel,
-                                    icon = Icons.Default.Category,
-                                    onClick = onCategoriesClick,
-                                ),
-                            )
-                            add(
-                                BrowseRailItem(
-                                    label = collectionsLabel,
-                                    icon = Icons.Default.Folder,
-                                    onClick = onCollectionsClick,
-                                ),
-                            )
-                        }
+                        add(
+                            BrowseRailItem(
+                                label = categoriesLabel,
+                                icon = Icons.Default.Category,
+                                onClick = onCategoriesClick,
+                            ),
+                        )
+                        add(
+                            BrowseRailItem(
+                                label = collectionsLabel,
+                                icon = Icons.Default.Folder,
+                                onClick = onCollectionsClick,
+                            ),
+                        )
                     },
                 )
                 if (state.selectedTab == WallpaperTab.COMMUNITY && communityProviderEnabled) {
@@ -785,6 +781,20 @@ fun WallpapersScreen(
                                 description = stringResource(R.string.wallpapers_reddit_waiting),
                             )
                             ShimmerWallpaperGrid(Modifier.fillMaxWidth().weight(1f))
+                        }
+                    }
+                    state.searchNeedsSource && state.error != null && state.wallpapers.isEmpty() -> {
+                        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                            WallpaperStateCard(
+                                icon = Icons.Default.Search,
+                                title = stringResource(R.string.wallpapers_empty_search_title, state.query),
+                                description = state.error.orEmpty(),
+                                primaryAction = WallpaperStateAction(
+                                    label = stringResource(R.string.wallpaper_search_turn_on_wallhaven),
+                                    icon = Icons.Default.Check,
+                                    onClick = viewModel::turnOnWallhaven,
+                                ),
+                            )
                         }
                     }
                     state.error != null && state.wallpapers.isEmpty() -> {
@@ -1857,23 +1867,13 @@ internal fun shouldRequestNextWallpaperPage(
         laidOutItemCount >= visibleItemCount &&
         lastRequestedItemCount != visibleItemCount
 
-/** Which extra rail tabs have a source behind them. */
-internal data class WallpaperRailReach(
-    /** Newest runs getNewest(), which only queries Wallhaven and Pixabay. */
-    val newest: Boolean,
-    /** Categories run a wallpaper search, so any searchable source counts; Collections sit beside them. */
-    val search: Boolean,
-)
-
-internal fun wallpaperRailReach(
+/** Whether Newest has anything to show: getNewest() asks only Wallhaven and Pixabay, and Pixabay needs its key. */
+internal fun newestReachable(
     setup: ProviderSetup,
     build: ProviderBuild = currentProviderBuild,
     channel: ProviderChannel = currentProviderChannel,
-) = WallpaperRailReach(
-    newest = setup.blockFor(ContentSource.WALLHAVEN, build, channel) == null ||
-        setup.blockFor(ContentSource.PIXABAY, build, channel) == null,
-    search = setup.searchReach(ProviderMediaType.WALLPAPER, build = build, channel = channel).block == null,
-)
+): Boolean = setup.blockFor(ContentSource.WALLHAVEN, build, channel) == null ||
+    setup.blockFor(ContentSource.PIXABAY, build, channel) == null
 
 internal data class WallpaperSourceEntry(val tab: WallpaperTab, val needsKey: Boolean)
 

@@ -208,7 +208,7 @@ val providerCapabilities: List<ProviderCapability> = listOf(
         permission = ProviderPermission.NONE,
         health = ProviderHealth.NETWORKED,
         requiresAttribution = true,
-        enabledByDefault = false,
+        enabledByDefault = true,
         killSwitchKey = "wallhaven_provider_enabled",
         endpointIds = setOf("wallhaven-api"),
     ),
@@ -242,6 +242,7 @@ val providerCapabilities: List<ProviderCapability> = listOf(
         defaultPriority = mapOf(ProviderMediaType.WALLPAPER to 5),
         permittedActions = setOf(
             ProviderAction.BROWSE,
+            ProviderAction.SEARCH,
             ProviderAction.FAVORITE,
             ProviderAction.DOWNLOAD,
             ProviderAction.APPLY,

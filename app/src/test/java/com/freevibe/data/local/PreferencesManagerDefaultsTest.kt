@@ -16,9 +16,10 @@ class PreferencesManagerDefaultsTest {
     }
 
     @Test
-    fun `fresh installs preserve reddit first provider defaults`() {
+    fun `fresh installs start with the sources that work without a key`() {
         assertTrue(providerCapability(ContentSource.REDDIT).enabledByDefault)
-        assertFalse(providerCapability(ContentSource.WALLHAVEN).enabledByDefault)
+        assertTrue(providerCapability(ContentSource.WIKIMEDIA).enabledByDefault)
+        assertTrue(providerCapability(ContentSource.WALLHAVEN).enabledByDefault)
         assertFalse(providerCapability(ContentSource.BING).enabledByDefault)
         assertFalse(providerCapability(ContentSource.PEXELS).enabledByDefault)
         assertFalse(providerCapability(ContentSource.PIXABAY).enabledByDefault)

@@ -22,7 +22,13 @@ class ProviderSearchReachTest {
     @Test
     fun `search sources follow the registry plus each feed's local filter`() {
         assertEquals(
-            listOf(ContentSource.REDDIT, ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY).toSet(),
+            setOf(
+                ContentSource.REDDIT,
+                ContentSource.WIKIMEDIA,
+                ContentSource.WALLHAVEN,
+                ContentSource.PEXELS,
+                ContentSource.PIXABAY,
+            ),
             searchSourcesFor(ProviderMediaType.WALLPAPER, full, github).toSet(),
         )
         assertEquals(ContentSource.REDDIT, searchSourcesFor(ProviderMediaType.VIDEO, full, github).first())
@@ -111,6 +117,7 @@ class ProviderSearchReachTest {
     private companion object {
         val SWITCHED = setOf(
             ContentSource.WALLHAVEN,
+            ContentSource.WIKIMEDIA,
             ContentSource.BING,
             ContentSource.REDDIT,
             ContentSource.YOUTUBE,

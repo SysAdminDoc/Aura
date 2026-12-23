@@ -32,8 +32,8 @@ data class WallpaperCategory(
     val icon: String,
 )
 
-// Reddit's search wants every word in a title, so these stay short: "technology circuit" found nothing.
-private val categories = listOf(
+// Every source here wants all the words at once, so these stay short: "technology circuit" found nothing.
+internal val wallpaperCategories = listOf(
     WallpaperCategory("nature", R.string.category_nature, "nature landscape", listOf(Color(0xFF2E7D32), Color(0xFF1B5E20)), "🌿"),
     WallpaperCategory("space", R.string.category_space, "space galaxy nebula", listOf(Color(0xFF1A237E), Color(0xFF0D47A1)), "🌌"),
     WallpaperCategory("abstract", R.string.category_abstract, "abstract art", listOf(Color(0xFF6A1B9A), Color(0xFF4A148C)), "🎨"),
@@ -41,7 +41,7 @@ private val categories = listOf(
     WallpaperCategory("anime", R.string.category_anime, "anime", listOf(Color(0xFFD81B60), Color(0xFF880E4F)), "🎌"),
     WallpaperCategory("cars", R.string.category_cars, "car", listOf(Color(0xFFE65100), Color(0xFFBF360C)), "🏎"),
     WallpaperCategory("city", R.string.category_city, "city skyline urban", listOf(Color(0xFF455A64), Color(0xFF263238)), "🌆"),
-    WallpaperCategory("dark", R.string.category_dark, "dark amoled black", listOf(Color(0xFF212121), Color(0xFF000000)), "🖤"),
+    WallpaperCategory("dark", R.string.category_dark, "dark background", listOf(Color(0xFF212121), Color(0xFF000000)), "🖤"),
     WallpaperCategory("ocean", R.string.category_ocean, "ocean sea water", listOf(Color(0xFF006064), Color(0xFF004D40)), "🌊"),
     WallpaperCategory("mountain", R.string.category_mountains, "mountain peak", listOf(Color(0xFF4E342E), Color(0xFF3E2723)), "🏔"),
     WallpaperCategory("sunset", R.string.category_sunset, "sunset sunrise sky", listOf(Color(0xFFFF6F00), Color(0xFFE65100)), "🌅"),
@@ -76,7 +76,7 @@ fun CategoriesScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            itemsIndexed(categories, key = { _, cat -> cat.id }) { index, cat ->
+            itemsIndexed(wallpaperCategories, key = { _, cat -> cat.id }) { index, cat ->
                 val animatable = remember(cat.id) { Animatable(0f) }
                 LaunchedEffect(cat.id) {
                     animatable.animateTo(

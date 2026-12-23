@@ -62,7 +62,7 @@ The [privacy policy](https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/
 
 | Feature | What it does |
 |---------|--------------|
-| **Wallpapers** | Reddit and Wikimedia Commons' featured pictures, plus NASA's picture of the day and optional Wallhaven, Pexels, Pixabay and Bing results. Discover chips cover For You, AMOLED, 4K+, Portrait and Icon Safe. |
+| **Wallpapers** | Reddit, Wallhaven and Wikimedia Commons' featured pictures, plus NASA's picture of the day and optional Pexels, Pixabay and Bing results. Discover chips cover For You, AMOLED, 4K+, Portrait and Icon Safe. |
 | **Style learning** | What you apply, favorite and hide tunes Discover on your phone only. Settings can reset it. |
 | **Video wallpapers** | Reddit live wallpapers and cinemagraphs first, then YouTube and optional Pexels or Pixabay clips. Import your own videos and GIFs, trim the loop and crop landscape to portrait, or line up to 12 clips as a playlist. |
 | **Fit Canvas** | Keeps the whole image, video or GIF over black, a color you pick, a palette color or a blurred edge. [How it behaves](docs/fit-canvas.md). |

@@ -100,6 +100,7 @@ internal class WallpaperSearchActions(
                     selectedTab = WallpaperTab.SEARCH,
                     browseTab = returnTab,
                     query = "Similar",
+                    searchNeedsSource = false,
                     selectedColor = null,
                     wallpapers = emptyList(),
                     isLoading = true,
@@ -165,7 +166,7 @@ internal class WallpaperSearchActions(
             return
         }
         launchSearchLoad {
-            state.update { it.copy(selectedTab = WallpaperTab.SEARCH, query = "Random", wallpapers = emptyList(), isLoading = true, currentPage = 1) }
+            state.update { it.copy(selectedTab = WallpaperTab.SEARCH, query = "Random", searchNeedsSource = false, wallpapers = emptyList(), isLoading = true, currentPage = 1) }
             try {
                 val result = wallpaperRepo.getRandomWallhaven()
                 state.update { it.copy(wallpapers = result.items, isLoading = false, hasMore = false) }

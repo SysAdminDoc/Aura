@@ -31,8 +31,9 @@ runtime-control row.
 
 ## Current Runtime-Control Notes
 
-- Wallhaven has a default-off provider flag covering featured/search, color,
-  random, similar, Discover, and auto-wallpaper rotation source paths.
+- Wallhaven has a default-on provider flag covering featured/search, color,
+  random, similar, Discover, and auto-wallpaper rotation source paths. It needs
+  no key, and it is the only default source that can answer any search.
 - YouTube now has a runtime legal-mode flag covering sound browsing, explicit
   search/import, similar-sound lookup, top-hit prefetch, video discovery, and
   stream resolution. Distribution profiles still need channel-specific defaults
