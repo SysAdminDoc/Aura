@@ -909,7 +909,8 @@ internal fun localizedSourceName(source: String): String {
 }
 
 internal fun sourceDisplayName(source: String): String =
-    source.split('_', '-')
+    // A Lemmy community goes by its address, like "photography@lemmy.world".
+    if ('@' in source) source else source.split('_', '-')
         .filter { it.isNotBlank() }
         .joinToString(" ") { part ->
             part.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }

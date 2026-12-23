@@ -6,24 +6,24 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 
 /**
- * Lemmy API for fetching crowd-voted wallpaper posts.
- * No auth required — public read-only endpoints. Rate-limited to ~1 req/s.
- * Primary community: !wallpapers@lemmy.world
+ * Public Lemmy posts, read through lemmy.world without an account, at about one request a second.
+ * lemmy.world carries posts from communities on other servers too, under `name@server`.
  */
 interface LemmyApi {
 
     @GET("api/v3/post/list")
     suspend fun getPosts(
-        @Query("community_name") communityName: String = DEFAULT_COMMUNITY,
-        @Query("sort") sort: String = "Hot",
-        @Query("limit") limit: Int = 20,
+        @Query("community_name") communityName: String,
         @Query("page") page: Int = 1,
+        @Query("sort") sort: String = "New",
+        @Query("limit") limit: Int = PAGE_SIZE,
         @Query("type_") type: String = "All",
     ): LemmyPostListResponse
 
     companion object {
         const val BASE_URL = "https://lemmy.world/"
-        const val DEFAULT_COMMUNITY = "wallpapers"
+        const val PAGE_SIZE = 10
+        val COMMUNITIES = listOf("wallpapers@lemmy.ca", "photography@lemmy.world")
     }
 }
 
@@ -44,6 +44,7 @@ data class LemmyPost(
     @Json(name = "id") val id: Long = 0,
     @Json(name = "name") val name: String = "",
     @Json(name = "url") val url: String? = null,
+    @Json(name = "url_content_type") val urlContentType: String? = null,
     @Json(name = "thumbnail_url") val thumbnailUrl: String? = null,
     @Json(name = "ap_id") val apId: String = "",
     @Json(name = "published") val published: String = "",

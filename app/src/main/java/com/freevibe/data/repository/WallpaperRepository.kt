@@ -10,6 +10,8 @@ import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.remote.bing.BingDailyApi
 import com.freevibe.data.remote.lemmy.LemmyApi
+import com.freevibe.data.remote.lemmy.LemmyPost
+import com.freevibe.data.remote.lemmy.LemmyPostView
 import com.freevibe.data.remote.nasa.NasaApodApi
 import com.freevibe.data.remote.pexels.PexelsApi
 import com.freevibe.data.remote.pixabay.PixabayApi
@@ -21,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.supervisorScope
@@ -30,6 +33,9 @@ import retrofit2.HttpException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import javax.net.ssl.SSLException
 import java.util.Calendar
@@ -108,6 +114,15 @@ internal fun keepPexelsAsDiscoverEnhancement(
     }
 }
 
+/** A Lemmy community nobody posts to any more. */
+private class QuietCommunityException(newest: Instant?) : Exception(
+    if (newest == null) "No posts" else "No posts since ${newest.toString().substringBefore('T')}",
+)
+
+/** Lemmy's older servers leave the time zone off. Theirs is UTC as well. */
+private fun LemmyPost.publishedAt(): Instant? =
+    runCatching { Instant.parse(if (published.endsWith("Z")) published else "${published}Z") }.getOrNull()
+
 internal fun shouldRetryBingHost(error: Throwable): Boolean = when (error) {
     is UnknownHostException,
     is ConnectException,
@@ -122,6 +137,7 @@ private const val DISCOVER_SECONDARY_SOURCE_BUDGET_MS = 1_200L
 private const val SEARCH_PER_SOURCE_TIMEOUT_MS = 8_000L
 private const val SAVED_ANSWER_TIMEOUT_MS = 500L
 private const val DISCOVER_PAGE_SIZE = 60
+private val LEMMY_QUIET_AFTER: Duration = Duration.ofDays(60)
 private const val PIXABAY_MAX_BACKOFF_SECONDS = 24 * 60 * 60L
 private const val SOURCE_APOD = "nasa_apod"
 private const val SOURCE_WIKI_POTD = "wiki_potd"
@@ -252,6 +268,9 @@ class WallpaperRepository @Inject constructor(
 ) {
     @Volatile
     private var pixabayRateLimitedUntilMs: Long = 0L
+
+    /** Whether a Lemmy community had gone quiet when its first page was last read. */
+    private val quietLemmyCommunities: MutableMap<String, Boolean> = ConcurrentHashMap()
 
     private suspend fun wallhavenApiKey(): String = prefs.wallhavenApiKey.first()
     private suspend fun pixabayApiKey(): String = prefs.pixabayApiKey.first()
@@ -591,27 +610,66 @@ class WallpaperRepository @Inject constructor(
 
     suspend fun getLemmyWallpapers(page: Int = 1): SearchResult<Wallpaper> {
         return try {
-            withCacheFallback("lemmy_$page", ContentSource.LEMMY) {
-                sourceMetrics.measure(SOURCE_LEMMY) {
-                    val response = withTimeoutOrNull(8_000L) {
-                        lemmyApi.getPosts(page = page)
-                    } ?: throw SocketTimeoutException("Lemmy request timed out")
-                    val wallpapers = response.posts.mapNotNull { it.toWallpaper() }
-                    SearchResult(
-                        items = wallpapers,
-                        totalCount = wallpapers.size,
-                        currentPage = page,
-                        // Paginate on the raw page size — filtering text/NSFW posts out of a
-                        // full page must not end paging early.
-                        hasMore = response.posts.size >= 20,
-                    )
-                }
+            withCacheFallback("lemmy_new_$page", ContentSource.LEMMY) {
+                sourceMetrics.measure(SOURCE_LEMMY) { readLemmyCommunities(page) }
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             emptySourceResult(page)
         }
     }
+
+    private suspend fun readLemmyCommunities(page: Int): SearchResult<Wallpaper> = coroutineScope {
+        val failures = ConcurrentLinkedQueue<Exception>()
+        val posts = LemmyApi.COMMUNITIES.map { community ->
+            async {
+                try {
+                    newLemmyPosts(community, page)
+                } catch (e: Exception) {
+                    e.rethrowIfCancelled()
+                    sourceMetrics.recordFailure(community, e)
+                    failures.add(e)
+                    emptyList()
+                }
+            }
+        }.awaitAll()
+        if (posts.all { it.isEmpty() }) failures.peek()?.let { throw it }
+        val merged = mergeDiscoverResults(
+            results = posts.map { newest ->
+                val pictures = newest.mapNotNull { it.toWallpaper() }
+                // Paging goes by the posts sent, since a full page can hold links and text posts.
+                SearchResult(pictures, pictures.size, page, hasMore = newest.size >= LemmyApi.PAGE_SIZE)
+            },
+            page = page,
+        )
+        merged.copy(items = merged.items.distinctBy { it.fullUrl })
+    }
+
+    /**
+     * One page of a community, newest first, or nothing once its newest post is older than
+     * [LEMMY_QUIET_AFTER]. The first page decides that, so a later page asks for it when it hasn't been
+     * read yet. Source diagnostics list each community under its own name.
+     */
+    private suspend fun newLemmyPosts(community: String, page: Int): List<LemmyPostView> {
+        val startedAt = System.currentTimeMillis()
+        val firstPage = if (page == 1 || community !in quietLemmyCommunities) lemmyPosts(community, page = 1) else null
+        if (firstPage != null) {
+            // A pinned post comes first whatever its age, so the first one isn't always the newest.
+            val newest = firstPage.mapNotNull { it.post.publishedAt() }.maxOrNull()
+            val quiet = firstPage.isEmpty() ||
+                newest != null && newest < Instant.now().minus(LEMMY_QUIET_AFTER)
+            quietLemmyCommunities[community] = quiet
+            if (quiet) sourceMetrics.recordFailure(community, QuietCommunityException(newest))
+        }
+        if (quietLemmyCommunities[community] == true) return emptyList()
+        val posts = if (page == 1) firstPage.orEmpty() else lemmyPosts(community, page)
+        sourceMetrics.recordSuccess(community, System.currentTimeMillis() - startedAt)
+        return posts
+    }
+
+    private suspend fun lemmyPosts(community: String, page: Int): List<LemmyPostView> =
+        withTimeoutOrNull(8_000L) { lemmyApi.getPosts(communityName = community, page = page) }?.posts
+            ?: throw SocketTimeoutException("Lemmy request timed out")
 
     suspend fun getWallpaperOfTheDay(): Wallpaper? {
         val bingDegraded = sourceMetrics.isDegraded(SOURCE_BING)

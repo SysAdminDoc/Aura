@@ -99,7 +99,7 @@ Tasker, MacroDroid, adb and Termux can send `com.freevibe.action.ROTATE_NOW` or 
 | [Bing Image of the Day](https://www.bing.com) | Wallpapers. Bing's daily image with its source and copyright details. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [Wikimedia Commons](https://commons.wikimedia.org) | Wallpapers. Featured pictures and the Picture of the Day, with author and license. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [NASA APOD](https://apod.nasa.gov) | Wallpapers. Astronomy Picture of the Day and historical picks with photographer credit. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
-| [Lemmy](https://lemmy.world) | Wallpapers. Community-voted wallpapers from public federated wallpaper communities. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
+| [Lemmy](https://lemmy.world) | Wallpapers. New wallpapers and photos from two public Lemmy communities. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [Aura Community](https://github.com/SysAdminDoc/Aura) | Wallpapers, Sounds. Opt-in community wallpaper and sound uploads with voting and reporting. | Community (opt-in) | No key; Full build; GitHub/Obtainium + Play |
 | [Local device media](https://developer.android.com/training/data-storage/shared/photopicker) | Wallpapers, Videos, Sounds. Wallpapers, videos, and sounds selected from the device by the user. | Local | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [Aura patterns](https://github.com/SysAdminDoc/Aura/blob/main/LICENSE) | Wallpapers. Pattern wallpapers drawn on the phone from a pattern and colors the user picks, with no network and no AI. | Local | No key; Full + FOSS; GitHub/Obtainium + Play |

@@ -211,7 +211,7 @@
       "id": "LEMMY",
       "displayName": "Lemmy",
       "publicUrl": "https://lemmy.world",
-      "publicSummary": "Community-voted wallpapers from public federated wallpaper communities.",
+      "publicSummary": "New wallpapers and photos from two public Lemmy communities.",
       "mediaTypes": ["WALLPAPER"],
       "lifecycle": "ACTIVE",
       "defaultPriority": {"WALLPAPER": 70},

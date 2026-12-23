@@ -8,6 +8,9 @@ import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.remote.bing.BingDailyApi
 import com.freevibe.data.remote.lemmy.LemmyApi
+import com.freevibe.data.remote.lemmy.LemmyPost
+import com.freevibe.data.remote.lemmy.LemmyPostListResponse
+import com.freevibe.data.remote.lemmy.LemmyPostView
 import com.freevibe.data.remote.nasa.NasaApodApi
 import com.freevibe.data.remote.wikimedia.WikimediaPotdApi
 import com.freevibe.data.remote.bing.BingImage
@@ -49,6 +52,8 @@ import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.net.ConnectException
 import java.net.UnknownHostException
+import java.time.Duration
+import java.time.Instant
 import kotlin.random.Random
 
 class WallpaperRepositoryTest {
@@ -121,6 +126,92 @@ class WallpaperRepositoryTest {
             pictures[1].fullUrl,
         )
     }
+
+    @Test
+    fun `Lemmy reads both communities by date and takes their pictures in turn`() = runTest {
+        val lemmy = mockk<LemmyApi> {
+            coEvery { getPosts("wallpapers@lemmy.ca", 1, "New", any(), any()) } returns
+                lemmyPosts(1L to daysAgo(13), 2L to daysAgo(19))
+            coEvery { getPosts("photography@lemmy.world", 1, "New", any(), any()) } returns
+                lemmyPosts(*(11L..20L).map { it to daysAgo(1) }.toTypedArray())
+        }
+
+        val result = wallpaperRepository(lemmyApi = lemmy).getLemmyWallpapers()
+
+        assertEquals(listOf("lemmy_1", "lemmy_11", "lemmy_2", "lemmy_12"), result.items.take(4).map { it.id })
+        assertEquals(12, result.items.size)
+        assertTrue("photography filled its page", result.hasMore)
+    }
+
+    @Test
+    fun `a Lemmy community with no post in 60 days drops out and shows in diagnostics`() = runTest {
+        val lemmy = mockk<LemmyApi> {
+            // Pinned posts come first whatever their age.
+            coEvery { getPosts("wallpapers@lemmy.ca", 1, any(), any(), any()) } returns
+                lemmyPosts(1L to daysAgo(400), 2L to daysAgo(61))
+            coEvery { getPosts("photography@lemmy.world", any(), any(), any(), any()) } returns
+                lemmyPosts(11L to daysAgo(400), 12L to daysAgo(59))
+        }
+        val metrics = SourceMetrics()
+        val repository = wallpaperRepository(lemmyApi = lemmy, sourceMetrics = metrics)
+
+        assertEquals(listOf("lemmy_11", "lemmy_12"), repository.getLemmyWallpapers().items.map { it.id })
+        assertEquals(listOf("lemmy_11", "lemmy_12"), repository.getLemmyWallpapers(page = 2).items.map { it.id })
+
+        val quiet = metrics.snapshot("wallpapers@lemmy.ca")!!
+        assertEquals("No posts since ${daysAgo(61).toString().take(10)}", quiet.lastErrorMessage)
+        assertEquals(SourceMetrics.SourceHealthState.NEEDS_ATTENTION, quiet.healthState)
+        assertEquals(ContentSource.LEMMY, quiet.providerPolicy?.source)
+        assertEquals(
+            SourceMetrics.SourceHealthState.HEALTHY,
+            metrics.snapshot("photography@lemmy.world")!!.healthState,
+        )
+        coVerify(exactly = 0) { lemmy.getPosts("wallpapers@lemmy.ca", 2, any(), any(), any()) }
+    }
+
+    @Test
+    fun `a later Lemmy page still leaves a quiet community out`() = runTest {
+        val lemmy = mockk<LemmyApi> {
+            coEvery { getPosts("wallpapers@lemmy.ca", any(), any(), any(), any()) } returns lemmyPosts(1L to daysAgo(90))
+            coEvery { getPosts("photography@lemmy.world", 1, any(), any(), any()) } returns lemmyPosts(11L to daysAgo(1))
+            // A busy community's second page may well be older than the limit.
+            coEvery { getPosts("photography@lemmy.world", 2, any(), any(), any()) } returns lemmyPosts(12L to daysAgo(70))
+        }
+
+        val second = wallpaperRepository(lemmyApi = lemmy).getLemmyWallpapers(page = 2)
+
+        assertEquals(listOf("lemmy_12"), second.items.map { it.id })
+    }
+
+    @Test
+    fun `one Lemmy community failing leaves the other's pictures`() = runTest {
+        val lemmy = mockk<LemmyApi> {
+            coEvery { getPosts("wallpapers@lemmy.ca", any(), any(), any(), any()) } throws ConnectException("refused")
+            coEvery { getPosts("photography@lemmy.world", any(), any(), any(), any()) } returns lemmyPosts(11L to daysAgo(1))
+        }
+        val metrics = SourceMetrics()
+
+        val result = wallpaperRepository(lemmyApi = lemmy, sourceMetrics = metrics).getLemmyWallpapers()
+
+        assertEquals(listOf("lemmy_11"), result.items.map { it.id })
+        assertEquals("refused", metrics.snapshot("wallpapers@lemmy.ca")?.lastErrorMessage)
+        assertEquals(0L, metrics.snapshot("lemmy")?.failureCount)
+    }
+
+    private fun daysAgo(days: Long): Instant = Instant.now().minus(Duration.ofDays(days))
+
+    private fun lemmyPosts(vararg posts: Pair<Long, Instant>) = LemmyPostListResponse(
+        posts.map { (id, published) ->
+            LemmyPostView(
+                post = LemmyPost(
+                    id = id,
+                    url = "https://lemmy.world/pictrs/image/$id.jpeg",
+                    urlContentType = "image/jpeg",
+                    published = published.toString(),
+                ),
+            )
+        },
+    )
 
     @Test
     fun `NASA's past picks draw from well over a thousand entries`() = runTest {

@@ -11,6 +11,7 @@ import com.freevibe.data.remote.wikimedia.COMMONS_FULL_WIDTH
 import com.freevibe.data.remote.wikimedia.COMMONS_THUMBNAIL_WIDTH
 import com.freevibe.data.remote.wikimedia.CommonsPage
 import com.freevibe.data.remote.wikimedia.WikimediaPotdImage
+import java.util.Locale
 
 // -- Wallhaven -> Wallpaper --
 
@@ -313,12 +314,22 @@ private fun String.isYouTubePageUrl(): Boolean =
 
 // -- Lemmy -> Wallpaper --
 
-private val IMAGE_URL_REGEX = Regex("""(?i)\.(jpe?g|png|webp|gif|avif|heic)(\?.*)?$""")
+private val IMAGE_URL_REGEX = Regex("""(?i)\.(jpe?g|png|webp|gif)(\?.*)?$""")
 
+/** The kinds every Android version Aura runs on can decode, so no AVIF or HEIC. */
+private val IMAGE_CONTENT_TYPES = setOf("image/jpeg", "image/png", "image/webp", "image/gif")
+
+/** The post's own picture, or null for a link, a text post or anything marked NSFW. */
 fun LemmyPostView.toWallpaper(): Wallpaper? {
-    val imageUrl = post.url ?: return null
-    if (!IMAGE_URL_REGEX.containsMatchIn(imageUrl)) return null
-    if (post.nsfw) return null
+    val imageUrl = post.url?.takeIf { it.startsWith("https://", ignoreCase = true) } ?: return null
+    // Lemmy says what a link holds. Some servers' picture links have no file extension.
+    val contentType = post.urlContentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
+    val isPicture = if (contentType.isNullOrEmpty()) {
+        IMAGE_URL_REGEX.containsMatchIn(imageUrl)
+    } else {
+        contentType in IMAGE_CONTENT_TYPES
+    }
+    if (!isPicture || post.nsfw) return null
     return Wallpaper(
         id = "lemmy_${post.id}",
         source = ContentSource.LEMMY,

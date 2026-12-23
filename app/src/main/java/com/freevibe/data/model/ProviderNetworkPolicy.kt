@@ -3,6 +3,7 @@ package com.freevibe.data.model
 import com.freevibe.data.legal.ProviderCapability
 import com.freevibe.data.legal.ProviderLifecycle
 import com.freevibe.data.legal.providerCapability
+import com.freevibe.data.remote.lemmy.LemmyApi
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -329,7 +330,7 @@ val providerNetworkPolicies = listOf(
     ProviderNetworkPolicy(
         source = ContentSource.LEMMY,
         sourceKey = "lemmy",
-        sourceAliases = setOf("lemmy.world"),
+        sourceAliases = setOf("lemmy.world") + LemmyApi.COMMUNITIES,
         requestCacheTtlMs = TimeUnit.MINUTES.toMillis(15),
         hostSuffixes = setOf("lemmy.world"),
         maxAutomaticPrefetch = 20,
@@ -338,7 +339,7 @@ val providerNetworkPolicies = listOf(
         backoffPolicy = "degraded-source cooldown after repeated failures",
         cacheFallbackPolicy = "discover enhancement skipped; saved items remain",
         disabledBehavior = "hidden from active source lists",
-        quotaSummary = "Public API with rate limiting at ~1 req/s. Fetches community wallpaper posts with vote counts.",
+        quotaSummary = "Public API with rate limiting at ~1 req/s. A community with no post in 60 days drops out of the feed.",
     ),
     ProviderNetworkPolicy(
         source = ContentSource.SELF_HOSTED,

@@ -308,14 +308,14 @@ val providerDisclosures = listOf(
     ProviderDisclosure(
         source = ContentSource.LEMMY,
         displayName = "Lemmy",
-        content = "Community-voted wallpapers from Lemmy's federated wallpaper communities",
+        content = "New wallpapers and photos from two public Lemmy communities, read through lemmy.world",
         status = ProviderStatus.ACTIVE,
         termsUrl = "https://join-lemmy.org/docs/en/about/guide.html",
         licenseSummary = "Public API; individual post licenses vary by uploader.",
         attribution = "Show post author, community, and source link on wallpaper detail.",
         cachePolicy = "Cache page results for Discover feed freshness; no persistent storage of Lemmy account data.",
         userActions = "Browse community wallpapers, view source pages, favorite or apply under user control.",
-        storeDisclosure = "Third-party federated content aggregator providing crowd-voted wallpaper images.",
+        storeDisclosure = "Third-party federated content aggregator providing wallpapers and photos its members post.",
     ),
     ProviderDisclosure(
         source = ContentSource.SELF_HOSTED,
@@ -524,7 +524,7 @@ val providerRuntimeControls = listOf(
         surfaces = "Discover feed secondary source.",
         status = ProviderRuntimeControlStatus.COVERED,
         currentControl = "Lemmy wallpapers appear in the Discover feed as a secondary source alongside NASA APOD, Wikipedia POTD, and Bing Daily.",
-        disabledBehavior = "Not fetched when the Discover feed excludes secondary sources or when the Lemmy API is unreachable.",
+        disabledBehavior = "Left out of the Discover feed while the Lemmy API is unreachable. A community with no post in 60 days drops out and shows in source diagnostics.",
         followUp = "None.",
     ),
     ProviderRuntimeControl(

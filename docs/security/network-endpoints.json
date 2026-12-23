@@ -152,7 +152,7 @@
       "id": "lemmy-wallpapers",
       "hosts": ["lemmy.world"],
       "schemes": ["https"],
-      "surface": "Lemmy wallpaper community posts and source pages",
+      "surface": "Lemmy wallpaper and photography community posts and source pages",
       "authLocation": "none",
       "dataSent": "community name, sort mode, page, and limit parameters",
       "mediaCached": "returned post metadata and linked media URLs can be cached as wallpaper metadata",

@@ -370,6 +370,19 @@ class MappersTest {
     }
 
     @Test
+    fun `LemmyPostView toWallpaper goes by what Lemmy says the link holds`() {
+        fun picture(url: String, contentType: String?) =
+            LemmyPostView(post = LemmyPost(id = 1, url = url, urlContentType = contentType)).toWallpaper()
+
+        assertNotNull(picture("https://gram.example/storage/R6uSFN", "image/jpeg"))
+        assertNotNull(picture("https://i.example.com/a.png", null))
+        assertNull("AVIF needs Android 12", picture("https://lemmy.example/pictrs/image/a.avif", "image/avif"))
+        assertNull("AVIF needs Android 12", picture("https://lemmy.example/pictrs/image/a.avif", null))
+        assertNull(picture("https://photos.example/a.jpg", "text/html; charset=utf-8"))
+        assertNull("Aura only loads https", picture("http://i.example.com/a.jpg", "image/jpeg"))
+    }
+
+    @Test
     fun `LemmyPostView toWallpaper returns null for null URL`() {
         val post = LemmyPostView(
             post = LemmyPost(id = 2, name = "No link"),
