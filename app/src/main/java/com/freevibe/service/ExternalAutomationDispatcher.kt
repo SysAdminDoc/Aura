@@ -4,7 +4,8 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * The single place external rotate/shuffle requests turn into rotation work.
+ * The single place external automation calls turn into rotation work, or into a paused or resumed
+ * rotation.
  *
  * Aura exposes two entry points that any other app can reach:
  * - [TaskerActionReceiver], an exported broadcast receiver.
@@ -34,8 +35,8 @@ object ExternalAutomationDispatcher {
     const val REASON_NOT_AUTOMATION = "not_automation_intent"
 
     /**
-     * Evaluates [intent] against the shared gate and enqueues rotation work only
-     * when the gate accepts it.
+     * Evaluates [intent] against the shared gate and acts on it only when the
+     * gate accepts it.
      *
      * @return the gate decision, or a [REASON_NOT_AUTOMATION] rejection when the
      *   intent is not one of the documented automation actions.
@@ -45,7 +46,7 @@ object ExternalAutomationDispatcher {
         intent: Intent?,
         entryPoint: String,
         nowMs: Long = System.currentTimeMillis(),
-        enqueueRotation: (Context) -> Unit = { RotationTriggerService.enqueueRotation(it) },
+        enqueueRotation: (Context, AutomationRequest.Rotate) -> Unit = RotationTriggerService::enqueueAutomation,
     ): ExternalAutomationDecision {
         if (intent == null || !ExternalAutomationGate.isSupportedAction(intent.action)) {
             return ExternalAutomationDecision(accepted = false, reason = REASON_NOT_AUTOMATION)
@@ -57,7 +58,12 @@ object ExternalAutomationDispatcher {
             nowMs = nowMs,
         )
         if (decision.accepted) {
-            enqueueRotation(context)
+            when (val request = decision.request) {
+                is AutomationRequest.Rotate -> enqueueRotation(context, request)
+                AutomationRequest.Pause -> ExternalAutomationGate.setRotationPaused(context, true)
+                AutomationRequest.Resume -> ExternalAutomationGate.setRotationPaused(context, false)
+                null -> Unit
+            }
         }
         return decision
     }

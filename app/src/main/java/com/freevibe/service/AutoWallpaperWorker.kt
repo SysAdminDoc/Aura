@@ -16,15 +16,18 @@ import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_CLOCK
 import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_SYSTEM_THEME
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.ContentType
+import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperHistoryEntity
 import com.freevibe.data.model.WallpaperTarget
+import com.freevibe.data.model.presetsOf
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.model.webUrl
 import com.freevibe.data.remote.toWallpaper
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
+import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RotationExclusionRepository
 import com.freevibe.data.repository.WallpaperRepository
 import dagger.assisted.Assisted
@@ -55,6 +58,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private val prefetch: RotationPrefetchCache,
     private val network: RotationNetworkGate,
     private val downloadDao: DownloadDao,
+    private val redditRepo: RedditRepository,
 ) : CoroutineWorker(appContext, workerParams) {
 
     /** The screens this run changed. */
@@ -72,6 +76,11 @@ class AutoWallpaperWorker @AssistedInject constructor(
     /** True when this run looked for a wallpaper saved ahead of time and had none it could use. */
     private var prefetchMissed = false
 
+    /** What an automation named for this one run. Blank or 0 leaves that choice to the user's settings. */
+    private val requestedTarget = inputData.getString(REQUESTED_TARGET_KEY).orEmpty()
+    private val requestedCollectionId = inputData.getLong(REQUESTED_COLLECTION_KEY, 0L)
+    private val requestedRedditPresetId = inputData.getString(REQUESTED_REDDIT_PRESET_KEY).orEmpty()
+
     override suspend fun doWork(): Result = rotationRunLock.withLock { runRotation() }
 
     private suspend fun runRotation(): Result {
@@ -83,6 +92,14 @@ class AutoWallpaperWorker @AssistedInject constructor(
             val undoLock = inputData.getLong(UNDO_LOCK_KEY, 0L)
             if (undoHome != 0L || undoLock != 0L) return undoRotation(undoHome, undoLock, receiptWorkName)
 
+            // A pause holds back what runs on its own. A change somebody asked for still happens.
+            if (ExternalAutomationGate.isRotationPaused(applicationContext) &&
+                !inputData.getBoolean(RESTART_COUNTDOWN_KEY, false)
+            ) {
+                receiptStore.recordDeferred(receiptWorkName, ROTATION_HOLD_PAUSED)
+                return Result.success()
+            }
+
             showingBefore = historyManager.showing()
             val schedulerEnabled = prefs.schedulerEnabled.first()
             val legacyEnabled = prefs.autoWallpaperEnabled.first()
@@ -90,6 +107,8 @@ class AutoWallpaperWorker @AssistedInject constructor(
 
             val result = try {
                 when {
+                    requestedTarget.isNotEmpty() || requestedCollectionId > 0L || requestedRedditPresetId.isNotEmpty() ->
+                        doRequestedWork(schedulerEnabled)
                     schedulerEnabled -> doSchedulerWork()
                     shouldRunLegacyRotation(schedulerEnabled, legacyEnabled, triggeredRotation) -> doLegacyWork()
                     else -> Result.success()
@@ -207,25 +226,8 @@ class AutoWallpaperWorker @AssistedInject constructor(
         val homeEnabled = prefs.schedulerHomeEnabled.first()
         val lockEnabled = prefs.schedulerLockEnabled.first()
         val shuffle = prefs.schedulerShuffle.first()
-
-        val defaultSource = prefs.schedulerSource.first()
-        val daySource = prefs.schedulerDaySource.first()
-        val nightSource = prefs.schedulerNightSource.first()
-        val source = resolveScheduledWallpaperSource(
-            defaultSource = defaultSource,
-            daySource = daySource,
-            nightSource = nightSource,
-            mode = prefs.schedulerDayNightMode.first(),
-            hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
-            dayStartHour = prefs.schedulerDayStartHour.first(),
-            nightStartHour = prefs.schedulerNightStartHour.first(),
-            isSystemDark = applicationContext.resources.configuration.uiMode and
-                Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
-        ).normalizeWallpaperRotationSource()
-
-        if (source == "wallhaven" && !prefs.wallhavenProviderEnabled.first()) return Result.success()
-        if (source == "pixabay" && !prefs.pixabayProviderEnabled.first()) return Result.success()
-        if (source == "bing" && !prefs.bingProviderEnabled.first()) return Result.success()
+        val source = scheduledSource()
+        if (isSwitchedOff(source)) return Result.success()
 
         val target = when {
             homeEnabled && !lockEnabled -> WallpaperTarget.HOME
@@ -284,15 +286,70 @@ class AutoWallpaperWorker @AssistedInject constructor(
         return Result.success()
     }
 
+    private suspend fun scheduledSource(): String = resolveScheduledWallpaperSource(
+        defaultSource = prefs.schedulerSource.first(),
+        daySource = prefs.schedulerDaySource.first(),
+        nightSource = prefs.schedulerNightSource.first(),
+        mode = prefs.schedulerDayNightMode.first(),
+        hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+        dayStartHour = prefs.schedulerDayStartHour.first(),
+        nightStartHour = prefs.schedulerNightStartHour.first(),
+        isSystemDark = applicationContext.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
+    ).normalizeWallpaperRotationSource()
+
+    private suspend fun isSwitchedOff(source: String): Boolean = when (source) {
+        "wallhaven" -> !prefs.wallhavenProviderEnabled.first()
+        "pixabay" -> !prefs.pixabayProviderEnabled.first()
+        "bing" -> !prefs.bingProviderEnabled.first()
+        else -> false
+    }
+
+    /**
+     * One rotation with a collection, Reddit feed or screens an automation named. Whatever it left
+     * out comes from the user's own rotation settings. It never touches the wallpaper saved ahead,
+     * which belongs to those settings. With nothing to show it ends there instead of trying again,
+     * since hours later the moment it was for is over.
+     */
+    private suspend fun doRequestedWork(schedulerEnabled: Boolean): Result {
+        val source = when {
+            requestedCollectionId > 0L -> "collection"
+            requestedRedditPresetId.isNotEmpty() -> REQUESTED_REDDIT_SOURCE
+            schedulerEnabled -> scheduledSource()
+            else -> prefs.autoWallpaperSource.first().normalizeWallpaperRotationSource()
+        }
+        val target = requestedTarget.toWallpaperTargetOrNull() ?: configuredTarget(schedulerEnabled)
+        if (isSwitchedOff(source)) return Result.success()
+
+        val wallpapers = rotationPool(source, target)
+        if (networkHold != null) return Result.success()
+        val pick = pickScheduledWallpaper(
+            wallpapers = wallpapers,
+            shuffle = !schedulerEnabled || prefs.schedulerShuffle.first(),
+            recentKeys = recentShuffleKeys(wallpapers.size),
+        ) ?: return Result.failure()
+        applyAndRecord(pick, target)
+        return if (appliedWallpaper) Result.success() else Result.failure()
+    }
+
+    private suspend fun configuredTarget(schedulerEnabled: Boolean): WallpaperTarget {
+        if (!schedulerEnabled) return prefs.autoWallpaperTarget.first().toWallpaperTargetOrNull() ?: WallpaperTarget.BOTH
+        val home = prefs.schedulerHomeEnabled.first()
+        val lock = prefs.schedulerLockEnabled.first()
+        return when {
+            home && !lock -> WallpaperTarget.HOME
+            lock && !home -> WallpaperTarget.LOCK
+            else -> WallpaperTarget.BOTH
+        }
+    }
+
+    private fun String.toWallpaperTargetOrNull() = WallpaperTarget.entries.find { it.name == this }
+
     /** Legacy auto-wallpaper (backward compatible) */
     private suspend fun doLegacyWork(): Result {
         val source = prefs.autoWallpaperSource.first().normalizeWallpaperRotationSource()
-        val targetStr = prefs.autoWallpaperTarget.first()
-        val target = WallpaperTarget.entries.find { it.name == targetStr } ?: WallpaperTarget.BOTH
-
-        if (source == "wallhaven" && !prefs.wallhavenProviderEnabled.first()) return Result.success()
-        if (source == "pixabay" && !prefs.pixabayProviderEnabled.first()) return Result.success()
-        if (source == "bing" && !prefs.bingProviderEnabled.first()) return Result.success()
+        val target = configuredTarget(schedulerEnabled = false)
+        if (isSwitchedOff(source)) return Result.success()
 
         if (applyPrefetched(source, target)) {
             prefetchNext(source, target, fetchTarget = target, candidates = null, shuffle = true)
@@ -492,6 +549,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
                 requiresCharging = scheduled && prefs.autoWallpaperRequiresCharging.first(),
                 requiresWiFiOnly = prefs.autoWallpaperRequiresWiFiOnly.first(),
                 requiresIdle = scheduled && prefs.autoWallpaperRequiresIdle.first(),
+                requested = inputData.keyValueMap.filterKeys { it in REQUESTED_KEYS },
             )
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -599,9 +657,9 @@ class AutoWallpaperWorker @AssistedInject constructor(
         return result.candidates
     }
 
-    /** The pictures in the collection rotation is set to. Empty when none is chosen or it has nothing in it. */
+    /** The pictures in the collection this run draws from. Empty when none is chosen or it has nothing in it. */
     private suspend fun collectionWallpapers(): List<Wallpaper> {
-        val collectionId = prefs.schedulerCollectionId.first()
+        val collectionId = if (requestedCollectionId > 0L) requestedCollectionId else prefs.schedulerCollectionId.first()
         if (collectionId <= 0) return emptyList()
         return collectionRepo.getItems(collectionId).first().map {
             Wallpaper(
@@ -621,7 +679,15 @@ class AutoWallpaperWorker @AssistedInject constructor(
 
     private suspend fun fetchWallpapers(source: String, target: WallpaperTarget? = null): List<Wallpaper> {
         return when (source) {
-            "collection" -> collectionWallpapers().ifEmpty { wallpaperRepo.getDiscover(page = 1).items }
+            "collection" -> collectionWallpapers().ifEmpty {
+                // Somebody who named a collection didn't ask for a picture from anywhere else.
+                if (requestedCollectionId > 0L) emptyList() else wallpaperRepo.getDiscover(page = 1).items
+            }
+            REQUESTED_REDDIT_SOURCE -> prefs.redditFeedPresets.first()
+                .presetsOf(RedditFeedMediaType.WALLPAPER)
+                .firstOrNull { it.id == requestedRedditPresetId }
+                ?.let { redditRepo.getMultiSubreddit(page = 1, preset = it).items }
+                .orEmpty()
             "favorites" -> favoriteWallpapers()
             "wallhaven" -> wallpaperRepo.getWallhaven(page = (1..5).random()).items
             "bing" -> wallpaperRepo.getBingDaily(page = 1).items
@@ -687,6 +753,13 @@ class AutoWallpaperWorker @AssistedInject constructor(
         /** History ids of the wallpapers an Undo puts back on each screen. Set only on an Undo. */
         const val UNDO_HOME_KEY = "undo_home"
         const val UNDO_LOCK_KEY = "undo_lock"
+        /** What an automation named for one rotation. Set only on that rotation and its catch-up. */
+        const val REQUESTED_TARGET_KEY = "requested_target"
+        const val REQUESTED_COLLECTION_KEY = "requested_collection"
+        const val REQUESTED_REDDIT_PRESET_KEY = "requested_reddit_preset"
+        /** Not a source anyone can pick in Settings. The name also reads well in the receipt that shows it. */
+        private const val REQUESTED_REDDIT_SOURCE = "the Reddit preset"
+        private val REQUESTED_KEYS = setOf(REQUESTED_TARGET_KEY, REQUESTED_COLLECTION_KEY, REQUESTED_REDDIT_PRESET_KEY)
 
         /**
          * The one-shot that makes up a rotation the connection held back. It carries the network
@@ -847,6 +920,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
             requiresCharging: Boolean,
             requiresWiFiOnly: Boolean,
             requiresIdle: Boolean,
+            requested: Map<String, Any?> = emptyMap(),
         ) {
             val request = OneTimeWorkRequestBuilder<AutoWallpaperWorker>()
                 .setConstraints(
@@ -862,6 +936,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
                         RECEIPT_WORK_NAME_KEY to receiptWorkName,
                         TRIGGERED_ROTATION_KEY to triggeredRotation,
                         CATCH_UP_KEY to true,
+                        *requested.toList().toTypedArray(),
                     ),
                 )
                 .apply { if (!requiresIdle) setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES) }
@@ -950,6 +1025,7 @@ internal fun shouldRestartRotationCountdown(
 
 /** What diagnostics show for a run that waited on a connection instead of failing. */
 internal const val ROTATION_HOLD_WIFI = "Wi-Fi only is on and this connection is metered. The next wallpaper loads on Wi-Fi."
+internal const val ROTATION_HOLD_PAUSED = "Rotation is paused by an automation. It goes on when the automation or Settings resumes it."
 internal const val ROTATION_HOLD_OFFLINE = "No connection and no wallpaper saved ahead. The next one loads when the phone is back online."
 
 internal fun rotationHoldReason(hold: RotationNetworkAccess): String =

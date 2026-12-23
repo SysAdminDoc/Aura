@@ -187,6 +187,13 @@ internal class SettingsDiagnosticsDelegate(
         }
     }
 
+    fun resumeRotation() = scope.launch {
+        _externalAutomationDiagnostics.value = withContext(ioDispatcher) {
+            ExternalAutomationGate.setRotationPaused(context, false)
+            ExternalAutomationGate.readDiagnostics(context)
+        }
+    }
+
     fun refreshExternalAutomationDiagnostics() = scope.launch {
         _externalAutomationDiagnostics.value = withContext(ioDispatcher) {
             ExternalAutomationGate.readDiagnostics(context)

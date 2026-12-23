@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
@@ -41,7 +42,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.freevibe.R
 import com.freevibe.data.model.ContentSource
+import com.freevibe.data.model.RedditFeedPreset
+import com.freevibe.data.model.WallpaperCollectionEntity
+import com.freevibe.service.AutomationRequest
 import com.freevibe.service.ROTATION_HOLD_OFFLINE
+import com.freevibe.service.ROTATION_HOLD_PAUSED
 import com.freevibe.service.ROTATION_HOLD_WIFI
 import com.freevibe.service.WORK_INFO_STATUS_NONE
 import com.freevibe.service.WORK_INFO_STATUS_READ_FAILED
@@ -52,6 +57,7 @@ import com.freevibe.service.BackgroundWorkStatusRow
 import com.freevibe.service.COMMUNITY_DELETION_REQUEST_SUBJECT
 import com.freevibe.service.CommunityIdentitySummary
 import com.freevibe.service.CrashDiagnosticsSummary
+import com.freevibe.service.ExternalAutomationCall
 import com.freevibe.service.ExternalAutomationDiagnostics
 import com.freevibe.service.RotationPrefetchOutcome
 import com.freevibe.service.ExternalAutomationDispatcher
@@ -102,11 +108,12 @@ internal fun workResultLabel(result: String): String = when (result.lowercase(Lo
     else -> result
 }
 
-/** The two waits anyone can act on read in their language. Other receipts are the worker's log line. */
+/** The waits anyone can act on read in their language. Other receipts are the worker's log line. */
 @Composable
 internal fun receiptReasonText(reason: String): String = when (reason) {
     ROTATION_HOLD_WIFI -> stringResource(R.string.rotation_waiting_for_wifi)
     ROTATION_HOLD_OFFLINE -> stringResource(R.string.rotation_waiting_offline)
+    ROTATION_HOLD_PAUSED -> stringResource(R.string.rotation_paused_by_automation)
     else -> reason
 }
 
@@ -178,6 +185,9 @@ internal fun externalAutomationReasonLabel(reason: String): String = when (reaso
     "disabled" -> stringResource(R.string.settings_external_automation_reason_disabled)
     "rate_limited" -> stringResource(R.string.settings_external_automation_reason_rate_limited)
     "unsupported_action" -> stringResource(R.string.settings_external_automation_reason_unsupported)
+    "unsupported_version" -> stringResource(R.string.settings_external_automation_reason_unsupported_version)
+    "invalid_request" -> stringResource(R.string.settings_external_automation_reason_invalid)
+    "accepted" -> stringResource(R.string.settings_external_automation_reason_accepted)
     "" -> stringResource(R.string.settings_diag_none)
     else -> reason
 }
@@ -186,6 +196,11 @@ internal fun externalAutomationReasonLabel(reason: String): String = when (reaso
 internal fun externalAutomationActionLabel(action: String): String = when (action) {
     "com.freevibe.action.ROTATE_NOW" -> stringResource(R.string.settings_external_automation_action_rotate)
     "com.freevibe.action.SHUFFLE_NOW" -> stringResource(R.string.settings_external_automation_action_shuffle)
+    AutomationRequest.COMMAND_NEXT -> stringResource(R.string.settings_external_automation_action_next)
+    AutomationRequest.COMMAND_COLLECTION -> stringResource(R.string.settings_external_automation_action_collection)
+    AutomationRequest.COMMAND_REDDIT_PRESET -> stringResource(R.string.settings_external_automation_action_reddit_preset)
+    AutomationRequest.COMMAND_PAUSE -> stringResource(R.string.settings_external_automation_action_pause)
+    AutomationRequest.COMMAND_RESUME -> stringResource(R.string.settings_external_automation_action_resume)
     "" -> stringResource(R.string.settings_diag_none)
     else -> stringResource(R.string.settings_external_automation_action_unsupported)
 }
@@ -376,6 +391,58 @@ internal fun ExternalAutomationDiagnosticsSummary(status: ExternalAutomationDiag
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** The last calls Aura heard, taken or not, newest first. */
+@Composable
+internal fun ExternalAutomationRecentCalls(calls: List<ExternalAutomationCall>) {
+    if (calls.isEmpty()) return
+    Text(
+        stringResource(R.string.settings_external_automation_recent_title),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    calls.forEach { call ->
+        Text(
+            stringResource(
+                R.string.settings_external_automation_recent_line,
+                formatExternalAutomationTime(call.atMs),
+                externalAutomationActionLabel(call.action),
+                externalAutomationReasonLabel(call.reason),
+                externalAutomationCallerLabel(call.callerPackage),
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The stable IDs a Tasker task needs. They're chosen by Aura and never change with the name. */
+@Composable
+internal fun ExternalAutomationIds(
+    collections: List<WallpaperCollectionEntity>,
+    redditPresets: List<RedditFeedPreset>,
+) {
+    if (collections.isEmpty() && redditPresets.isEmpty()) return
+    Text(
+        stringResource(R.string.settings_external_automation_ids_title),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    SelectionContainer {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            collections.forEach {
+                Text(
+                    stringResource(R.string.settings_external_automation_id_collection, it.name, it.collectionId.toString()),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            redditPresets.forEach {
+                Text(
+                    stringResource(R.string.settings_external_automation_id_reddit, it.name, it.id),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
     }
 }
 

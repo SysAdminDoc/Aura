@@ -22,7 +22,9 @@ import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
 import com.freevibe.data.model.Wallpaper
+import com.freevibe.data.model.WallpaperCollectionItemEntity
 import com.freevibe.data.model.WallpaperTarget
+import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.RotationCandidateSet
 import com.freevibe.data.repository.RotationExclusionRepository
@@ -67,6 +69,7 @@ class RotationChangeNotificationTest {
     private val catalog = mockk<LocalWallpaperCatalog>()
     private val favorites = mockk<FavoritesRepository>()
     private val downloads = mockk<DownloadDao>()
+    private val collections = mockk<CollectionRepository>()
 
     private val workers = object : WorkerFactory() {
         override fun createWorker(
@@ -78,7 +81,7 @@ class RotationChangeNotificationTest {
             workerParameters,
             wallpaperRepo = mockk(),
             favoritesRepo = favorites,
-            collectionRepo = mockk(),
+            collectionRepo = collections,
             rotationExclusions = exclusions,
             wallpaperApplier = applier,
             historyManager = history,
@@ -88,6 +91,7 @@ class RotationChangeNotificationTest {
             prefetch = mockk(),
             network = RotationNetworkGate { networkState },
             downloadDao = downloads,
+            redditRepo = mockk(),
         )
     }
 
@@ -244,6 +248,41 @@ class RotationChangeNotificationTest {
         shadowOf(notificationManager()).setNotificationsEnabled(true)
     }
 
+    @Test
+    fun `an automation held back by the connection still gets the collection and screen it named`() = runBlocking {
+        every { collections.getItems(7L) } returns flowOf(
+            listOf(
+                WallpaperCollectionItemEntity(
+                    collectionId = 7L,
+                    wallpaperId = "c1",
+                    thumbnailUrl = "https://example.test/c1.jpg",
+                    fullUrl = "https://example.test/c1.jpg",
+                    source = "WALLHAVEN",
+                    width = 1080,
+                    height = 2400,
+                ),
+            ),
+        )
+        networkState = RotationNetworkState(connected = false, metered = true)
+        RotationTriggerService.enqueueAutomation(
+            context,
+            AutomationRequest.Rotate("collection", target = WallpaperTarget.LOCK, collectionId = 7L),
+        )
+        awaitFinished(RotationTriggerService.WORK_NAME)
+        coVerify(exactly = 0) { applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+
+        networkState = RotationNetworkState(connected = true, metered = false)
+        val catchUp = work(AutoWallpaperWorker.CATCH_UP_WORK_NAME).single { !it.state.isFinished }
+        WorkManagerTestInitHelper.getTestDriver(context)!!.setAllConstraintsMet(catchUp.id)
+        awaitFinished(AutoWallpaperWorker.CATCH_UP_WORK_NAME)
+
+        coVerify(exactly = 1) {
+            applier.applyByLocator(
+                "https://example.test/c1.jpg", WallpaperTarget.LOCK, any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+    }
+
     private fun applySucceeds() = coEvery {
         applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
     } returns Result.success(Unit)
@@ -262,14 +301,16 @@ class RotationChangeNotificationTest {
         assertFalse("no other app may press these", receiver.exported)
         assertEquals(RotationNotificationReceiver::class.java.name, receiver.name)
         RotationNotificationReceiver().onReceive(context, intent)
-        withTimeout(10_000) {
-            while (triggeredWork().any { !it.state.isFinished }) delay(20)
-        }
+        awaitFinished(RotationTriggerService.WORK_NAME)
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    private fun triggeredWork(): List<WorkInfo> =
-        WorkManager.getInstance(context).getWorkInfosForUniqueWork(RotationTriggerService.WORK_NAME).get()
+    private suspend fun awaitFinished(workName: String) = withTimeout(10_000) {
+        while (work(workName).any { !it.state.isFinished }) delay(20)
+    }
+
+    private fun work(workName: String): List<WorkInfo> =
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork(workName).get()
 
     private fun notificationManager() = context.getSystemService(NotificationManager::class.java)
 

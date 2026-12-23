@@ -58,7 +58,7 @@ class TaskerActionReceiverContractTest {
     fun `only the dispatcher may enqueue rotation for automation intents`() {
         val dispatcher = File("src/main/java/com/freevibe/service/ExternalAutomationDispatcher.kt").readText()
         val gateIndex = dispatcher.indexOf("ExternalAutomationGate.evaluate(")
-        val enqueueIndex = dispatcher.indexOf("enqueueRotation(context)")
+        val enqueueIndex = dispatcher.indexOf("enqueueRotation(context, request)")
 
         assertTrue("dispatcher must evaluate the opt-in gate", gateIndex >= 0)
         assertTrue("dispatcher must enqueue accepted rotation work", enqueueIndex >= 0)

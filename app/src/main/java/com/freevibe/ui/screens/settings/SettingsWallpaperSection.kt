@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.material.icons.filled.RestartAlt
@@ -62,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.freevibe.R
 import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
@@ -386,6 +388,23 @@ internal fun WallpaperRotationSettingsSection(
             checked = externalAutomationDiagnostics.enabled,
             onCheckedChange = viewModel::setExternalAutomationEnabled,
         )
+        // An automation can pause rotation while this screen is in the background.
+        LifecycleResumeEffect(Unit) {
+            viewModel.refreshExternalAutomationDiagnostics()
+            onPauseOrDispose {}
+        }
+        if (externalAutomationDiagnostics.rotationPaused) {
+            SettingsItem(
+                icon = Icons.Default.PlayArrow,
+                title = stringResource(R.string.settings_external_automation_paused_title),
+                subtitle = stringResource(R.string.settings_external_automation_paused_subtitle),
+                onClick = {
+                    viewModel.resumeRotation()
+                    onFeedback(context.getString(R.string.settings_external_automation_resumed))
+                },
+                searchAliases = setOf("resume", "paused", "automation"),
+            )
+        }
         SettingsItem(
             icon = Icons.Default.GridView,
             title = stringResource(R.string.settings_wp_grid_columns_title),

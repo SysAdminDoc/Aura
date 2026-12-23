@@ -1,9 +1,13 @@
 package com.freevibe.service
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
+import androidx.core.os.bundleOf
 import com.freevibe.ACTION_SHORTCUT_DOWNLOADS
 import com.freevibe.ACTION_SHORTCUT_SEARCH
+import com.freevibe.data.model.WallpaperTarget
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -27,7 +32,12 @@ class ExternalAutomationDispatcherTest {
 
     private var enqueueCount = 0
 
-    private val countingEnqueue: (Context) -> Unit = { enqueueCount++ }
+    private var lastRotation: AutomationRequest.Rotate? = null
+
+    private val countingEnqueue: (Context, AutomationRequest.Rotate) -> Unit = { _, request ->
+        enqueueCount++
+        lastRotation = request
+    }
 
     @Before
     fun setUp() {
@@ -212,5 +222,148 @@ class ExternalAutomationDispatcherTest {
         dispatch(rotateIntent(), entryPoint = "spoofed", nowMs = 10_000L)
 
         assertEquals("", ExternalAutomationGate.readDiagnostics(context).lastEntryPoint)
+    }
+
+    private fun automation(command: String, vararg extras: Pair<String, Any>) =
+        Intent(TaskerActionReceiver.ACTION_AUTOMATION)
+            .putExtras(
+                bundleOf(
+                    TaskerActionReceiver.EXTRA_API_VERSION to 1,
+                    TaskerActionReceiver.EXTRA_COMMAND to command,
+                    *extras,
+                ),
+            )
+
+    private fun send(intent: Intent, nowMs: Long) =
+        dispatch(intent, ExternalAutomationDispatcher.ENTRY_POINT_RECEIVER, nowMs)
+
+    @Test
+    fun `a call that names a collection and a screen queues exactly that`() {
+        ExternalAutomationGate.setEnabled(context, true)
+
+        val decision = send(
+            automation(
+                "collection",
+                TaskerActionReceiver.EXTRA_COLLECTION_ID to 7L,
+                TaskerActionReceiver.EXTRA_TARGET to "lock",
+            ),
+            nowMs = 10_000L,
+        )
+
+        assertTrue(decision.accepted)
+        assertEquals(1, enqueueCount)
+        assertEquals(7L, lastRotation?.collectionId)
+        assertEquals(WallpaperTarget.LOCK, lastRotation?.target)
+    }
+
+    @Test
+    fun `disabled and malformed calls change nothing`() {
+        val pause = automation("pause")
+        val calls = listOf(
+            automation("next"),
+            pause,
+            automation("next", "com.freevibe.extra.URL" to "https://example.test/a.jpg"),
+        )
+        calls.forEach { assertEquals("disabled", send(it, nowMs = 10_000L).reason) }
+
+        ExternalAutomationGate.setEnabled(context, true)
+        assertEquals("invalid_request", send(calls.last(), nowMs = 20_000L).reason)
+        assertEquals("invalid_request", send(automation("community_vote"), nowMs = 20_001L).reason)
+
+        assertEquals(0, enqueueCount)
+        assertFalse(ExternalAutomationGate.isRotationPaused(context))
+        assertTrue("a refused call doesn't use up the budget", send(automation("next"), nowMs = 20_002L).accepted)
+    }
+
+    @Test
+    fun `pause and resume get through right after each other and after a rotation`() {
+        ExternalAutomationGate.setEnabled(context, true)
+
+        assertTrue(send(automation("next"), nowMs = 10_000L).accepted)
+        assertTrue(send(automation("pause"), nowMs = 10_100L).accepted)
+        assertTrue(ExternalAutomationGate.isRotationPaused(context))
+        assertEquals("rate_limited", send(automation("pause"), nowMs = 10_200L).reason)
+
+        assertTrue(send(automation("resume"), nowMs = 10_300L).accepted)
+        assertFalse(ExternalAutomationGate.isRotationPaused(context))
+        // The pause in between doesn't push the next rotation back.
+        assertEquals("rate_limited", send(automation("next"), nowMs = 39_999L).reason)
+        assertTrue(send(automation("next"), nowMs = 40_000L).accepted)
+        assertEquals(2, enqueueCount)
+    }
+
+    @Test
+    fun `turning automation off ends its pause`() {
+        ExternalAutomationGate.setEnabled(context, true)
+        send(automation("pause"), nowMs = 10_000L)
+
+        ExternalAutomationGate.setEnabled(context, false)
+
+        assertFalse(ExternalAutomationGate.isRotationPaused(context))
+    }
+
+    @Test
+    fun `the log keeps the newest calls and counts a repeat once`() {
+        ExternalAutomationGate.setEnabled(context, true)
+        send(automation("next", ExternalAutomationGate.EXTRA_CALLER_PACKAGE to "com.example.tasks"), nowMs = 1_000L)
+        repeat(50) { send(automation("nonsense"), nowMs = 2_000L + it) }
+
+        val calls = ExternalAutomationGate.readDiagnostics(context).recentCalls
+
+        assertEquals(
+            listOf(
+                ExternalAutomationCall(2_049L, TaskerActionReceiver.ACTION_AUTOMATION, "", "invalid_request"),
+                ExternalAutomationCall(1_000L, "next", "com.example.tasks", "accepted"),
+            ),
+            calls,
+        )
+
+        repeat(30) { send(automation("next", ExternalAutomationGate.EXTRA_CALLER_PACKAGE to "com.example.a$it"), 3_000L + it) }
+        assertEquals(20, ExternalAutomationGate.readDiagnostics(context).recentCalls.size)
+    }
+
+    @Test
+    fun `a clock set back doesn't lock automation out until it catches up`() {
+        ExternalAutomationGate.setEnabled(context, true)
+        send(rotateIntent(), nowMs = 90_000_000L)
+
+        assertTrue(send(rotateIntent(), nowMs = 10_000L).accepted)
+    }
+
+    @Test
+    fun `an ordered broadcast hears what came of it`() {
+        val answer = mutableListOf<Pair<Int, String?>>()
+        fun ask(intent: Intent) {
+            context.sendOrderedBroadcast(
+                intent.setClass(context, TaskerActionReceiver::class.java),
+                null,
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        answer += resultCode to resultData
+                    }
+                },
+                null,
+                0,
+                null,
+                null,
+            )
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        ask(automation("pause"))
+        ExternalAutomationGate.setEnabled(context, true)
+        ask(automation("pause"))
+        ask(automation("pause", TaskerActionReceiver.EXTRA_TARGET to "home"))
+        ask(automation("pause").putExtra(TaskerActionReceiver.EXTRA_API_VERSION, 2))
+
+        assertEquals(
+            listOf(
+                TaskerActionReceiver.RESULT_DISABLED to "disabled",
+                TaskerActionReceiver.RESULT_ACCEPTED to "accepted",
+                TaskerActionReceiver.RESULT_INVALID_REQUEST to "invalid_request",
+                TaskerActionReceiver.RESULT_UNSUPPORTED to "unsupported_version",
+            ),
+            answer,
+        )
     }
 }

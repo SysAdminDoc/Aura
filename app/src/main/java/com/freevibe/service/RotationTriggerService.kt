@@ -206,6 +206,17 @@ class RotationTriggerService : Service() {
         internal fun enqueueRotation(context: Context, restartCountdown: Boolean = true) =
             enqueue(context, restartCountdown)
 
+        /** One rotation an automation asked for, with its own screens, collection or feed when it named them. */
+        internal fun enqueueAutomation(context: Context, request: AutomationRequest.Rotate) = enqueue(
+            context,
+            restartCountdown = true,
+            *listOfNotNull(
+                request.target?.let { AutoWallpaperWorker.REQUESTED_TARGET_KEY to it.name },
+                request.collectionId?.let { AutoWallpaperWorker.REQUESTED_COLLECTION_KEY to it },
+                request.redditPresetId?.let { AutoWallpaperWorker.REQUESTED_REDDIT_PRESET_KEY to it },
+            ).toTypedArray(),
+        )
+
         /**
          * Puts back the wallpapers with these history ids, 0 for a screen that isn't changing. It
          * takes the place of any rotation still waiting to run, which would change them again.

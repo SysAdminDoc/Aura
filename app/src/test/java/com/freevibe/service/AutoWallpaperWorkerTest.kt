@@ -157,11 +157,13 @@ class AutoWallpaperWorkerTest {
             assertEquals(it, "discover", it.normalizeWallpaperRotationSource())
         }
         // Both rotations normalize the source first, so a check or a fetch written for "reddit"
-        // could never run. The worker keeps neither, and holds no Reddit repository to call.
+        // could never run. The worker keeps neither. Its one Reddit call is for a feed an automation
+        // named, which doesn't come from either rotation's settings.
         val worker = File("src/main/java/com/freevibe/service/AutoWallpaperWorker.kt").readText()
         assertFalse(worker.contains("source == \"reddit\""))
         assertFalse(worker.contains("\"reddit\" -> redditRepo"))
-        assertFalse(worker.contains("RedditRepository"))
+        assertEquals(1, Regex("redditRepo\\.").findAll(worker).count())
+        assertTrue(worker.contains("REQUESTED_REDDIT_SOURCE -> prefs.redditFeedPresets"))
     }
 
     @Test

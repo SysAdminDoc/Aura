@@ -420,6 +420,7 @@ class SettingsViewModel @Inject constructor(
     suspend fun buildCrashDiagnosticsBundle() = diagnosticsDelegate.buildCrashDiagnosticsBundle()
     fun refreshBackgroundWorkDiagnostics() = diagnosticsDelegate.refreshBackgroundWorkDiagnostics()
     fun setExternalAutomationEnabled(enabled: Boolean) = diagnosticsDelegate.setExternalAutomationEnabled(enabled)
+    fun resumeRotation() = diagnosticsDelegate.resumeRotation()
     fun refreshExternalAutomationDiagnostics() = diagnosticsDelegate.refreshExternalAutomationDiagnostics()
     fun updateYtDlp(consent: com.freevibe.service.YtDlpUpdateConsent) = diagnosticsDelegate.updateYtDlp(consent)
     fun clearYtDlpUpdateNotice() = diagnosticsDelegate.clearYtDlpUpdateNotice()

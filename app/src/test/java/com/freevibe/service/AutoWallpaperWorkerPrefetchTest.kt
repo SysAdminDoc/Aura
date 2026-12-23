@@ -22,13 +22,16 @@ import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.DownloadEntity
 import com.freevibe.data.model.FavoriteEntity
+import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperCollectionItemEntity
 import com.freevibe.data.model.WallpaperTarget
+import com.freevibe.data.model.presetsOf
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
+import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RotationCandidateSet
 import com.freevibe.data.repository.RotationExclusionRepository
 import com.freevibe.data.repository.WallpaperRepository
@@ -38,6 +41,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -53,7 +57,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
-import java.io.File
 
 /** Runs the real worker against a remote source, with the source, the apply and the network faked. */
 @RunWith(RobolectricTestRunner::class)
@@ -83,6 +86,7 @@ class AutoWallpaperWorkerPrefetchTest {
     private val collections = mockk<CollectionRepository>(relaxed = true)
     private val favorites = mockk<FavoritesRepository>(relaxed = true)
     private val downloads = mockk<DownloadDao>()
+    private val redditRepo = mockk<RedditRepository>()
 
     @Before
     fun setUp(): Unit = runBlocking {
@@ -757,6 +761,94 @@ class AutoWallpaperWorkerPrefetchTest {
         assertEquals("d2", cache.peek(rotationPrefetchSlot("discover", WallpaperTarget.BOTH))?.wallpaper?.id)
     }
 
+    @Test
+    fun `an automation's collection goes on the screen it named and the saved wallpaper waits its turn`() = runBlocking {
+        runWorker()
+        val savedAhead = cache.peek(slot)!!
+        val picked = wallpaper("c1")
+        every { collections.getItems(7L) } returns flowOf(listOf(picked.inCollection(7L)))
+
+        val result = runWorker(
+            workDataOf(
+                AutoWallpaperWorker.REQUESTED_COLLECTION_KEY to 7L,
+                AutoWallpaperWorker.REQUESTED_TARGET_KEY to WallpaperTarget.LOCK.name,
+            ),
+        )
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        coVerify(exactly = 1) {
+            applier.applyByLocator(
+                picked.fullUrl, WallpaperTarget.LOCK, any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+        assertEquals("the user's own next wallpaper is still there", savedAhead.wallpaper, cache.peek(slot)?.wallpaper)
+        assertTrue(savedAhead.file.exists())
+    }
+
+    @Test
+    fun `a collection that isn't there changes nothing and isn't tried again`() = runBlocking {
+        every { collections.getItems(99L) } returns flowOf(emptyList())
+
+        val result = runWorker(workDataOf(AutoWallpaperWorker.REQUESTED_COLLECTION_KEY to 99L))
+
+        assertEquals(ListenableWorker.Result.failure(), result)
+        assertNothingApplied()
+        coVerify(exactly = 0) { repo.getDiscover(any(), any()) }
+    }
+
+    @Test
+    fun `an automation's Reddit preset is the feed that gets read`() = runBlocking {
+        val preset = prefs.redditFeedPresets.first().presetsOf(RedditFeedMediaType.WALLPAPER).last()
+        val picked = wallpaper("r1").copy(source = ContentSource.REDDIT)
+        coEvery { redditRepo.getMultiSubreddit(any(), preset) } returns
+            SearchResult(listOf(picked), totalCount = 1, currentPage = 1, hasMore = false)
+
+        val result = runWorker(workDataOf(AutoWallpaperWorker.REQUESTED_REDDIT_PRESET_KEY to preset.id))
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        coVerify(exactly = 1) {
+            applier.applyByLocator(
+                picked.fullUrl, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+    }
+
+    @Test
+    fun `a Reddit preset that was deleted asks Reddit for nothing`() = runBlocking {
+        val result = runWorker(workDataOf(AutoWallpaperWorker.REQUESTED_REDDIT_PRESET_KEY to "gone"))
+
+        assertEquals(ListenableWorker.Result.failure(), result)
+        assertNothingApplied()
+        coVerify(exactly = 0) { redditRepo.getMultiSubreddit(any(), any()) }
+    }
+
+    @Test
+    fun `a pause holds what runs on its own and nothing somebody asked for`() = runBlocking {
+        ExternalAutomationGate.setRotationPaused(context, true)
+        try {
+            assertEquals(ListenableWorker.Result.success(), runWorker())
+            assertEquals(
+                ListenableWorker.Result.success(),
+                runWorker(workDataOf(AutoWallpaperWorker.TRIGGERED_ROTATION_KEY to true)),
+            )
+            assertNothingApplied()
+            verify(exactly = 2) { receipts.recordDeferred(any(), ROTATION_HOLD_PAUSED) }
+
+            runWorker(workDataOf(AutoWallpaperWorker.RESTART_COUNTDOWN_KEY to true))
+            coVerify(exactly = 1) {
+                applier.applyByLocator(
+                    first.fullUrl, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any(),
+                )
+            }
+        } finally {
+            ExternalAutomationGate.setRotationPaused(context, false)
+        }
+    }
+
+    private fun assertNothingApplied() = coVerify(exactly = 0) {
+        applier.applyByLocator(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+    }
+
     private fun collectionSlot(contents: String) =
         rotationPrefetchSlot("collection", WallpaperTarget.BOTH, contents)
 
@@ -822,6 +914,7 @@ class AutoWallpaperWorkerPrefetchTest {
                         prefetch = cache,
                         network = RotationNetworkGate { networkState },
                         downloadDao = downloads,
+                        redditRepo = redditRepo,
                     )
                 },
             )
