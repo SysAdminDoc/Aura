@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.freevibe.R
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Runs an update the way Settings does, against the real yt-dlp and Python on the phone. Each test
@@ -103,14 +107,45 @@ class YtDlpUpdatePromotionInstrumentedTest {
         assertExtractionWorks()
     }
 
+    /** Pass a clip over a minute. An outdated extractor's stream answers 403 before its end. */
+    @Test
+    fun anOlderCopyIsReplacedAtStartAndItsStreamsLoadToTheEnd() = runBlocking<Unit> {
+        File(runtimeDir, "yt-dlp").writeText("an old copy\n")
+        context.getSharedPreferences("youtubedl-android", Context.MODE_PRIVATE).edit()
+            .putString("dlpVersion", "2026.07.04")
+            .commit()
+
+        manager.startRuntime()
+
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, readYtDlpVersion(File(runtimeDir, "yt-dlp")))
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, manager.snapshot().activeVersion)
+        listOf("bestvideo[ext=mp4]/best[ext=mp4]/best", "bestaudio").forEach { format ->
+            val url = extractStreamUrl(format)
+            val size = rangeStatus(url, "bytes=0-1").second
+            Log.i(TAG, "$format via ${url.substringAfter("&c=").substringBefore('&')}, $size bytes")
+            assertEquals(format, 206, rangeStatus(url, "bytes=${size - 2_000}-${size - 1}").first)
+        }
+    }
+
+    private fun rangeStatus(url: String, range: String): Pair<Int, Long> {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        return try {
+            connection.setRequestProperty("Range", range)
+            val status = connection.responseCode
+            status to (connection.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: 0L)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun assertExtractionWorks() {
         assertTrue(extractStreamUrl().startsWith("https://"))
     }
 
-    private fun extractStreamUrl(): String {
+    private fun extractStreamUrl(format: String = "best[ext=mp4]/best"): String {
         val response = YoutubeDL.getInstance().execute(
             YoutubeDLRequest(pageUrl!!).apply {
-                addOption("-f", "best[ext=mp4]/best")
+                addOption("-f", format)
                 addOption("--get-url")
                 addOption("--no-playlist")
             },
@@ -148,6 +183,9 @@ class YtDlpUpdatePromotionInstrumentedTest {
 
         override fun initYtDlp(context: Context, runtimeDir: File) =
             YoutubeDL.getInstance().init_ytdlp(context, runtimeDir)
+
+        override fun openBundled(context: Context): InputStream =
+            context.resources.openRawResource(R.raw.ytdlp)
     }
 
     private companion object {

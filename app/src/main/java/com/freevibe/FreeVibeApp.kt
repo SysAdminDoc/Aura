@@ -63,6 +63,9 @@ class FreeVibeApp : Application(), Configuration.Provider, SingletonImageLoader.
     @Inject
     lateinit var pathBackedRecordReconciler: PathBackedRecordReconciler
 
+    @Inject
+    lateinit var ytDlpUpdateManager: dagger.Lazy<com.freevibe.service.YtDlpUpdateManager>
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val workManagerConfiguration: Configuration
@@ -265,7 +268,7 @@ class FreeVibeApp : Application(), Configuration.Provider, SingletonImageLoader.
         if (!isProviderAvailableInCurrentArtifact(ContentSource.YOUTUBE)) return
         appScope.launch {
             try {
-                com.yausername.youtubedl_android.YoutubeDL.getInstance().init(this@FreeVibeApp)
+                ytDlpUpdateManager.get().startRuntime()
                 if (BuildConfig.DEBUG) Log.d("AuraApp", "yt-dlp initialized")
             } catch (e: Throwable) {
                 // Must catch CancellationException-as-Throwable here? Throwable catches it, but

@@ -6,6 +6,8 @@ import com.yausername.youtubedl_android.YoutubeDL
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.util.zip.ZipFile
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -54,6 +56,7 @@ internal interface YtDlpRuntime {
     fun version(context: Context): String?
     fun versionName(context: Context): String?
     fun initYtDlp(context: Context, runtimeDir: File)
+    fun openBundled(context: Context): InputStream
 }
 
 private object RealYtDlpRuntime : YtDlpRuntime {
@@ -73,6 +76,9 @@ private object RealYtDlpRuntime : YtDlpRuntime {
     override fun initYtDlp(context: Context, runtimeDir: File) {
         YoutubeDL.getInstance().init_ytdlp(context, runtimeDir)
     }
+
+    override fun openBundled(context: Context): InputStream =
+        context.resources.openRawResource(com.freevibe.R.raw.ytdlp)
 }
 
 @Singleton
@@ -97,6 +103,32 @@ class YtDlpUpdateManager @Inject constructor(
     val changes: StateFlow<Long> = _changes.asStateFlow()
 
     fun snapshot(): YtDlpUpdateSnapshot = readSnapshot()
+
+    /**
+     * Starts the wrapper on the newest yt-dlp this phone has.
+     *
+     * The wrapper copies its file only when there isn't one yet, so an app update would otherwise
+     * leave the old extractor in place. An installed copy older than [BUNDLED_VERSION] is swapped
+     * for the bundled one. A copy the user updated past it stays. If the swap fails, the previous
+     * copy keeps running.
+     */
+    suspend fun startRuntime() = withContext(ioDispatcher) {
+        mutex.withLock {
+            try {
+                replaceOlderRuntime()
+            } catch (error: IOException) {
+                // The installed copy still runs. Diagnostics says why the newer one isn't in use.
+                writeMetadata {
+                    putString(KEY_LAST_STATUS, YtDlpUpdateStatus.FAILED.name)
+                    putString(KEY_LAST_ERROR, RequestRedactor.redact(error.message ?: error.javaClass.simpleName))
+                }
+            }
+            runtime.init(context)
+            if (runtime.version(context).orNullIfBlank() == null) {
+                readYtDlpVersion(File(runtimeDir(), YTDLP_FILE_NAME))?.let(::recordLibraryVersion)
+            }
+        }
+    }
 
     suspend fun updateStable(consent: YtDlpUpdateConsent): YtDlpUpdateResult = withContext(ioDispatcher) {
         mutex.withLock {
@@ -205,6 +237,55 @@ class YtDlpUpdateManager @Inject constructor(
             pendingValidation = metadataPrefs.getBoolean(KEY_PENDING_VALIDATION, false),
             rollbackAvailable = rollbackDir().exists(),
         )
+
+    private fun replaceOlderRuntime() {
+        val runtimeDir = runtimeDir()
+        val installed = File(runtimeDir, YTDLP_FILE_NAME)
+        // With no copy yet, the wrapper puts the bundled one there itself.
+        if (!installed.exists()) return
+        val installedVersion = readYtDlpVersion(installed) ?: runtime.version(context)
+        if (installedVersion != null && isYtDlpVersionAtLeast(installedVersion, BUNDLED_VERSION)) return
+
+        val stagingDir = File(runtimeDir.parentFile, BUNDLED_STAGING_NAME)
+        val staleDir = File(runtimeDir.parentFile, STALE_RUNTIME_NAME)
+        try {
+            deleteManagedRecursively(stagingDir)
+            if (!stagingDir.mkdirs()) throw IOException("Failed to create ${stagingDir.name}")
+            val staged = File(stagingDir, YTDLP_FILE_NAME)
+            runtime.openBundled(context).use { input ->
+                staged.outputStream().use { output -> input.copyTo(output) }
+            }
+            val stagedVersion = readYtDlpVersion(staged)
+            if (stagedVersion != BUNDLED_VERSION) {
+                throw IOException("The bundled yt-dlp reads as $stagedVersion, not $BUNDLED_VERSION")
+            }
+            deleteManagedRecursively(staleDir)
+            moveManagedDirectory(runtimeDir, staleDir)
+            try {
+                moveManagedDirectory(stagingDir, runtimeDir)
+            } catch (error: IOException) {
+                restoreStaleRuntime(staleDir, runtimeDir)
+                throw error
+            }
+        } finally {
+            tryDeleteManagedRecursively(stagingDir)
+        }
+        tryDeleteManagedRecursively(staleDir)
+        // Any rollback copy is older than what was just replaced.
+        cleanupRollback()
+        forgetPreviousLibraryVersion()
+        writeMetadata { putBoolean(KEY_PENDING_VALIDATION, false) }
+        recordLibraryVersion(BUNDLED_VERSION)
+    }
+
+    /** The wrapper compares this with the newest release, and Diagnostics shows it. */
+    private fun recordLibraryVersion(version: String) {
+        libraryPrefs.edit()
+            .putString(LIBRARY_VERSION_KEY, version)
+            .putString(LIBRARY_VERSION_NAME_KEY, "yt-dlp $version")
+            .apply()
+        _changes.update { it + 1 }
+    }
 
     private fun prepareRollback(runtimeDir: File) {
         val rollbackDir = rollbackDir()
@@ -373,9 +454,11 @@ class YtDlpUpdateManager @Inject constructor(
         private const val LIBRARY_PREFS = "youtubedl-android"
         private const val YTDLP_ANDROID_DIR = "youtubedl-android"
         private const val YTDLP_DIR_NAME = "yt-dlp"
+        private const val YTDLP_FILE_NAME = "yt-dlp"
         private const val ROLLBACK_DIR_NAME = "yt-dlp.rollback"
         private const val ROLLBACK_STAGING_NAME = "yt-dlp.rollback.tmp"
         private const val STALE_RUNTIME_NAME = "yt-dlp.stale"
+        private const val BUNDLED_STAGING_NAME = "yt-dlp.bundled.tmp"
         private const val KEY_LAST_STATUS = "lastStatus"
         private const val KEY_LAST_ATTEMPT_AT_MS = "lastAttemptAtMs"
         private const val KEY_LAST_SUCCESS_AT_MS = "lastSuccessAtMs"
@@ -386,7 +469,22 @@ class YtDlpUpdateManager @Inject constructor(
         private const val LIBRARY_VERSION_KEY = "dlpVersion"
         private const val LIBRARY_VERSION_NAME_KEY = "dlpVersionName"
         internal const val MINIMUM_SAFE_VERSION = "2026.07.04"
+
+        /** The version of `res/raw/ytdlp`. Change both together. */
+        internal const val BUNDLED_VERSION = "2026.12.12"
     }
+}
+
+/** Reads the version out of a yt-dlp release file, which is a zip behind a one-line launcher. */
+internal fun readYtDlpVersion(file: File): String? = try {
+    ZipFile(file).use { zip ->
+        zip.getEntry("yt_dlp/version.py")?.let { entry ->
+            val source = zip.getInputStream(entry).use { it.readBytes().decodeToString() }
+            Regex("__version__\\s*=\\s*['\"]([^'\"]+)['\"]").find(source)?.groupValues?.get(1)
+        }
+    }
+} catch (_: IOException) {
+    null
 }
 
 internal fun isYtDlpVersionAtLeast(version: String, minimum: String): Boolean {

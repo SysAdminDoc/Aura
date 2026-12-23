@@ -5,7 +5,11 @@ import android.content.SharedPreferences
 import com.yausername.youtubedl_android.YoutubeDL
 import io.mockk.every
 import io.mockk.mockk
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.io.path.createTempDirectory
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -13,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -190,6 +195,86 @@ class YtDlpUpdateManagerTest {
         assertFalse(isYtDlpVersionAtLeast("bundled", YtDlpUpdateManager.MINIMUM_SAFE_VERSION))
     }
 
+    @Test
+    fun `the bundled file carries the version the app compares against`() {
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, readYtDlpVersion(File("src/main/res/raw/ytdlp")))
+    }
+
+    @Test
+    fun `an app update replaces an older installed copy with the bundled one`() = runTest(dispatcher) {
+        val fixture = createFixture()
+        writeRelease(fixture.runtimeFile, "2026.07.04")
+        val fakeRuntime = FakeYtDlpRuntime(updateAction = {}).also { it.activeVersionName = null }
+        val manager = fixture.manager(fakeRuntime)
+
+        manager.startRuntime()
+
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, readYtDlpVersion(fixture.runtimeFile))
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, fixture.libraryPrefs.getString("dlpVersion", null))
+        assertEquals(1, fakeRuntime.initCalls)
+        assertEquals(listOf("yt-dlp"), fixture.leftovers())
+    }
+
+    @Test
+    fun `an update still waiting for its first extraction gives way to a newer bundled copy`() = runTest(dispatcher) {
+        val fixture = createFixture()
+        writeRelease(fixture.runtimeFile, "2025.11.12")
+        val fakeRuntime = FakeYtDlpRuntime(updateAction = { writeRelease(fixture.runtimeFile, "2026.07.04") })
+        val manager = fixture.manager(fakeRuntime)
+        manager.updateStable(YtDlpUpdateConsent.REPOSITORY_CHECKS_BYPASS_CONFIRMED)
+        assertTrue(manager.snapshot().pendingValidation)
+
+        manager.startRuntime()
+        val restored = manager.recordExtractionFailure(IllegalStateException("offline"))
+
+        assertFalse(restored)
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, readYtDlpVersion(fixture.runtimeFile))
+        assertEquals(listOf("yt-dlp"), fixture.leftovers())
+    }
+
+    @Test
+    fun `a copy the user updated past the bundled one stays`() = runTest(dispatcher) {
+        val fixture = createFixture()
+        writeRelease(fixture.runtimeFile, "2027.01.20")
+        fixture.libraryPrefs.edit().putString("dlpVersion", "2027.01.20").apply()
+        val manager = fixture.manager(FakeYtDlpRuntime(updateAction = {}))
+
+        manager.startRuntime()
+
+        assertEquals("2027.01.20", readYtDlpVersion(fixture.runtimeFile))
+        assertEquals("2027.01.20", fixture.libraryPrefs.getString("dlpVersion", null))
+    }
+
+    @Test
+    fun `a bundled file that doesn't read right leaves the installed copy running`() = runTest(dispatcher) {
+        val fixture = createFixture()
+        writeRelease(fixture.runtimeFile, "2026.07.04")
+        val fakeRuntime = FakeYtDlpRuntime(updateAction = {}).also { it.bundled = "cut short".toByteArray() }
+        val manager = fixture.manager(fakeRuntime)
+
+        manager.startRuntime()
+
+        assertEquals(YtDlpUpdateStatus.FAILED, manager.snapshot().lastStatus)
+        assertNotNull(manager.snapshot().lastError)
+        assertEquals("2026.07.04", readYtDlpVersion(fixture.runtimeFile))
+        assertEquals(1, fakeRuntime.initCalls)
+        assertEquals(listOf("yt-dlp"), fixture.leftovers())
+    }
+
+    @Test
+    fun `a fresh install reports the version the wrapper unpacked`() = runTest(dispatcher) {
+        val fixture = createFixture()
+        fixture.runtimeDir.deleteRecursively()
+        val fakeRuntime = FakeYtDlpRuntime(updateAction = {}).also {
+            it.onInit = { writeRelease(fixture.runtimeFile, YtDlpUpdateManager.BUNDLED_VERSION) }
+        }
+        val manager = fixture.manager(fakeRuntime)
+
+        manager.startRuntime()
+
+        assertEquals(YtDlpUpdateManager.BUNDLED_VERSION, fixture.libraryPrefs.getString("dlpVersion", null))
+    }
+
     private fun createFixture(): Fixture {
         val root = createTempDirectory("ytdlp-update").toFile().also(tempDirs::add)
         val noBackupDir = File(root, "no-backup").apply { mkdirs() }
@@ -230,11 +315,13 @@ class YtDlpUpdateManagerTest {
         val context: Context,
         @Suppress("unused") val metadataPrefs: SharedPreferences,
         val libraryPrefs: SharedPreferences,
-        @Suppress("unused") val runtimeDir: File,
+        val runtimeDir: File,
         val runtimeFile: File,
         val rollbackDir: File,
         val rollbackFile: File,
-    )
+    ) {
+        fun leftovers(): List<String> = rollbackDir.parentFile.list().orEmpty().sorted()
+    }
 
     private class FakeYtDlpRuntime(
         private val updateAction: FakeYtDlpRuntime.() -> Unit,
@@ -242,8 +329,16 @@ class YtDlpUpdateManagerTest {
         var activeVersionName: String? = "2026.07.04"
         var initYtDlpCalls: Int = 0
         var initYtDlpThrows: Boolean = false
+        var initCalls: Int = 0
+        var onInit: () -> Unit = {}
+        var bundled: ByteArray = releaseBytes(YtDlpUpdateManager.BUNDLED_VERSION)
 
-        override fun init(context: Context) = Unit
+        override fun init(context: Context) {
+            initCalls += 1
+            onInit()
+        }
+
+        override fun openBundled(context: Context): InputStream = bundled.inputStream()
 
         override fun updateStable(context: Context): YoutubeDL.UpdateStatus {
             updateAction()
@@ -258,6 +353,11 @@ class YtDlpUpdateManagerTest {
             initYtDlpCalls += 1
             if (initYtDlpThrows) throw IllegalStateException("init failed")
         }
+    }
+
+    private fun writeRelease(file: File, version: String) {
+        file.parentFile?.mkdirs()
+        file.writeBytes(releaseBytes(version))
     }
 
     private fun inMemoryPrefs(): SharedPreferences {
@@ -293,4 +393,15 @@ class YtDlpUpdateManagerTest {
             every { prefs.edit() } returns editor
         }
     }
+}
+
+/** The shape of a real release file: a launcher line with a zip behind it. */
+private fun releaseBytes(version: String): ByteArray {
+    val zip = ByteArrayOutputStream()
+    ZipOutputStream(zip).use { out ->
+        out.putNextEntry(ZipEntry("yt_dlp/version.py"))
+        out.write("__version__ = '$version'\n".toByteArray())
+        out.closeEntry()
+    }
+    return "#!/usr/bin/env python3\n".toByteArray() + zip.toByteArray()
 }

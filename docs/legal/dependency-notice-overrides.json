@@ -94,8 +94,8 @@
     {
       "id": "yt-dlp-payload",
       "licenseId": "Unlicense plus ISC/MIT release-file components",
-      "reviewNote": "Aura overrides the library AAR payload with the official yt-dlp 2026.07.04 release. Review the upstream release, bundled components, and extractor-policy impact when the payload changes.",
-      "sourceUrl": "https://github.com/yt-dlp/yt-dlp/tree/2026.07.04",
+      "reviewNote": "Aura overrides the library AAR payload with the official yt-dlp 2026.12.12 release. Review the upstream release, bundled components, and extractor-policy impact when the payload changes.",
+      "sourceUrl": "https://github.com/yt-dlp/yt-dlp/tree/2026.12.12",
       "target": "yt-dlp",
       "targetType": "payload",
       "usage": "Extractor payload used by youtubedl-android to resolve media streams."
