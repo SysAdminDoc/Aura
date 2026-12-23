@@ -52,7 +52,8 @@ internal data class ThemePackImportPlan(
  * A file the pack carries, or one already on the phone, isn't a web address and passes.
  *
  * [soundsOnThisPhone] takes a profile as the pack has it, then with the files the pack carries in
- * place, and answers with it using only sounds this phone can play.
+ * place, and answers with it using only sounds this phone can play. The sounds the pack was made with
+ * go through it too, as a profile with no ID. One it can't place leaves that sound here as it is.
  */
 internal fun planThemePackImport(
     recipe: ThemePackRecipe,
@@ -97,8 +98,21 @@ internal fun planThemePackImport(
         remapWallpaperPackAssetLocators(raw, references, assetsByKey)
     }
 
-    // Where each profile sound will be on this phone. Blank when it has to be picked again.
-    val profileSounds = mutableMapOf<String, String>()
+    listOf(
+        "ringtone" to recipe.sounds.ringtoneUri,
+        "notification sound" to recipe.sounds.notificationUri,
+        "alarm sound" to recipe.sounds.alarmUri,
+    ).forEach { (name, locator) -> if (locator.isNotBlank()) requireThemePackLocator(locator, name) }
+
+    // Where each of the pack's sounds will be on this phone. One that isn't here has no address.
+    val soundsHere = mutableMapOf<String, MutableSet<String>>()
+    fun placeSounds(packed: SoundProfile, withFiles: SoundProfile): SoundProfile =
+        soundsOnThisPhone(packed, withFiles).also { here ->
+            SoundShuffleTarget.entries.filter { here.soundFor(it).isNotBlank() }.forEach { target ->
+                soundsHere.getOrPut(packed.soundFor(target)) { mutableSetOf() }.add(here.soundFor(target))
+            }
+        }
+
     val soundProfilesJson = recipe.soundProfilesJson.takeIf { it.isNotBlank() }?.let { raw ->
         val profiles = runCatching { soundProfileJson.decodeFromString<List<SoundProfile>>(raw) }.getOrNull()
             ?: invalidThemePack("Theme pack sound profiles are not valid")
@@ -121,18 +135,18 @@ internal fun planThemePackImport(
                     }
                 }
         }
-        val found = profiles.zip(parseProfiles(remapSoundProfileAssetLocators(raw, references, assetsByKey)), soundsOnThisPhone)
-        profiles.zip(found).forEach { (packed, here) ->
-            SoundShuffleTarget.entries.forEach { profileSounds[packed.soundFor(it)] = here.soundFor(it) }
-        }
-        serializeProfiles(found)
+        val withFiles = parseProfiles(remapSoundProfileAssetLocators(raw, references, assetsByKey))
+        serializeProfiles(profiles.zip(withFiles) { packed, carried -> placeSounds(packed, carried) })
     }
 
-    fun soundUri(locator: String, name: String): String? {
-        if (locator.isBlank()) return null
-        requireThemePackLocator(locator, name)
-        return remappedLocator(locator, references, assetsByKey)
-    }
+    val packedSounds = SoundProfile(
+        id = "",
+        name = recipe.name,
+        ringtoneUri = recipe.sounds.ringtoneUri,
+        notificationUri = recipe.sounds.notificationUri,
+        alarmUri = recipe.sounds.alarmUri,
+    )
+    val sounds = placeSounds(packedSounds, packedSounds.withAssets(references, assetsByKey))
 
     val videoPath = recipe.videoWallpaper
         ?.assetKey
@@ -143,14 +157,14 @@ internal fun planThemePackImport(
     return ThemePackImportPlan(
         wallpaperPackJson = wallpaperPackJson,
         soundProfilesJson = soundProfilesJson,
-        ringtoneUri = soundUri(recipe.sounds.ringtoneUri, "ringtone"),
-        notificationUri = soundUri(recipe.sounds.notificationUri, "notification sound"),
-        alarmUri = soundUri(recipe.sounds.alarmUri, "alarm sound"),
-        // A pattern this version doesn't know, or one for a sound the pack doesn't have, is left out.
+        ringtoneUri = sounds.ringtoneUri.ifBlank { null },
+        notificationUri = sounds.notificationUri.ifBlank { null },
+        alarmUri = sounds.alarmUri.ifBlank { null },
+        // A pattern this version doesn't know, or one for a sound this phone won't have, is left out.
         soundVibrations = recipe.soundLocators()
-            .mapNotNull { locator ->
-                val here = profileSounds[locator] ?: remappedLocator(locator, references, assetsByKey)
-                SoundVibration.byId(recipe.soundVibrations[locator])?.takeIf { here.isNotBlank() }?.let { here to it.id }
+            .flatMap { locator ->
+                val pattern = SoundVibration.byId(recipe.soundVibrations[locator])
+                soundsHere[locator].orEmpty().mapNotNull { here -> pattern?.let { here to it.id } }
             }
             .toMap(),
         videoPath = videoPath,

@@ -200,15 +200,18 @@ internal fun remapSoundProfileAssetLocators(
 ): String {
     val profiles = parseProfiles(raw)
     if (profiles.isEmpty()) return raw
-    val remappedProfiles = profiles.map { profile ->
-        profile.copy(
-            ringtoneUri = remappedLocator(profile.ringtoneUri, references, assetRemaps),
-            notificationUri = remappedLocator(profile.notificationUri, references, assetRemaps),
-            alarmUri = remappedLocator(profile.alarmUri, references, assetRemaps),
-        )
-    }
-    return serializeProfiles(remappedProfiles)
+    return serializeProfiles(profiles.map { it.withAssets(references, assetRemaps) })
 }
+
+/** This profile with the pack's own files in place of the sounds it carries. */
+internal fun SoundProfile.withAssets(
+    references: List<ThemePackMediaReference>,
+    assetRemaps: Map<String, String>,
+): SoundProfile = copy(
+    ringtoneUri = remappedLocator(ringtoneUri, references, assetRemaps),
+    notificationUri = remappedLocator(notificationUri, references, assetRemaps),
+    alarmUri = remappedLocator(alarmUri, references, assetRemaps),
+)
 
 internal fun themePackImportInstructions(
     recipe: ThemePackRecipe,
@@ -277,8 +280,16 @@ class ThemePackRecipeManager @Inject constructor(
             runCatching {
                 val imported = readThemePack(inputUri)
                 val packBefore = prefs.wallpaperPackJson.first()
-                val profilesBefore = parseProfiles(prefs.soundProfilesJson.first())
-                val addedSounds = mutableListOf<Uri>()
+                // The current sounds go with no ID, the way the plan hands the pack's over.
+                val soundsBefore = parseProfiles(prefs.soundProfilesJson.first()) + SoundProfile(
+                    id = "",
+                    name = "",
+                    ringtoneUri = prefs.lastAppliedRingtoneUri.first(),
+                    notificationUri = prefs.lastAppliedNotificationUri.first(),
+                    alarmUri = prefs.lastAppliedAlarmUri.first(),
+                )
+                // By where the pack has it, so a sound it sets now and in a profile is added once.
+                val addedSounds = mutableMapOf<Pair<SoundShuffleTarget, String>, Uri>()
                 val plan = try {
                     // The whole pack is checked before anything is written, so a bad entry
                     // anywhere leaves settings and files as they were.
@@ -286,14 +297,16 @@ class ThemePackRecipeManager @Inject constructor(
                         recipe = imported.recipe,
                         assetsByKey = imported.assetsByKey,
                         soundsOnThisPhone = { packed, withFiles ->
-                            packed.withSoundsFrom(context.contentResolver, profilesBefore) { target ->
-                                addCarriedSound(packed, withFiles, target)?.also(addedSounds::add)
+                            packed.withSoundsFrom(context.contentResolver, soundsBefore) { target ->
+                                val sound = target to packed.soundFor(target)
+                                addedSounds[sound]
+                                    ?: addCarriedSound(packed, withFiles, target)?.also { addedSounds[sound] = it }
                             }
                         },
                     ).also { commitThemePackImport(it) }
                 } catch (e: Throwable) {
                     imported.importDir?.let { runCatching { it.deleteRecursively() } }
-                    addedSounds.forEach { runCatching { context.contentResolver.delete(it, null, null) } }
+                    addedSounds.values.forEach { runCatching { context.contentResolver.delete(it, null, null) } }
                     throw e
                 }
 
@@ -352,7 +365,8 @@ class ThemePackRecipeManager @Inject constructor(
 
     private suspend fun buildRecipeSnapshot(name: String): ThemePackRecipe {
         val wallpaperPackJson = prefs.wallpaperPackJson.first()
-        val soundProfilesJson = context.contentResolver.withSoundTitles(prefs.soundProfilesJson.first())
+        val resolver = context.contentResolver
+        val soundProfilesJson = resolver.withSoundTitles(prefs.soundProfilesJson.first())
         val currentWallpaper = wallpaperHistoryManager.mostRecent().first()
         // Packs get passed around, and the address of the user's own server isn't for others.
         val isOnOwnServer = currentWallpaper?.source == ContentSource.SELF_HOSTED.name
@@ -360,9 +374,9 @@ class ThemePackRecipeManager @Inject constructor(
         val videoPrefs = context.getSharedPreferences(LIVE_WALLPAPER_PREFS, Context.MODE_PRIVATE)
         val videoPath = videoPrefs.getString("video_path", "").orEmpty()
         val soundState = ThemePackSoundState(
-            ringtoneUri = prefs.lastAppliedRingtoneUri.first(),
-            notificationUri = prefs.lastAppliedNotificationUri.first(),
-            alarmUri = prefs.lastAppliedAlarmUri.first(),
+            ringtoneUri = resolver.titledAddress(prefs.lastAppliedRingtoneUri.first()),
+            notificationUri = resolver.titledAddress(prefs.lastAppliedNotificationUri.first()),
+            alarmUri = resolver.titledAddress(prefs.lastAppliedAlarmUri.first()),
             profileCount = parseProfiles(soundProfilesJson).size,
         )
         val wallpaperRefs = buildWallpaperReferences(recentWallpaper, wallpaperPackJson)

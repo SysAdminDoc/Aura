@@ -94,7 +94,8 @@ class RingtoneRestorationWorker @AssistedInject constructor(
             RingtoneManager.TYPE_ALARM -> "alarm"
             else -> "type-$type"
         }
-        if (lastAppliedUri.isBlank()) return true
+        // Theme packs used to leave the path of a private file here. Android can't play one, so a retry never helps.
+        if (lastAppliedUri.isBlank() || lastAppliedUri.startsWith("/")) return true
         val expected = Uri.parse(lastAppliedUri)
         val current = RingtoneManager.getActualDefaultRingtoneUri(applicationContext, type)
         if (current == expected) {

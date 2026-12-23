@@ -30,7 +30,8 @@ internal fun ContentResolver.withSoundTitles(raw: String): String {
 internal fun soundTitleIn(uri: String): String? =
     Uri.parse(uri).takeIf { it.isHierarchical }?.getQueryParameter("title")?.takeIf { it.isNotBlank() }
 
-private fun ContentResolver.titledAddress(uri: String): String {
+/** [uri] with its sound's title added, or as it is when it isn't in the media library. */
+internal fun ContentResolver.titledAddress(uri: String): String {
     val address = Uri.parse(uri)
     if (address.host != MediaStore.AUTHORITY || address.getQueryParameter(CANONICAL_PARAMETER) != null) return uri
     return runCatching { canonicalize(address) }.getOrNull()?.toString() ?: uri

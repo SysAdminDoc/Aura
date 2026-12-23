@@ -123,6 +123,7 @@ class ThemePackImportTest {
 
     @Test
     fun `a valid pack imports whole and its files stay on disk`() = runTest {
+        FakeMediaSounds.install(9L to "Chime")
         val manager = ThemePackRecipeManager(context, prefs, history, grants, soundApplier)
 
         val report = manager.importThemePack(writePack(validRecipe())).getOrThrow()
@@ -132,7 +133,7 @@ class ThemePackImportTest {
         val slot = parsePack(prefs.wallpaperPackJson.first())!!.slots.single { it.daypart == Daypart.MORNING }
         assertTrue(slot.wallpaperUri, slot.wallpaperUri.contains(dirs.single()))
         assertTrue(File(slot.wallpaperUri).readBytes().contentEquals(ASSET_BYTES))
-        assertEquals("content://media/external/audio/media/9", prefs.lastAppliedNotificationUri.first())
+        assertEquals(CHIME, prefs.lastAppliedNotificationUri.first())
         assertEquals("night", parseProfiles(prefs.soundProfilesJson.first()).single().id)
         val widget = context.getSharedPreferences("freevibe_widget", Context.MODE_PRIVATE)
         assertEquals(0xFF102030.toInt(), widget.getInt("tint_vibrant", 0))
@@ -211,6 +212,58 @@ class ThemePackImportTest {
         every { soundApplier.addToPhoneSounds(any(), any(), any()) } throws IOException("not a sound")
         ThemePackRecipeManager(context, prefs, history, grants, soundApplier).importThemePack(writePack(recipe)).getOrThrow()
         assertEquals(setOf("ALARM"), parseProfiles(prefs.soundProfilesJson.first()).single().repick)
+    }
+
+    @Test
+    fun `the ringtone a pack was made with goes into the phone's sounds and keeps its pattern`() = runTest {
+        every { history.mostRecent() } returns flowOf(null)
+        val manager = ThemePackRecipeManager(context, prefs, history, grants, phoneSoundApplier())
+        val vibrations = SoundVibrations(context, prefs)
+        val media = "content://media/internal/audio/media"
+        // Android lets Aura read the ringtone, so the pack carries it. The alarm goes by name only.
+        FakeMediaSounds.install(5L to "Night Bell", 6L to "Chime").file(5L).writeBytes(SOUND_BYTES)
+        prefs.setWallpaperPackJson("")
+        prefs.setLastAppliedRingtoneUri("$media/5")
+        prefs.setLastAppliedAlarmUri("$media/6")
+        prefs.setSoundProfilesJson(serializeProfiles(listOf(SoundProfile(id = "night", name = "Night", ringtoneUri = "$media/5"))))
+        vibrations.save("$media/5", SoundVibration.PULSE)
+        vibrations.save("$media/6", SoundVibration.RISING)
+        val file = Uri.fromFile(File(context.cacheDir, "ringtone-pack.zip"))
+        manager.exportThemePack(file).getOrThrow()
+
+        val phone = FakeMediaSounds.install(5L to "Horn", 6L to "Buzz")
+        prefs.setLastAppliedRingtoneUri("$media/5")
+        prefs.setLastAppliedAlarmUri("$media/5")
+        prefs.setSoundProfilesJson("")
+        prefs.updateSoundVibrationsJson { "" }
+        manager.importThemePack(file).getOrThrow()
+
+        val added = "content://media/external/audio/media/${FakeMediaSounds.FIRST_ADDED}"
+        assertEquals("once, though a profile has it too", listOf("Night Bell"), phone.added.values.toList())
+        assertTrue(phone.file(FakeMediaSounds.FIRST_ADDED).readBytes().contentEquals(SOUND_BYTES))
+        assertEquals(added, soundVibrationKey(prefs.lastAppliedRingtoneUri.first()))
+        assertEquals(added, soundVibrationKey(parseProfiles(prefs.soundProfilesJson.first()).single().ringtoneUri))
+        assertEquals("row 6 is a buzz here", "$media/5", prefs.lastAppliedAlarmUri.first())
+        assertEquals(mapOf(added to SoundVibration.PULSE.id), parseSoundVibrations(prefs.soundVibrationsJson.first()))
+    }
+
+    @Test
+    fun `a carried ringtone the phone won't take leaves the current one alone`() = runTest {
+        FakeMediaSounds.install()
+        every { soundApplier.addToPhoneSounds(any(), any(), any()) } throws IOException("not a sound")
+        val sound = "content://media/external/audio/media/5?title=Bell&canonical=1"
+        val recipe = validRecipe().copy(
+            media = listOf(ThemePackMediaReference(role = "sound_ringtone", label = "Ringtone", locator = sound, assetKey = assetEntry)),
+            sounds = ThemePackSoundState(ringtoneUri = sound),
+            soundVibrations = mapOf(sound to SoundVibration.PULSE.id),
+            wallpaperPackJson = "",
+            soundProfilesJson = "",
+        )
+
+        ThemePackRecipeManager(context, prefs, history, grants, soundApplier).importThemePack(writePack(recipe)).getOrThrow()
+
+        assertEquals("content://media/internal/audio/media/1", prefs.lastAppliedRingtoneUri.first())
+        assertEquals("a pattern with no sound to play it", "", prefs.soundVibrationsJson.first())
     }
 
     @Test
@@ -350,7 +403,7 @@ class ThemePackImportTest {
                 assetKey = assetEntry,
             ),
         ),
-        sounds = ThemePackSoundState(notificationUri = "content://media/external/audio/media/9"),
+        sounds = ThemePackSoundState(notificationUri = CHIME),
         widget = ThemePackWidgetState(primaryTint = 0xFF102030.toInt(), shuffleCount = 1),
         wallpaperPackJson = serializePack(
             WallpaperPack(
@@ -364,6 +417,7 @@ class ThemePackImportTest {
 
     private companion object {
         val ASSET_BYTES = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3, 4)
+        const val CHIME = "content://media/external/audio/media/9?title=Chime&canonical=1"
         val SOUND_BYTES = "OggS".toByteArray() + ByteArray(60)
     }
 }
