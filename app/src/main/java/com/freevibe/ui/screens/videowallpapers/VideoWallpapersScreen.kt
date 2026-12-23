@@ -49,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.MediaItem
+import androidx.media3.ui.compose.material3.buttons.PlayPauseButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImageContent
 import com.freevibe.R
@@ -1576,6 +1577,17 @@ private fun ImmersiveVideoPage(
             VideoPreviewUnavailableIndicator(Modifier.align(Alignment.Center))
         } else if (isActive && isBuffering) {
             VideoPreviewLoadingIndicator(Modifier.align(Alignment.Center))
+        }
+        if (player != null && !playbackFailed) {
+            PlayPauseButton(
+                player = player,
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(10.dp)
+                    .align(Alignment.TopEnd)
+                    .background(Color.Black.copy(alpha = 0.48f), AuraShapes.Medium),
+                tint = Color.White,
+            )
         }
 
         Box(

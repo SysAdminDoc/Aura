@@ -361,6 +361,7 @@ dependencies {
     implementation(libs.media3.transformer)
     implementation(libs.media3.ui)
     implementation(libs.media3.ui.compose)
+    implementation(libs.media3.ui.compose.material3)
 
     // WorkManager
     implementation(libs.work.runtime)

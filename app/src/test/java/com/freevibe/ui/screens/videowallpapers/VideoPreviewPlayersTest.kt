@@ -14,7 +14,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -23,6 +25,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.compose.material3.R as PlayerR
 import androidx.test.core.app.ApplicationProvider
 import com.freevibe.R
 import com.freevibe.data.model.ContentSource
@@ -35,6 +38,7 @@ import com.freevibe.ui.theme.FreeVibeTheme
 import io.mockk.every
 import io.mockk.mockk
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,11 +69,16 @@ class VideoPreviewPlayersTest {
     private val opened = CopyOnWriteArrayList<Uri>()
 
     // Not found is the one failure ExoPlayer doesn't wait and try again on.
-    private val offline = DataSource.Factory {
+    private val offline = failing { FileNotFoundException("offline") }
+
+    // Any other failure is tried again later, and later never comes while the clock stands still.
+    private val stalled = failing { IOException("stalled") }
+
+    private fun failing(failure: () -> IOException) = DataSource.Factory {
         object : BaseDataSource(true) {
             override fun open(dataSpec: DataSpec): Long {
                 opened += dataSpec.uri
-                throw FileNotFoundException("offline")
+                throw failure()
             }
 
             override fun read(buffer: ByteArray, offset: Int, length: Int) = C.RESULT_END_OF_INPUT
@@ -177,7 +186,11 @@ class VideoPreviewPlayersTest {
         ).toVideoFavoriteEntity(url),
     )
 
-    private fun showSaved(streams: Map<String, String>, failed: Set<String> = emptySet()) {
+    private fun showSaved(
+        streams: Map<String, String>,
+        failed: Set<String> = emptySet(),
+        source: DataSource.Factory = offline,
+    ) {
         val viewModel = mockk<VideoWallpapersViewModel>(relaxed = true) {
             every { state } returns MutableStateFlow(VideoWallpapersState())
             every { resolvedIds } returns MutableStateFlow(streams.keys)
@@ -188,7 +201,7 @@ class VideoPreviewPlayersTest {
             every { videoFitCanvasColor } returns MutableStateFlow(DEFAULT_FIT_CANVAS_COLOR)
             every { communityReportsEnabled } returns MutableStateFlow(false)
             every { getStreamUrl(any()) } answers { streams[firstArg()] }
-            every { previewDataSourceFactory() } returns offline
+            every { previewDataSourceFactory() } returns source
         }
         composeRule.setContent {
             FreeVibeTheme(darkTheme = true) {
@@ -204,6 +217,8 @@ class VideoPreviewPlayersTest {
     }
 
     private val unavailable get() = context.getString(R.string.video_wp_preview_unavailable)
+    private val pause get() = context.getString(PlayerR.string.playpause_button_pause)
+    private val play get() = context.getString(PlayerR.string.playpause_button_play)
 
     @Test
     fun `the next video is opened while the first is on screen, and a failed one says so`() {
@@ -216,6 +231,16 @@ class VideoPreviewPlayersTest {
             composeRule.onAllNodesWithText(unavailable).fetchSemanticsNodes().size == 1
         }
         assertTrue("the first video was tried", Uri.parse(rain.fullUrl) in opened)
+        composeRule.onNodeWithContentDescription(pause).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a full screen preview can be paused and played again`() {
+        showSaved(mapOf(rain.id to rain.fullUrl), source = stalled)
+
+        composeRule.onNodeWithContentDescription(pause).assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription(play).assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription(pause).assertIsDisplayed()
     }
 
     @Test
