@@ -22,7 +22,6 @@ import com.freevibe.data.remote.pexels.PexelsApi
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.HiddenItemLabel
-import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.YouTubeRepository
@@ -62,7 +61,6 @@ import kotlinx.coroutines.withContext
 class VideoWallpapersViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val youtubeRepo: YouTubeRepository,
-    private val redditRepo: RedditRepository,
     private val pexelsApi: PexelsApi,
     private val pixabayApi: com.freevibe.data.remote.pixabay.PixabayApi,
     private val prefs: PreferencesManager,
@@ -135,11 +133,9 @@ class VideoWallpapersViewModel @Inject constructor(
     private val feed = VideoFeedActions(
         context = context,
         youtubeRepo = youtubeRepo,
-        redditRepo = redditRepo,
         pexelsApi = pexelsApi,
         pixabayApi = pixabayApi,
         prefs = prefs,
-        videoRemote = videoRemote,
         sourceMetrics = sourceMetrics,
         state = _state,
         resolvedIds = _resolvedIds,
@@ -185,8 +181,6 @@ class VideoWallpapersViewModel @Inject constructor(
                 pexelsPage = 1,
                 pixabayPage = 1,
                 ytQueryIndex = 0,
-                redditSubIndex = 0,
-                redditAfters = emptyMap(),
                 emptyLoadCount = 0,
             )
         }
@@ -209,8 +203,6 @@ class VideoWallpapersViewModel @Inject constructor(
                 // Pixabay return HTTP 400 (page out of range) until pull-to-refresh.
                 pixabayPage = 1,
                 ytQueryIndex = 0,
-                redditSubIndex = 0,
-                redditAfters = emptyMap(),
                 emptyLoadCount = 0,
             )
         }
@@ -240,8 +232,6 @@ class VideoWallpapersViewModel @Inject constructor(
                 pexelsPage = 1,
                 pixabayPage = 1,
                 ytQueryIndex = 0,
-                redditSubIndex = 0,
-                redditAfters = emptyMap(),
                 emptyLoadCount = 0,
             )
         }
@@ -291,7 +281,7 @@ class VideoWallpapersViewModel @Inject constructor(
     /**
      * Finds a saved video's stream again so the preview, Apply and Download can use it.
      *
-     * An address that stays valid (Reddit's playlist rebuilt from the clip ID, a provider's file) is
+     * An address that stays valid (a saved Reddit clip's playlist rebuilt from its ID, a provider's file) is
      * known at once. A YouTube stream address expires within hours, so it is resolved from the video
      * ID by [ensureStreamResolved], the way the feed does it.
      */
@@ -451,7 +441,7 @@ class VideoWallpapersViewModel @Inject constructor(
                     if (loadGeneration == generation) {
                         loadJob = null
                         _state.update {
-                            it.copy(isLoading = false, isLoadingMore = false, isRefreshing = false, redditWaiting = false)
+                            it.copy(isLoading = false, isLoadingMore = false, isRefreshing = false)
                         }
                     }
                 }

@@ -169,11 +169,12 @@ private val LEGACY_ACTIONS = setOf(
 private fun legacy(
     source: ContentSource,
     vararg mediaTypes: ProviderMediaType,
+    savedItemActions: Set<ProviderAction> = emptySet(),
 ) = ProviderCapability(
     source = source,
     mediaTypes = mediaTypes.toSet(),
     defaultPriority = mediaTypes.associateWith { LEGACY_PRIORITY },
-    permittedActions = LEGACY_ACTIONS,
+    permittedActions = LEGACY_ACTIONS + savedItemActions,
     lifecycle = ProviderLifecycle.LEGACY,
     builds = ALL_BUILDS,
     channels = ALL_CHANNELS,
@@ -262,33 +263,19 @@ val providerCapabilities: List<ProviderCapability> = listOf(
         endpointIds = setOf("wikimedia-commons", "wikimedia-potd"),
     ),
     legacy(ContentSource.INTERNET_ARCHIVE, ProviderMediaType.SOUND),
-    ProviderCapability(
-        source = ContentSource.REDDIT,
-        mediaTypes = setOf(ProviderMediaType.WALLPAPER, ProviderMediaType.VIDEO),
-        defaultPriority = mapOf(
-            ProviderMediaType.WALLPAPER to 0,
-            ProviderMediaType.VIDEO to 0,
-        ),
-        permittedActions = setOf(
-            ProviderAction.BROWSE,
-            ProviderAction.SEARCH,
+    // Aura no longer asks Reddit for anything new. What people saved from it still opens, applies and
+    // shares, so it keeps those actions where the other retired sources only keep attribution.
+    legacy(
+        ContentSource.REDDIT,
+        ProviderMediaType.WALLPAPER,
+        ProviderMediaType.VIDEO,
+        savedItemActions = setOf(
             ProviderAction.PREVIEW,
             ProviderAction.FAVORITE,
             ProviderAction.DOWNLOAD,
             ProviderAction.APPLY,
             ProviderAction.SHARE,
-            ProviderAction.OPEN_SOURCE,
         ),
-        lifecycle = ProviderLifecycle.ACTIVE,
-        builds = ALL_BUILDS,
-        channels = ALL_CHANNELS,
-        configuration = ProviderConfiguration.NONE,
-        permission = ProviderPermission.NONE,
-        health = ProviderHealth.NETWORKED,
-        requiresAttribution = true,
-        enabledByDefault = true,
-        killSwitchKey = "reddit_provider_enabled",
-        endpointIds = setOf("reddit-rss"),
     ),
     ProviderCapability(
         source = ContentSource.NASA,
@@ -721,7 +708,6 @@ fun currentProviderPriorityBonus(source: ContentSource, mediaType: ProviderMedia
 /** Stable provider order for user-facing catalog and legal menus. */
 val providerCatalogCapabilities: List<ProviderCapability> = providerCapabilities.sortedWith(
     compareBy<ProviderCapability>(
-        { if (it.source == ContentSource.REDDIT) 0 else 1 },
         { if (it.lifecycle == ProviderLifecycle.LEGACY) 1 else 0 },
         { it.defaultPriority.values.minOrNull() ?: Int.MAX_VALUE },
         { it.source.name },

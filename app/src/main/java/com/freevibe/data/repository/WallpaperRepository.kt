@@ -28,6 +28,7 @@ import retrofit2.HttpException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentLinkedQueue
 import javax.net.ssl.SSLException
 import java.util.Calendar
 import java.util.Locale
@@ -324,9 +325,8 @@ class WallpaperRepository @Inject constructor(
     }
 
     /**
-     * Asks every switched-on source the registry lets search, except Reddit, which searches apart because of its
-     * request budget (`RedditRepository.searchWallpapers`). A source that fails is reported next to what the others
-     * found, never in place of it.
+     * Asks every switched-on source the registry lets search. A source that fails is reported next to what the
+     * others found, never in place of it.
      */
     suspend fun searchAll(query: String, page: Int = 1): WallpaperSearch = supervisorScope {
         val attempts = prefs.providerSetup.first().searchReach(ProviderMediaType.WALLPAPER).sources
@@ -740,8 +740,7 @@ class WallpaperRepository @Inject constructor(
 
     /** Return cached discover results if available (instant, no network) */
     suspend fun getCachedDiscover(page: Int = 1): List<Wallpaper>? {
-        return cacheManager.getStaleCached("discover_home_v2_$page")
-            ?: cacheManager.getStaleCached("discover_secondary_v2_$page")
+        return cacheManager.getStaleCached("discover_secondary_v2_$page")
             ?: cacheManager.getStaleCached("discover_$page")
     }
 
@@ -751,27 +750,28 @@ class WallpaperRepository @Inject constructor(
             supervisorScope {
                 val rotatingTheme = discoverThemeForPage(page)
                 val sourcePage = discoverSourcePageForPage(page)
+                val failures = ConcurrentLinkedQueue<Exception>()
                 val primarySources = mutableListOf(
-                    async { loadSourceSafely { getCommonsFeatured(page = page) } },
-                    async { loadSourceSafely { getWallhaven(query = rotatingTheme, page = sourcePage) } },
-                    async { loadSourceSafely { getPixabay(query = rotatingTheme, page = sourcePage) } },
-                    async { loadSourceSafely { getPexelsCurated(page = sourcePage) } },
+                    async { loadSourceSafely(failures::add) { getCommonsFeatured(page = page) } },
+                    async { loadSourceSafely(failures::add) { getWallhaven(query = rotatingTheme, page = sourcePage) } },
+                    async { loadSourceSafely(failures::add) { getPixabay(query = rotatingTheme, page = sourcePage) } },
+                    async { loadSourceSafely(failures::add) { getPexelsCurated(page = sourcePage) } },
                 )
                 styleQueryForPage(userStyles, page)?.let { (styleQuery, stylePage) ->
-                    primarySources.add(async { loadSourceSafely { getWallhaven(query = styleQuery, page = stylePage) } })
+                    primarySources.add(async { loadSourceSafely(failures::add) { getWallhaven(query = styleQuery, page = stylePage) } })
                     // Also bias Pexels and Pixabay by style
-                    primarySources.add(async { loadSourceSafely { getPixabay(query = styleQuery, page = stylePage) } })
-                    primarySources.add(async { loadSourceSafely { getPexels(query = styleQuery, page = stylePage) } })
+                    primarySources.add(async { loadSourceSafely(failures::add) { getPixabay(query = styleQuery, page = stylePage) } })
+                    primarySources.add(async { loadSourceSafely(failures::add) { getPexels(query = styleQuery, page = stylePage) } })
                 }
                 val secondarySources = listOf(
-                    async { loadSourceSafely { getBingDaily(page = page) } },
+                    async { loadSourceSafely(failures::add) { getBingDaily(page = page) } },
                     async {
                         if (page == 1) {
                             getNasaApod()?.let {
                                 SearchResult(listOf(it), 1, 1, false)
                             }
                         } else {
-                            loadSourceSafely { getNasaApodRandom(count = 5) }
+                            loadSourceSafely(failures::add) { getNasaApodRandom(count = 5) }
                         }
                     },
                     async {
@@ -783,7 +783,7 @@ class WallpaperRepository @Inject constructor(
                             null
                         }
                     },
-                    async { loadSourceSafely { getLemmyWallpapers(page = page) } },
+                    async { loadSourceSafely(failures::add) { getLemmyWallpapers(page = page) } },
                 )
 
                 val primaryResults = primarySources.awaitAll()
@@ -809,6 +809,10 @@ class WallpaperRepository @Inject constructor(
                 // Cache combined discover result for instant startup next time
                 if (merged.items.isNotEmpty()) {
                     cacheManager.cache("discover_secondary_v2_$page", merged.items)
+                } else {
+                    // Other sources stand in for one that failed. With nothing at all to show, the reason
+                    // goes up, so the screen can say the phone is offline instead of "nothing here".
+                    failures.peek()?.let { throw it }
                 }
 
                 merged
@@ -845,14 +849,19 @@ class WallpaperRepository @Inject constructor(
     }
 
     private suspend fun loadSourceSafely(
+        onFailure: (Exception) -> Unit = {},
         fetch: suspend () -> SearchResult<Wallpaper>,
-    ): SearchResult<Wallpaper>? = withTimeoutOrNull(DISCOVER_PER_SOURCE_TIMEOUT_MS) {
-        try {
-            fetch()
-        } catch (e: Exception) {
-            e.rethrowIfCancelled()
-            null
-        }
+    ): SearchResult<Wallpaper>? {
+        val attempt = withTimeoutOrNull(DISCOVER_PER_SOURCE_TIMEOUT_MS) {
+            try {
+                Result.success(fetch())
+            } catch (e: Exception) {
+                e.rethrowIfCancelled()
+                Result.failure(e)
+            }
+        } ?: Result.failure(SocketTimeoutException("No answer in time"))
+        (attempt.exceptionOrNull() as? Exception)?.let(onFailure)
+        return attempt.getOrNull()
     }
 
     private fun emptySourceResult(page: Int) = SearchResult<Wallpaper>(

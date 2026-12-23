@@ -60,8 +60,6 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import com.freevibe.R
-import com.freevibe.data.model.RedditFeedMediaType
-import com.freevibe.ui.screens.reddit.RedditFeedPresetChip
 import com.freevibe.data.legal.ProviderBlock
 import com.freevibe.data.legal.ProviderBuild
 import com.freevibe.data.legal.ProviderChannel
@@ -152,7 +150,6 @@ fun WallpapersScreen(
     val topVoted by viewModel.topVoted.collectAsStateWithLifecycle()
     val hiddenIds by viewModel.hiddenIds.collectAsStateWithLifecycle()
     val wallhavenProviderEnabled by viewModel.wallhavenProviderEnabled.collectAsStateWithLifecycle()
-    val redditProviderEnabled by viewModel.redditProviderEnabled.collectAsStateWithLifecycle()
     val pexelsProviderEnabled by viewModel.pexelsProviderEnabled.collectAsStateWithLifecycle()
     val pixabayProviderEnabled by viewModel.pixabayProviderEnabled.collectAsStateWithLifecycle()
     val providerSetup by viewModel.providerSetup.collectAsStateWithLifecycle()
@@ -229,11 +226,10 @@ fun WallpapersScreen(
     var showEmbeddedWallpaperPicker by remember { mutableStateOf(false) }
     var selectedWallpaperUploadUri by remember { mutableStateOf<Uri?>(null) }
     var awaitingWallpaperUploadResult by remember { mutableStateOf(false) }
-    LaunchedEffect(wallhavenProviderEnabled, redditProviderEnabled, pexelsProviderEnabled, pixabayProviderEnabled, communityProviderEnabled, providerSetup, state.selectedTab) {
+    LaunchedEffect(wallhavenProviderEnabled, pexelsProviderEnabled, pixabayProviderEnabled, communityProviderEnabled, providerSetup, state.selectedTab) {
         val disabledTab = when (state.selectedTab) {
             WallpaperTab.NEWEST -> !newestReachable(providerSetup)
             WallpaperTab.WALLHAVEN -> !wallhavenProviderEnabled
-            WallpaperTab.REDDIT -> !redditProviderEnabled
             WallpaperTab.PEXELS -> !pexelsProviderEnabled
             WallpaperTab.PIXABAY -> !pixabayProviderEnabled
             WallpaperTab.COMMUNITY -> !communityProviderEnabled
@@ -666,13 +662,6 @@ fun WallpapersScreen(
                         shape = AuraShapes.Medium,
                     )
                 }
-                if (state.selectedTab == WallpaperTab.REDDIT) {
-                    // Switching feeds reloads the tab from page one under the new preset's cache key.
-                    RedditFeedPresetChip(
-                        mediaType = RedditFeedMediaType.WALLPAPER,
-                        onFeedChanged = { viewModel.selectTab(WallpaperTab.REDDIT) },
-                    )
-                }
                 if (
                     (state.selectedTab == WallpaperTab.DISCOVER && state.discoverFilter != WallpaperDiscoverFilter.FOR_YOU) ||
                     state.selectedColor != null ||
@@ -771,21 +760,6 @@ fun WallpapersScreen(
                                 icon = Icons.Default.AutoAwesome,
                                 title = stringResource(R.string.wallpapers_loading_title),
                                 description = stringResource(R.string.wallpapers_loading_description),
-                            )
-                            ShimmerWallpaperGrid(Modifier.fillMaxWidth().weight(1f))
-                        }
-                    }
-                    state.waitingForReddit && state.selectedTab == WallpaperTab.SEARCH && state.wallpapers.isEmpty() -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            WallpaperStateCard(
-                                icon = Icons.Default.AutoAwesome,
-                                title = stringResource(R.string.wallpapers_loading_title),
-                                description = stringResource(R.string.wallpapers_reddit_waiting),
                             )
                             ShimmerWallpaperGrid(Modifier.fillMaxWidth().weight(1f))
                         }
@@ -897,10 +871,7 @@ fun WallpapersScreen(
                             onRefresh = { viewModel.refresh() },
                         ) {
                             WallpaperGrid(
-                                // Featured cards are folded into the same content stream. The
-                                // section builder keeps every Reddit item ahead of Bing and the
-                                // other providers, so the home viewport starts with the source
-                                // people came here for instead of a decorative daily-pick slot.
+                                // The day's pick and the top-voted wallpapers lead the same grid.
                                 wallpapers = visibleSections.pagerWallpapers,
                                 isLoadingMore = state.isLoadingMore,
                                 columns = adaptiveGridColumns,
@@ -1798,7 +1769,6 @@ private fun wallpaperHeaderSubtitle(
     WallpaperTab.WALLHAVEN -> stringResource(R.string.wallpapers_subtitle_wallhaven)
     WallpaperTab.PEXELS -> stringResource(R.string.wallpapers_subtitle_pexels)
     WallpaperTab.PIXABAY -> stringResource(R.string.wallpapers_subtitle_pixabay)
-    WallpaperTab.REDDIT -> stringResource(R.string.wallpapers_subtitle_reddit)
     WallpaperTab.COMMUNITY -> stringResource(R.string.wallpapers_subtitle_community)
     WallpaperTab.OWN -> stringResource(R.string.wallpapers_subtitle_own)
 }
@@ -1808,7 +1778,6 @@ private fun wallpaperTabIcon(tab: WallpaperTab): androidx.compose.ui.graphics.ve
     WallpaperTab.NEWEST -> Icons.Default.Schedule
     WallpaperTab.PEXELS -> Icons.Default.PhotoLibrary
     WallpaperTab.PIXABAY -> Icons.Default.Collections
-    WallpaperTab.REDDIT -> Icons.Default.Public
     WallpaperTab.WALLHAVEN -> Icons.Default.ImageSearch
     WallpaperTab.COMMUNITY -> Icons.Default.Groups
     WallpaperTab.OWN -> Icons.Default.Dns
@@ -1823,7 +1792,6 @@ private fun wallpaperTabLabel(tab: WallpaperTab): String =
         WallpaperTab.NEWEST -> stringResource(R.string.browse_rail_newest)
         WallpaperTab.PEXELS -> stringResource(R.string.wallpapers_tab_pexels)
         WallpaperTab.PIXABAY -> stringResource(R.string.wallpapers_tab_pixabay)
-        WallpaperTab.REDDIT -> stringResource(R.string.wallpapers_tab_reddit)
         WallpaperTab.WALLHAVEN -> stringResource(R.string.wallpapers_tab_wallhaven)
         WallpaperTab.COMMUNITY -> stringResource(R.string.wallpapers_tab_community)
         WallpaperTab.OWN -> stringResource(R.string.own_sources_title)
@@ -1905,7 +1873,6 @@ internal fun wallpaperSourceMenu(
         WallpaperTab.NEWEST -> return@mapNotNull null
         WallpaperTab.SEARCH, WallpaperTab.COLOR ->
             return@mapNotNull if (selected) WallpaperSourceEntry(tab, needsKey = false) else null
-        WallpaperTab.REDDIT -> ContentSource.REDDIT
         WallpaperTab.WALLHAVEN -> ContentSource.WALLHAVEN
         WallpaperTab.PEXELS -> ContentSource.PEXELS
         WallpaperTab.PIXABAY -> ContentSource.PIXABAY
@@ -1954,14 +1921,7 @@ internal fun computeVisibleWallpaperSections(
         addAll(visibleTopVoted.map { (wallpaper, _) -> wallpaper })
     }.distinctBy { it.stableKey() }
     val pagerWallpapers = if (isDiscoverTab) {
-        // Preserve ranking inside each group while making the source hierarchy
-        // unambiguous: every Reddit card precedes every non-Reddit feature/provider.
-        buildList {
-            addAll(feedWallpapers.filter { it.source == ContentSource.REDDIT })
-            addAll(featuredWallpapers.filter { it.source == ContentSource.REDDIT })
-            addAll(featuredWallpapers.filterNot { it.source == ContentSource.REDDIT })
-            addAll(feedWallpapers.filterNot { it.source == ContentSource.REDDIT })
-        }.distinctBy { it.stableKey() }
+        (featuredWallpapers + feedWallpapers).distinctBy { it.stableKey() }
     } else {
         feedWallpapers
     }

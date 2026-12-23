@@ -48,7 +48,7 @@ class LargeTextRouteStateTest {
         composeRule.assertNoClippedText(atLeast = 12)
         // Both were cut to two lines before, and both need more than two at this size.
         assertTrue(layoutOf(R.string.settings_services_section_description).lineCount > 2)
-        assertTrue(layoutOf(R.string.settings_wp_reddit_off_subtitle).lineCount > 2)
+        assertTrue(layoutOf(R.string.settings_wp_bing_off_subtitle).lineCount > 2)
     }
 
     @Test

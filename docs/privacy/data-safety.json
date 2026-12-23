@@ -262,13 +262,13 @@
       "deletionPath": "Clear caches, remove downloads, disable the provider, or clear app data."
     },
     {
-      "endpointId": "reddit-rss",
-      "dataTypes": ["Search queries", "Subreddit names", "Provider response metadata"],
+      "endpointId": "reddit-saved-media",
+      "dataTypes": ["Saved media addresses"],
       "collectionStatus": "featureDependentCollection",
       "sharingStatus": "sharedWithSelectedProviders",
-      "userControl": "Reddit source switch and local cache cleanup. Wallpaper searches send the typed words to Reddit; video searches filter on this device.",
-      "retention": "Atom metadata is cached for two hours with stale fallback; media can be cached in feed and offline paths.",
-      "deletionPath": "Clear caches, remove downloads, disable the provider, or clear app data."
+      "userControl": "Only items the user saved from Reddit ask for anything, and removing one ends its requests.",
+      "retention": "Opened pictures and videos can stay in the image and preview caches, and downloads stay until the user removes them.",
+      "deletionPath": "Remove the saved item, clear caches, remove downloads, or clear app data."
     },
     {
       "endpointId": "nasa-apod",

@@ -16,7 +16,6 @@ import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_CLOCK
 import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_SYSTEM_THEME
 import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.ContentType
-import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperHistoryEntity
@@ -29,7 +28,6 @@ import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.OwnSourceRepository
 import com.freevibe.data.repository.PatternWallpaperRepository
-import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RotationExclusionRepository
 import com.freevibe.data.repository.WALLPAPER_SOURCE_OWN
 import com.freevibe.data.repository.WALLPAPER_SOURCE_PATTERNS
@@ -62,7 +60,6 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private val prefetch: RotationPrefetchCache,
     private val network: RotationNetworkGate,
     private val downloadDao: DownloadDao,
-    private val redditRepo: RedditRepository,
     private val patterns: PatternWallpaperRepository,
     private val ownSources: OwnSourceRepository,
 ) : CoroutineWorker(appContext, workerParams) {
@@ -85,7 +82,6 @@ class AutoWallpaperWorker @AssistedInject constructor(
     /** What an automation named for this one run. Blank or 0 leaves that choice to the user's settings. */
     private val requestedTarget = inputData.getString(REQUESTED_TARGET_KEY).orEmpty()
     private val requestedCollectionId = inputData.getLong(REQUESTED_COLLECTION_KEY, 0L)
-    private val requestedRedditPresetId = inputData.getString(REQUESTED_REDDIT_PRESET_KEY).orEmpty()
 
     override suspend fun doWork(): Result = rotationRunLock.withLock { runRotation() }
 
@@ -113,8 +109,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
 
             val result = try {
                 when {
-                    requestedTarget.isNotEmpty() || requestedCollectionId > 0L || requestedRedditPresetId.isNotEmpty() ->
-                        doRequestedWork(schedulerEnabled)
+                    requestedTarget.isNotEmpty() || requestedCollectionId > 0L -> doRequestedWork(schedulerEnabled)
                     schedulerEnabled -> doSchedulerWork()
                     shouldRunLegacyRotation(schedulerEnabled, legacyEnabled, triggeredRotation) -> doLegacyWork()
                     else -> Result.success()
@@ -313,7 +308,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     }
 
     /**
-     * One rotation with a collection, Reddit feed or screens an automation named. Whatever it left
+     * One rotation with a collection or screens an automation named. Whatever it left
      * out comes from the user's own rotation settings. It never touches the wallpaper saved ahead,
      * which belongs to those settings. With nothing to show it ends there instead of trying again,
      * since hours later the moment it was for is over.
@@ -321,7 +316,6 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private suspend fun doRequestedWork(schedulerEnabled: Boolean): Result {
         val source = when {
             requestedCollectionId > 0L -> "collection"
-            requestedRedditPresetId.isNotEmpty() -> REQUESTED_REDDIT_SOURCE
             schedulerEnabled -> scheduledSource()
             else -> prefs.autoWallpaperSource.first().normalizeWallpaperRotationSource()
         }
@@ -489,6 +483,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private suspend fun isProviderSwitchedOn(provider: ContentSource): Boolean = when (provider) {
         ContentSource.WALLHAVEN -> prefs.wallhavenProviderEnabled.first()
         ContentSource.BING -> prefs.bingProviderEnabled.first()
+        ContentSource.WIKIMEDIA -> prefs.wikimediaProviderEnabled.first()
         ContentSource.PIXABAY -> prefs.pixabayProviderEnabled.first()
         ContentSource.PEXELS -> prefs.pexelsProviderEnabled.first()
         ContentSource.SELF_HOSTED -> prefs.ownSourcesEnabled.first()
@@ -691,11 +686,6 @@ class AutoWallpaperWorker @AssistedInject constructor(
                 // Somebody who named a collection didn't ask for a picture from anywhere else.
                 if (requestedCollectionId > 0L) emptyList() else wallpaperRepo.getDiscover(page = 1).items
             }
-            REQUESTED_REDDIT_SOURCE -> prefs.redditFeedPresets.first()
-                .presetsOf(RedditFeedMediaType.WALLPAPER)
-                .firstOrNull { it.id == requestedRedditPresetId }
-                ?.let { redditRepo.getMultiSubreddit(page = 1, preset = it).items }
-                .orEmpty()
             "favorites" -> favoriteWallpapers()
             "wallhaven" -> wallpaperRepo.getWallhaven(page = (1..5).random()).items
             "bing" -> wallpaperRepo.getBingDaily(page = 1).items
@@ -766,10 +756,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
         /** What an automation named for one rotation. Set only on that rotation and its catch-up. */
         const val REQUESTED_TARGET_KEY = "requested_target"
         const val REQUESTED_COLLECTION_KEY = "requested_collection"
-        const val REQUESTED_REDDIT_PRESET_KEY = "requested_reddit_preset"
-        /** Not a source anyone can pick in Settings. The name also reads well in the receipt that shows it. */
-        private const val REQUESTED_REDDIT_SOURCE = "the Reddit preset"
-        private val REQUESTED_KEYS = setOf(REQUESTED_TARGET_KEY, REQUESTED_COLLECTION_KEY, REQUESTED_REDDIT_PRESET_KEY)
+        private val REQUESTED_KEYS = setOf(REQUESTED_TARGET_KEY, REQUESTED_COLLECTION_KEY)
 
         /**
          * The one-shot that makes up a rotation the connection held back. It carries the network
@@ -1077,8 +1064,7 @@ internal fun buildAutoWallpaperConstraints(
 internal fun String.normalizeWallpaperRotationSource(): String = when (lowercase(java.util.Locale.ROOT)) {
     // Locale.ROOT: Turkish locale turns "i" into dotless 'ı', which would desync this
     // comparison from the hardcoded keys used by the scheduler.
-    // "reddit" is what older installs stored, and still the stored default. No picker offers it,
-    // and it has rotated through Discover since Reddit's public feeds were retired.
+    // "reddit" is what older installs stored. Aura no longer reads Reddit, so it rotates through Popular.
     "", "unsplash", "reddit" -> "discover"
     else -> this
 }

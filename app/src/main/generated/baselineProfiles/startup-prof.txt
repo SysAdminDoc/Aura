@@ -22269,7 +22269,6 @@ SPLcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;->-$$
 SPLcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;->-$$Nest$fgetprovidePexelsApiProvider(Lcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;)Ldagger/internal/Provider;
 SPLcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;->-$$Nest$fgetprovidePixabayApiProvider(Lcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;)Ldagger/internal/Provider;
 SPLcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;->-$$Nest$fgetprovideWallhavenApiProvider(Lcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;)Ldagger/internal/Provider;
-SPLcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;->-$$Nest$fgetredditRepositoryProvider(Lcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;)Ldagger/internal/Provider;
 SPLcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;->-$$Nest$fgetsearchHistoryRepositoryProvider(Lcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;)Ldagger/internal/Provider;
 SPLcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;->-$$Nest$fgetseasonalContentManagerProvider(Lcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;)Ldagger/internal/Provider;
 SPLcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;->-$$Nest$fgetselectedContentHolderProvider(Lcom/freevibe/DaggerFreeVibeApp_HiltComponents_SingletonC$SingletonCImpl;)Ldagger/internal/Provider;
@@ -22623,7 +22622,6 @@ SPLcom/freevibe/data/local/PreferencesManager;->getPexelsProviderEnabled()Lkotli
 SPLcom/freevibe/data/local/PreferencesManager;->getPixabayApiKey()Lkotlinx/coroutines/flow/Flow;
 SPLcom/freevibe/data/local/PreferencesManager;->getPixabayProviderEnabled()Lkotlinx/coroutines/flow/Flow;
 SPLcom/freevibe/data/local/PreferencesManager;->getPreferredResolution()Lkotlinx/coroutines/flow/Flow;
-SPLcom/freevibe/data/local/PreferencesManager;->getRedditProviderEnabled()Lkotlinx/coroutines/flow/Flow;
 SPLcom/freevibe/data/local/PreferencesManager;->getRotateOnScreenOff()Lkotlinx/coroutines/flow/Flow;
 SPLcom/freevibe/data/local/PreferencesManager;->getRotateOnUnlock()Lkotlinx/coroutines/flow/Flow;
 SPLcom/freevibe/data/local/PreferencesManager;->getShowNsfwContent()Lkotlinx/coroutines/flow/Flow;
@@ -22675,9 +22673,6 @@ SPLcom/freevibe/data/local/PreferencesManager$Keys;->getPIXABAY_KEY()Landroidx/d
 SPLcom/freevibe/data/local/PreferencesManager$Keys;->getPIXABAY_PROVIDER_ENABLED()Landroidx/datastore/preferences/core/Preferences$Key;
 SPLcom/freevibe/data/local/PreferencesManager$Keys;->getPREF_RESOLUTION()Landroidx/datastore/preferences/core/Preferences$Key;
 SPLcom/freevibe/data/local/PreferencesManager$Keys;->getPREVIEW_VOLUME()Landroidx/datastore/preferences/core/Preferences$Key;
-SPLcom/freevibe/data/local/PreferencesManager$Keys;->getREDDIT_PROVIDER_ENABLED()Landroidx/datastore/preferences/core/Preferences$Key;
-SPLcom/freevibe/data/local/PreferencesManager$Keys;->getREDDIT_SUBS()Landroidx/datastore/preferences/core/Preferences$Key;
-SPLcom/freevibe/data/local/PreferencesManager$Keys;->getREDDIT_VIDEO_SUBS()Landroidx/datastore/preferences/core/Preferences$Key;
 SPLcom/freevibe/data/local/PreferencesManager$Keys;->getREDUCE_ANIMATIONS()Landroidx/datastore/preferences/core/Preferences$Key;
 SPLcom/freevibe/data/local/PreferencesManager$Keys;->getROTATE_ON_SCREEN_OFF()Landroidx/datastore/preferences/core/Preferences$Key;
 SPLcom/freevibe/data/local/PreferencesManager$Keys;->getROTATE_ON_UNLOCK()Landroidx/datastore/preferences/core/Preferences$Key;
@@ -23174,8 +23169,6 @@ SPLcom/freevibe/data/repository/FirebaseCommunityCallableInvoker;-><clinit>()V
 SPLcom/freevibe/data/repository/FirebaseCommunityCallableInvoker;-><init>()V
 Lcom/freevibe/data/repository/FirebaseCommunityCallableInvoker$$ExternalSyntheticLambda0;
 SPLcom/freevibe/data/repository/FirebaseCommunityCallableInvoker$$ExternalSyntheticLambda0;-><init>()V
-Lcom/freevibe/data/repository/RedditRepository;
-SPLcom/freevibe/data/repository/RedditRepository;-><clinit>()V
 Lcom/freevibe/data/repository/SearchHistoryRepository;
 SPLcom/freevibe/data/repository/SearchHistoryRepository;-><clinit>()V
 SPLcom/freevibe/data/repository/SearchHistoryRepository;-><init>(Lcom/freevibe/data/local/SearchHistoryDao;)V
@@ -25516,7 +25509,6 @@ SPLcom/freevibe/ui/screens/wallpapers/WallpapersUiState;->isLoadingMore()Z
 SPLcom/freevibe/ui/screens/wallpapers/WallpapersUiState;->isRefreshing()Z
 Lcom/freevibe/ui/screens/wallpapers/WallpapersViewModel;
 SPLcom/freevibe/ui/screens/wallpapers/WallpapersViewModel;-><clinit>()V
-SPLcom/freevibe/ui/screens/wallpapers/WallpapersViewModel;-><init>(Landroid/content/Context;Lcom/freevibe/data/repository/WallpaperRepository;Lcom/freevibe/data/repository/RedditRepository;Lcom/freevibe/data/repository/FavoritesRepository;Lcom/freevibe/service/WallpaperApplier;Lcom/freevibe/service/DownloadManager;Lcom/freevibe/service/DualWallpaperService;Lcom/freevibe/data/repository/CollectionRepository;Lcom/freevibe/service/SelectedContentHolder;Lcom/freevibe/service/WallpaperHistoryManager;Lcom/freevibe/service/OfflineFavoritesManager;Lcom/freevibe/data/repository/AiWallpaperRepository;Lcom/freevibe/data/repository/SearchHistoryRepository;Lcom/freevibe/data/local/PreferencesManager;Lcom/freevibe/service/ColorExtractor;Lcom/freevibe/data/local/WallpaperCacheManager;Lcom/freevibe/service/ApplyFeedbackBus;Lcom/freevibe/data/repository/VoteRepository;Lcom/freevibe/data/repository/CommunityReportRepository;Lcom/freevibe/data/repository/CommunityBlockRepository;Lcom/freevibe/service/SeasonalContentManager;Lcom/freevibe/data/repository/WallpaperUploadRepository;Lcom/freevibe/service/SourceMetrics;)V
 SPLcom/freevibe/ui/screens/wallpapers/WallpapersViewModel;->access$fetchTopVoted(Lcom/freevibe/ui/screens/wallpapers/WallpapersViewModel;Ljava/util/List;)V
 SPLcom/freevibe/ui/screens/wallpapers/WallpapersViewModel;->access$getPrefs$p(Lcom/freevibe/ui/screens/wallpapers/WallpapersViewModel;)Lcom/freevibe/data/local/PreferencesManager;
 SPLcom/freevibe/ui/screens/wallpapers/WallpapersViewModel;->access$getSourceMetrics$p(Lcom/freevibe/ui/screens/wallpapers/WallpapersViewModel;)Lcom/freevibe/service/SourceMetrics;

@@ -186,7 +186,6 @@ class SettingsViewModel @Inject constructor(
     val soundShuffleOriginals get() = soundShuffle.originals
     val wallpaperPackEnabled get() = media.wallpaperPackEnabled
     val wallpaperPackJson get() = media.wallpaperPackJson
-    val redditProviderEnabled get() = media.redditProviderEnabled
     val preferredRes get() = media.preferredRes
     val userStyles get() = media.userStyles
     val wallpaperStyleLearningSignalCount get() = media.wallpaperStyleLearningSignalCount
@@ -369,7 +368,6 @@ class SettingsViewModel @Inject constructor(
     fun deleteWallpaperPack() = media.deleteWallpaperPack()
     fun setWallpaperPackSlot(daypart: Daypart, uri: Uri, unnamedLabel: String) =
         media.setWallpaperPackSlot(daypart, uri, unnamedLabel)
-    fun setRedditProviderEnabled(enabled: Boolean) = media.setRedditProviderEnabled(enabled)
     fun setPreferredRes(resolution: String) = media.setPreferredRes(resolution)
     fun setUserStyles(styles: String) = media.setUserStyles(styles)
     fun resetWallpaperStyleLearning() = media.resetWallpaperStyleLearning()

@@ -13,7 +13,7 @@ runtime-control row.
 | Bing Image of the Day | Covered | Settings exposes a Bing Daily provider-enabled flag. | Disabled mode skips Bing daily-image API calls, returns empty source results, records disabled diagnostics, and hides Bing from rotation pickers unless already selected. | None. |
 | Wikimedia Commons | Covered | Settings exposes a Wikimedia Commons provider-enabled flag. | Disabled mode skips Wikimedia list and Picture of the Day calls, returns empty source results, and records disabled diagnostics; saved rows keep attribution. | None. |
 | Internet Archive | Covered | Removed active feed. | New sound feeds do not request Internet Archive; old saved records can still render. | None. |
-| Reddit | Covered | Settings exposes a Reddit provider-enabled flag in addition to editable wallpaper subreddit lists. | Disabled mode hides Reddit wallpaper browsing, skips daily picks, video wallpaper Reddit jobs, scheduled Reddit rotations, and repository network calls while recording disabled diagnostics. | Move video subreddit lists into Preferences if distribution profiles need source-specific Reddit video curation. |
+| Reddit | Covered | No active repository path. | New feeds do not request Reddit, and requests to reddit.com are refused. Saved items still open, apply and export, and their files load from redd.it. | None. |
 | NASA | Covered | Discover can request the daily APOD and a small historical selection through the shared secondary-source budget. | It is skipped when secondary discovery is disabled or the provider is unavailable; saved rows keep attribution. | None. |
 | Freesound | Covered | No active browsing tab uses Freesound; any old stored key is deleted at startup. | New sound browsing uses YouTube/community/bundled paths; saved records keep attribution. | None. |
 | Jamendo | Covered | No active repository path. | New feeds do not request Jamendo; saved legacy rows can remain visible. | None. |
@@ -38,9 +38,6 @@ runtime-control row.
   search/import, similar-sound lookup, top-hit prefetch, video discovery, and
   stream resolution. Distribution profiles still need channel-specific defaults
   before store builds can claim YouTube is off by default.
-- Reddit now has a default-on provider flag covering wallpaper browse, daily
-  pick/background jobs, scheduled rotations, repository calls, and video
-  wallpaper discovery. Video wallpaper subreddit curation remains hardcoded.
 - Bing Daily has a default-off provider flag covering Discover secondary
   daily-image calls and auto-wallpaper rotation choices.
 - Pexels and Pixabay have provider flags covering wallpaper and video API calls.
@@ -77,7 +74,5 @@ runtime-control row.
   https://pixabay.com/api/docs/
 - Reddit Data API Terms:
   https://redditinc.com/policies/data-api-terms
-- Reddit Developer Terms:
-  https://redditinc.com/policies/developer-terms
 - YouTube API Services Developer Policies:
   https://developers.google.com/youtube/terms/developer-policies

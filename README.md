@@ -25,7 +25,7 @@
 
 ![Aura Screenshot](screenshot.png)
 
-Aura has no ads, credits, subscription or tracking, and you don't need an account to browse, download, edit or apply anything. Reddit's wallpaper and motion communities lead the feeds. Sounds come from YouTube and TikTok, plus 25 Aura Originals that work offline. Wallhaven, Bing, Pexels, Pixabay, NASA, Wikimedia and your own files fill in the rest.
+Aura has no ads, credits, subscription or tracking, and you don't need an account to browse, download, edit or apply anything. Wallpapers come from Wikimedia Commons' featured pictures, Wallhaven, NASA and Lemmy, and you can turn on Bing, Pexels or Pixabay too. YouTube supplies the video wallpapers. Sounds come from YouTube and TikTok, plus 25 Aura Originals that work offline. Your own files work everywhere.
 
 What you download stays on your phone. If a file moves or disappears, its library entry stays put and you can relink it. Backups carry your library without copying private file paths or the media itself.
 
@@ -62,9 +62,9 @@ The [privacy policy](https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/
 
 | Feature | What it does |
 |---------|--------------|
-| **Wallpapers** | Reddit, Wallhaven and Wikimedia Commons' featured pictures, plus NASA's picture of the day and optional Pexels, Pixabay and Bing results. Discover chips cover For You, AMOLED, 4K+, Portrait and Icon Safe. |
+| **Wallpapers** | Wikimedia Commons' featured pictures and Wallhaven, plus NASA's picture of the day, Lemmy communities and optional Pexels, Pixabay and Bing results. Discover chips cover For You, AMOLED, 4K+, Portrait and Icon Safe. |
 | **Style learning** | What you apply, favorite and hide tunes Discover on your phone only. Settings can reset it. |
-| **Video wallpapers** | Reddit live wallpapers and cinemagraphs first, then YouTube and optional Pexels or Pixabay clips. Import your own videos and GIFs, trim the loop and crop landscape to portrait, or line up to 12 clips as a playlist. |
+| **Video wallpapers** | Clips from YouTube, with Pexels and Pixabay as optional extras. Import your own videos and GIFs, trim the loop and crop landscape to portrait, or line up to 12 clips as a playlist. |
 | **Fit Canvas** | Keeps the whole image, video or GIF over black, a color you pick, a palette color or a blurred edge. [How it behaves](docs/fit-canvas.md). |
 | **Live wallpapers** | Parallax depth, weather effects, AGSL shaders and touch ripples. A battery dashboard shows the real frame rate and caps it when power runs low. |
 | **Wallpaper editor** | Brightness, contrast, saturation, blur, depth portraits, text and stickers, with 9:16, 16:9 and 1:1 crop presets. |
@@ -90,7 +90,6 @@ Tasker, MacroDroid, adb and Termux can send `com.freevibe.action.ROTATE_NOW` or 
 <!-- provider-manifest:start -->
 | Source | Media and role | Status | Access |
 |---|---|---|---|
-| [Reddit](https://reddit.com) | Wallpapers, Videos. Reddit-first mobile wallpapers and video wallpapers from public JSON listings. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [YouTube](https://youtube.com) | Sounds, Videos. YouTube-first sound discovery and optional video wallpapers in GitHub and Obtainium builds. | Active | No key; Full + FOSS; GitHub/Obtainium |
 | [TikTok](https://www.tiktok.com) | Sounds. Ringtone clips from TikTok ringtone creators, saved as sound only, leading the Ringtones tab in GitHub and Obtainium builds. | Active | No key; Full + FOSS; GitHub/Obtainium |
 | [Wallhaven](https://wallhaven.cc) | Wallpapers. HD and 4K wallpaper browsing and search with an optional key for account-level access. | Active | Optional key; Full + FOSS; GitHub/Obtainium + Play |
@@ -104,8 +103,10 @@ Tasker, MacroDroid, adb and Termux can send `com.freevibe.action.ROTATE_NOW` or 
 | [Aura Community](https://github.com/SysAdminDoc/Aura) | Wallpapers, Sounds. Opt-in community wallpaper and sound uploads with voting and reporting. | Community (opt-in) | No key; Full build; GitHub/Obtainium + Play |
 | [Local device media](https://developer.android.com/training/data-storage/shared/photopicker) | Wallpapers, Videos, Sounds. Wallpapers, videos, and sounds selected from the device by the user. | Local | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [Aura patterns](https://github.com/SysAdminDoc/Aura/blob/main/LICENSE) | Wallpapers. Pattern wallpapers drawn on the phone from a pattern and colors the user picks, with no network and no AI. | Local | No key; Full + FOSS; GitHub/Obtainium + Play |
+| [Your own sources](https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/privacy-policy.md) | Wallpapers. Pictures at https addresses the user adds, such as a home server or a web folder. Off until an address is added. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [AI-generated](https://platform.stability.ai/legal) | Wallpapers. Prompt-created wallpapers after the user accepts the disclosure and supplies a provider key. | Generated (opt-in) | User key required; Full build; GitHub/Obtainium + Play |
 | [Open-Meteo](https://open-meteo.com) | Wallpapers. Weather data used only when optional wallpaper effects are enabled. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
+| [Reddit](https://reddit.com) | Wallpapers, Videos. Legacy attribution only for wallpapers and videos saved before Aura stopped reading Reddit. They still open and apply. | Legacy attribution only | Saved items only; Full + FOSS; GitHub/Obtainium + Play |
 | [Lorem Picsum](https://picsum.photos) | Wallpapers. Legacy attribution only for older saved placeholder images. | Legacy attribution only | Saved items only; Full + FOSS; GitHub/Obtainium + Play |
 | [Internet Archive](https://archive.org) | Sounds. Legacy attribution only for older saved audio. | Legacy attribution only | Saved items only; Full + FOSS; GitHub/Obtainium + Play |
 | [Freesound](https://freesound.org) | Sounds. Legacy attribution only for older saved and bundled-source sounds. | Legacy attribution only | Saved items only; Full + FOSS; GitHub/Obtainium + Play |

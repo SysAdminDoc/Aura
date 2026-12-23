@@ -26,7 +26,6 @@ FIXTURE_PATHS = (
     "app/src/main/java/com/freevibe/ui/screens/licenses/LicensesScreen.kt",
     "app/src/main/java/com/freevibe/ui/screens/settings/SettingsSoundSection.kt",
     "app/src/main/java/com/freevibe/data/model/ProviderNetworkPolicy.kt",
-    "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperBrowseViewModel.kt",
     "app/src/main/java/com/freevibe/ui/screens/videowallpapers/VideoWallpaperQuality.kt",
     "app/src/main/java/com/freevibe/ui/screens/sounds/SoundQuality.kt",
     "app/src/main/java/com/freevibe/data/model/SoundLicensePolicy.kt",
@@ -65,10 +64,10 @@ class ProviderTruthCheckTest(unittest.TestCase):
         result = validate_provider_truth(REPO_ROOT, MANIFEST)
 
         self.assertEqual("ok", result["status"])
-        self.assertEqual(23, result["providerCount"])
-        self.assertEqual(8, result["legacyProviderCount"])
+        self.assertEqual(25, result["providerCount"])
+        self.assertEqual(9, result["legacyProviderCount"])
         self.assertEqual(4, result["publicSurfaceCount"])
-        self.assertEqual(26, result["runtimeSurfaceCount"])
+        self.assertEqual(25, result["runtimeSurfaceCount"])
 
     def test_runtime_priority_drift_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -76,10 +75,10 @@ class ProviderTruthCheckTest(unittest.TestCase):
             make_fixture(root)
             runtime_path = root / "app/src/main/java/com/freevibe/data/legal/ProviderCapability.kt"
             runtime = runtime_path.read_text(encoding="utf-8")
-            runtime = runtime.replace("ProviderMediaType.WALLPAPER to 0", "ProviderMediaType.WALLPAPER to 5", 1)
+            runtime = runtime.replace("ProviderMediaType.WALLPAPER to 10)", "ProviderMediaType.WALLPAPER to 15)", 1)
             runtime_path.write_text(runtime, encoding="utf-8")
 
-            with self.assertRaisesRegex(ProviderTruthError, r"REDDIT\.defaultPriority"):
+            with self.assertRaisesRegex(ProviderTruthError, r"WALLHAVEN\.defaultPriority"):
                 validate_provider_truth(root, MANIFEST)
 
     def test_lifecycle_change_without_readme_update_fails(self) -> None:
@@ -218,7 +217,7 @@ class ProviderTruthCheckTest(unittest.TestCase):
             make_fixture(root)
             path = root / "app/src/main/java/com/freevibe/service/VideoPreviewCache.kt"
             text = path.read_text(encoding="utf-8").replace(
-                "if (!isVideoPreviewHostAllowed(host))",
+                "if (!isProviderHostAllowed(host))",
                 "if (false)",
                 1,
             )

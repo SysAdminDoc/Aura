@@ -25,7 +25,6 @@ class ReleasePolishContractTest {
             "SettingsSmartLiveSection.kt",
             "SettingsSoundSection.kt",
             "SettingsVideoSection.kt",
-            "SettingsRedditSection.kt",
             "SettingsServicesSection.kt",
             "SettingsStorageSection.kt",
             "SettingsDiagnosticsSection.kt",
@@ -427,21 +426,6 @@ class ReleasePolishContractTest {
         assertTrue(blockedWordsDialog.contains(".verticalScroll(rememberScrollState())"))
         assertTrue(blockedWordsDialog.contains(".imePadding()"))
         assertTrue(blockedWordsDialog.contains("imeAction = ImeAction.Done"))
-    }
-
-    @Test
-    fun `settings manages named Reddit feeds for wallpapers, video and rotation`() {
-        val screen = settingsSource()
-        val preferences = File("src/main/java/com/freevibe/data/local/PreferencesManager.kt").readText()
-
-        assertTrue(screen.contains("RedditFeedPresetManager(RedditFeedMediaType.WALLPAPER)"))
-        assertTrue(screen.contains("RedditFeedPresetManager(RedditFeedMediaType.VIDEO)"))
-        assertTrue(screen.contains("if (autoWpSource == \"reddit\") RedditRotationPresetPicker()"))
-        assertTrue(screen.contains("validateRedditSubredditList(subreddits)"))
-        assertTrue(screen.contains("verticalScroll(rememberScrollState())"))
-        assertTrue(screen.contains("imePadding()"))
-        assertTrue(preferences.contains("suspend fun updateRedditFeedPresets("))
-        assertTrue(preferences.contains("MAX_CONFIGURED_SUBREDDITS"))
     }
 
     @Test

@@ -8,10 +8,10 @@
     "manifestPath": "docs/providers/provider-manifest.json",
     "buildFlavor": "FULL",
     "releaseChannel": "GITHUB",
-    "wallpaper": ["REDDIT", "WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "SELF_HOSTED", "AI_GENERATED", "OPEN_METEO"],
-    "video": ["REDDIT", "YOUTUBE", "PEXELS", "PIXABAY", "LOCAL"],
+    "wallpaper": ["WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "SELF_HOSTED", "AI_GENERATED", "OPEN_METEO"],
+    "video": ["YOUTUBE", "PEXELS", "PIXABAY", "LOCAL"],
     "sound": ["YOUTUBE", "TIKTOK", "BUNDLED", "COMMUNITY", "LOCAL"],
-    "legacyAttributionOnly": ["PICSUM", "INTERNET_ARCHIVE", "FREESOUND", "JAMENDO", "AUDIUS", "CCMIXTER", "KLIPY", "SOUNDCLOUD"]
+    "legacyAttributionOnly": ["REDDIT", "PICSUM", "INTERNET_ARCHIVE", "FREESOUND", "JAMENDO", "AUDIUS", "CCMIXTER", "KLIPY", "SOUNDCLOUD"]
   },
   "requiredEvidencePaths": [
     "app/build.gradle.kts",
@@ -73,7 +73,7 @@
       "id": "NonFreeNet",
       "applies": true,
       "details": {
-        "en-US": "Active remote paths include Reddit, Wallhaven, Bing, Pexels, Pixabay, Wikimedia Commons, NASA APOD, Lemmy, Open-Meteo, Stability, Firebase community services, and YouTube in GitHub-channel builds. Sounds saved from the retired Freesound, SoundCloud, Audius, Openverse, and ccMixter sources keep their attribution, and Aura makes no requests to those services."
+        "en-US": "Active remote paths include Wikimedia Commons, Wallhaven, Bing, Pexels, Pixabay, NASA APOD, Lemmy, Open-Meteo, Stability, Firebase community services, and YouTube in GitHub-channel builds. Sounds saved from the retired Freesound, SoundCloud, Audius, Openverse, and ccMixter sources keep their attribution, and Aura makes no requests to those services. Aura no longer reads Reddit either; a picture or video saved from it still loads from Reddit's media servers."
       },
       "evidenceRefs": [
         "docs/security/network-endpoints.json",
@@ -264,8 +264,8 @@
       "disclosure": "Photo/video provider; optional key defaults are blank for public releases."
     },
     {
-      "id": "reddit-rss",
-      "disclosure": "Wallpaper/cinemagraph discovery and wallpaper search using cached public JSON listings with anonymous after-cursor pagination; no OAuth client ID is bundled."
+      "id": "reddit-saved-media",
+      "disclosure": "Legacy attribution only. A wallpaper or video saved from Reddit loads its own file from redd.it; Aura asks Reddit for nothing new."
     },
     {
       "id": "nasa-apod",

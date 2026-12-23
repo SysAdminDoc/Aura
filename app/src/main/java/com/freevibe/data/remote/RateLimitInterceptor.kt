@@ -17,7 +17,7 @@ import kotlin.math.min
  *
  * Scope is intentionally narrow: only requests whose URL host ends with one of
  * [hostSuffixes] are retried. We don't want to introduce surprise latency on
- * Wallhaven, Reddit, etc.
+ * Wallhaven, Bing, etc.
  *
  * @param hostSuffixes lowercase host suffixes that opt into 429-aware retries
  *   (e.g. "freesound.org"). Match is "host == suffix || host endsWith ".$suffix"".

@@ -23,7 +23,6 @@ class ProviderSearchReachTest {
     fun `search sources follow the registry plus each feed's local filter`() {
         assertEquals(
             setOf(
-                ContentSource.REDDIT,
                 ContentSource.WIKIMEDIA,
                 ContentSource.WALLHAVEN,
                 ContentSource.PEXELS,
@@ -31,8 +30,10 @@ class ProviderSearchReachTest {
             ),
             searchSourcesFor(ProviderMediaType.WALLPAPER, full, github).toSet(),
         )
-        assertEquals(ContentSource.REDDIT, searchSourcesFor(ProviderMediaType.VIDEO, full, github).first())
-        assertTrue(ContentSource.YOUTUBE in searchSourcesFor(ProviderMediaType.VIDEO, full, github))
+        assertEquals(
+            setOf(ContentSource.YOUTUBE, ContentSource.PEXELS, ContentSource.PIXABAY),
+            searchSourcesFor(ProviderMediaType.VIDEO, full, github).toSet(),
+        )
         assertEquals(listOf(ContentSource.BUNDLED, ContentSource.YOUTUBE), searchSourcesFor(ProviderMediaType.SOUND, full, github))
         assertTrue(
             "YouTube isn't in Play builds",
@@ -45,7 +46,7 @@ class ProviderSearchReachTest {
         assertEquals(ProviderBlock.NEEDS_KEY, setup(on = setOf(ContentSource.PIXABAY)).blockFor(ContentSource.PIXABAY, full, github))
         assertNull(setup(on = setOf(ContentSource.PIXABAY), keyed = setOf(ContentSource.PIXABAY)).blockFor(ContentSource.PIXABAY, full, github))
         assertNull("Wallhaven's key is optional", setup(on = setOf(ContentSource.WALLHAVEN)).blockFor(ContentSource.WALLHAVEN, full, github))
-        assertEquals(ProviderBlock.TURNED_OFF, setup().blockFor(ContentSource.REDDIT, full, github))
+        assertEquals(ProviderBlock.TURNED_OFF, setup().blockFor(ContentSource.WALLHAVEN, full, github))
         assertEquals(ProviderBlock.NOT_IN_BUILD, setup(on = SWITCHED).blockFor(ContentSource.COMMUNITY, ProviderBuild.FOSS, github))
     }
 
@@ -66,9 +67,9 @@ class ProviderSearchReachTest {
             .searchReach(ProviderMediaType.VIDEO, true, full, github)
         assertEquals(ProviderBlock.TURNED_OFF, pexelsOnly.block)
 
-        val withReddit = setup(on = setOf(ContentSource.PEXELS, ContentSource.REDDIT), keyed = setOf(ContentSource.PEXELS))
+        val withYouTube = setup(on = setOf(ContentSource.PEXELS, ContentSource.YOUTUBE), keyed = setOf(ContentSource.PEXELS))
             .searchReach(ProviderMediaType.VIDEO, true, full, github)
-        assertEquals(setOf(ContentSource.REDDIT, ContentSource.PEXELS), withReddit.sources.toSet())
+        assertEquals(setOf(ContentSource.YOUTUBE, ContentSource.PEXELS), withYouTube.sources.toSet())
     }
 
     @Test
@@ -119,7 +120,6 @@ class ProviderSearchReachTest {
             ContentSource.WALLHAVEN,
             ContentSource.WIKIMEDIA,
             ContentSource.BING,
-            ContentSource.REDDIT,
             ContentSource.YOUTUBE,
             ContentSource.COMMUNITY,
             ContentSource.PEXELS,

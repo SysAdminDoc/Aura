@@ -115,10 +115,8 @@ private fun applyVideoQualityFloor(
     if (scored.size < 5) return scored
     val topScore = scored.first().second
     val qualityFloor = maxOf(50, topScore - 28)
-    val curated = scored.filterIndexed { index, (item, score) ->
-        // Reddit Atom entries often omit duration and dimensions. Those unknowns
-        // must not make the primary community inventory disappear at this stage.
-        index < 3 || item.source == "Reddit" || score >= qualityFloor
+    val curated = scored.filterIndexed { index, (_, score) ->
+        index < 3 || score >= qualityFloor
     }.toMutableList()
     scored
         .groupBy { it.first.providerSource() }
@@ -171,27 +169,12 @@ private val LOOP_TERMS = setOf(
     "loop", "cinemagraph", "ambient", "waves", "rain", "particles", "abstract", "clouds", "neon",
 )
 
-/**
- * Build the live source cycle from the provider manifest order. Reddit keeps the
- * majority of each cycle while every eligible provider retains one slot.
- */
+/** Build the live source cycle from the provider manifest order, one slot per provider. */
 internal fun videoProviderMix(available: Set<ContentSource>): List<ContentSource> {
     val ordered = orderedCurrentProviderCapabilities(ProviderMediaType.VIDEO)
         .map { it.source }
         .filter { it in available }
-        .toMutableList()
-    ordered += available.filterNot { it in ordered }.sortedBy { it.name }
-    val primary = ordered.firstOrNull() ?: return emptyList()
-    if (primary != ContentSource.REDDIT) return ordered
-    val secondary = ordered.drop(1)
-    if (secondary.isEmpty()) return listOf(primary)
-    return buildList {
-        repeat(3) { add(primary) }
-        repeat(3) { index ->
-            add(secondary[index % secondary.size])
-            if (index < 2) add(primary)
-        }
-    }
+    return ordered + available.filterNot { it in ordered }.sortedBy { it.name }
 }
 
 internal fun VideoWallpaperItem.providerSource(): ContentSource = when (source.lowercase(java.util.Locale.ROOT)) {

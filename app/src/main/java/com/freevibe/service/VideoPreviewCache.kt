@@ -14,10 +14,8 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
-import com.freevibe.data.legal.isProviderAvailableInCurrentArtifact
-import com.freevibe.data.model.ContentSource
 import com.freevibe.data.remote.AURA_USER_AGENT
-import com.freevibe.data.remote.providerSourceForHost
+import com.freevibe.data.remote.isProviderHostAllowed
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -57,11 +55,6 @@ internal fun shouldPrebufferVideoPreview(url: String): Boolean {
     return mime.startsWith("video/mp4") || mime.startsWith("video/webm")
 }
 
-internal fun isVideoPreviewHostAllowed(
-    rawHost: String,
-    isAvailable: (ContentSource) -> Boolean = ::isProviderAvailableInCurrentArtifact,
-): Boolean = providerSourceForHost(rawHost)?.let(isAvailable) ?: true
-
 @OptIn(UnstableApi::class)
 @Singleton
 class VideoPreviewCache @Inject constructor(
@@ -93,7 +86,7 @@ class VideoPreviewCache @Inject constructor(
     private val dataSourceFactory by lazy {
         ResolvingDataSource.Factory(cacheDataSourceFactory) { dataSpec ->
             val host = dataSpec.uri.host.orEmpty()
-            if (!isVideoPreviewHostAllowed(host)) {
+            if (!isProviderHostAllowed(host)) {
                 throw IOException("Provider for $host is unavailable in this Aura artifact")
             }
             dataSpec
@@ -104,7 +97,7 @@ class VideoPreviewCache @Inject constructor(
 
     suspend fun prebuffer(cacheKey: String, url: String): Boolean {
         if (!shouldPrebufferVideoPreview(url)) return false
-        if (!isVideoPreviewHostAllowed(Uri.parse(url).host.orEmpty())) return false
+        if (!isProviderHostAllowed(Uri.parse(url).host.orEmpty())) return false
         return withContext(Dispatchers.IO) {
             try {
                 val dataSpec = DataSpec.Builder()

@@ -17,7 +17,6 @@
     "licensesMenu": "app/src/main/java/com/freevibe/ui/screens/licenses/LicensesScreen.kt",
     "settingsMenu": "app/src/main/java/com/freevibe/ui/screens/settings/SettingsSoundSection.kt",
     "diagnostics": "app/src/main/java/com/freevibe/data/model/ProviderNetworkPolicy.kt",
-    "wallpaperFeed": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperBrowseViewModel.kt",
     "videoFeed": "app/src/main/java/com/freevibe/ui/screens/videowallpapers/VideoWallpaperQuality.kt",
     "soundFeed": "app/src/main/java/com/freevibe/ui/screens/sounds/SoundQuality.kt",
     "soundActions": "app/src/main/java/com/freevibe/data/model/SoundLicensePolicy.kt",
@@ -37,25 +36,6 @@
     "supplyChain": "docs/distribution/supply-chain.md"
   },
   "providers": [
-    {
-      "id": "REDDIT",
-      "displayName": "Reddit",
-      "publicUrl": "https://reddit.com",
-      "publicSummary": "Reddit-first mobile wallpapers and video wallpapers from public JSON listings.",
-      "mediaTypes": ["WALLPAPER", "VIDEO"],
-      "lifecycle": "ACTIVE",
-      "defaultPriority": {"WALLPAPER": 0, "VIDEO": 0},
-      "credentialNeed": "NONE",
-      "buildFlavors": ["FULL", "FOSS"],
-      "releaseChannels": ["GITHUB", "PLAY"],
-      "permittedActions": ["BROWSE", "SEARCH", "PREVIEW", "FAVORITE", "DOWNLOAD", "APPLY", "SHARE", "OPEN_SOURCE"],
-      "permission": "NONE",
-      "health": "NETWORKED",
-      "requiresAttribution": true,
-      "enabledByDefault": true,
-      "killSwitchKey": "reddit_provider_enabled",
-      "endpointIds": ["reddit-rss"]
-    },
     {
       "id": "YOUTUBE",
       "displayName": "YouTube",
@@ -359,6 +339,25 @@
       "enabledByDefault": false,
       "killSwitchKey": "weather_effects_enabled",
       "endpointIds": ["open-meteo-api"]
+    },
+    {
+      "id": "REDDIT",
+      "displayName": "Reddit",
+      "publicUrl": "https://reddit.com",
+      "publicSummary": "Legacy attribution only for wallpapers and videos saved before Aura stopped reading Reddit. They still open and apply.",
+      "mediaTypes": ["WALLPAPER", "VIDEO"],
+      "lifecycle": "LEGACY",
+      "defaultPriority": {"WALLPAPER": 1000, "VIDEO": 1000},
+      "credentialNeed": "NONE",
+      "buildFlavors": ["FULL", "FOSS"],
+      "releaseChannels": ["GITHUB", "PLAY"],
+      "permittedActions": ["VIEW_SAVED", "REMOVE_SAVED", "OPEN_SOURCE", "PREVIEW", "FAVORITE", "DOWNLOAD", "APPLY", "SHARE"],
+      "permission": "NONE",
+      "health": "OFFLINE",
+      "requiresAttribution": true,
+      "enabledByDefault": false,
+      "killSwitchKey": null,
+      "endpointIds": []
     },
     {
       "id": "PICSUM",

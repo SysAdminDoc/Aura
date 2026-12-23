@@ -29,14 +29,11 @@ data class WallpapersUiState(
     val searchNeedsSource: Boolean = false,
     // True when Wallhaven or a keyed Pixabay is usable, the only sources getNewest() queries.
     val newestAvailable: Boolean = false,
-    // True while a search has nothing to show yet because Reddit's request budget is spent.
-    val waitingForReddit: Boolean = false,
 )
 
 enum class WallpaperTab {
     DISCOVER,
     NEWEST,
-    REDDIT,
     WALLHAVEN,
     PEXELS,
     PIXABAY,

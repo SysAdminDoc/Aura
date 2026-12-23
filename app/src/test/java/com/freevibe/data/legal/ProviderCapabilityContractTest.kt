@@ -105,14 +105,12 @@ class ProviderCapabilityContractTest {
     }
 
     @Test
-    fun `manifest priorities put Reddit first wherever Reddit is available`() {
+    fun `no feed asks Reddit, and each channel's sounds start with the source it ships`() {
         ProviderBuild.entries.forEach { build ->
             ProviderChannel.entries.forEach { channel ->
-                listOf(ProviderMediaType.WALLPAPER, ProviderMediaType.VIDEO).forEach { media ->
+                ProviderMediaType.entries.forEach { media ->
                     val ordered = orderedProviderCapabilities(media, build, channel)
-                    if (ordered.any { it.source == ContentSource.REDDIT }) {
-                        assertEquals(ContentSource.REDDIT, ordered.first().source)
-                    }
+                    assertTrue("$build/$channel/$media", ordered.none { it.source == ContentSource.REDDIT })
                 }
             }
         }

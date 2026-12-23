@@ -10,7 +10,7 @@ class R8KeepRulesContractTest {
     @Test
     fun `every app enum keeps its field names for Moshi's enum adapter`() {
         // Renamed fields crash at adapter creation with NoSuchFieldException, and only in a
-        // minified build: RedditFeedMediaType took down the Videos tab that way.
+        // minified build: one such enum took down the Videos tab that way.
         assertTrue(
             rules.contains(
                 """

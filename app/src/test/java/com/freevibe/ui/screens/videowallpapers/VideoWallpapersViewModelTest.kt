@@ -10,9 +10,6 @@ import com.freevibe.data.model.DEFAULT_FIT_CANVAS_COLOR
 import com.freevibe.data.model.FavoriteEntity
 import com.freevibe.data.model.FavoriteIdentity
 import com.freevibe.data.model.FitCanvasMode
-import com.freevibe.data.model.RedditFeedDefault
-import com.freevibe.data.model.RedditFeedMediaType
-import com.freevibe.data.model.RedditFeedPreset
 import com.freevibe.data.model.WALLPAPER_PRESENTATION_FILL
 import com.freevibe.data.model.favoriteIdentity
 import com.freevibe.data.remote.pexels.PexelsApi
@@ -23,10 +20,8 @@ import com.freevibe.data.remote.pixabay.PixabayVideoFiles
 import com.freevibe.data.remote.pixabay.PixabayVideoResponse
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
-import com.freevibe.data.repository.RedditRssMediaEntry
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.createLegacyCompatibleYouTubeSearchHandler
-import com.freevibe.data.repository.parseRedditListingPage
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.service.Av1CodecSupport
 import com.freevibe.data.repository.YouTubeVideoMetadata
@@ -207,7 +202,6 @@ class VideoWallpapersViewModelTest {
         every { prefs.videoFitCanvasMode } returns flowOf(FitCanvasMode.AMOLED_BLACK.preferenceValue)
         every { prefs.videoFitCanvasColor } returns flowOf(DEFAULT_FIT_CANVAS_COLOR)
         every { prefs.youtubeProviderEnabled } returns flowOf(false)
-        every { prefs.redditProviderEnabled } returns flowOf(false)
         every { prefs.pexelsProviderEnabled } returns flowOf(false)
         every { prefs.pixabayProviderEnabled } returns flowOf(true)
         every { prefs.pexelsApiKey } returns flowOf("")
@@ -259,7 +253,6 @@ class VideoWallpapersViewModelTest {
         val viewModel = VideoWallpapersViewModel(
             context = context,
             youtubeRepo = mockk<YouTubeRepository>(relaxed = true),
-            redditRepo = mockk(relaxed = true),
             pexelsApi = mockk<PexelsApi>(relaxed = true),
             pixabayApi = pixabayApi,
             prefs = prefs,
@@ -396,7 +389,6 @@ class VideoWallpapersViewModelTest {
         return VideoWallpapersViewModel(
             context = context,
             youtubeRepo = youtubeRepo,
-            redditRepo = mockk(relaxed = true),
             pexelsApi = mockk<PexelsApi>(relaxed = true),
             pixabayApi = pixabayApi,
             prefs = prefs,
@@ -440,7 +432,6 @@ class VideoWallpapersViewModelTest {
         assertTrue(viewModel.state.value.items.isEmpty())
         assertFalse(viewModel.state.value.isLoading)
         verify(exactly = 0) { prefs.youtubeProviderEnabled }
-        verify(exactly = 0) { prefs.redditProviderEnabled }
         coVerify(exactly = 0) {
             pixabayApi.searchVideos(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
@@ -776,113 +767,6 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
-    fun `reddit motion feed groups follow the preset two subreddits at a time`() {
-        val groups = resolveRedditMotionFeedGroups(RedditFeedDefault.MOTION.preset("Motion wallpapers"))
-        val customGroups = resolveRedditMotionFeedGroups(motionPreset("CustomLoops,OLED_Motion,PixelCycles"))
-
-        assertEquals(
-            listOf(
-                listOf("livewallpapers", "Cinemagraphs"),
-                listOf("perfectloops", "phonewallpapers"),
-                listOf("AnimatedPixelArt", "LivingBackgrounds"),
-                listOf("wallpaperengine"),
-            ),
-            groups.map { it.subreddits },
-        )
-        assertEquals(
-            listOf(listOf("CustomLoops", "OLED_Motion"), listOf("PixelCycles")),
-            customGroups.map { it.subreddits },
-        )
-    }
-
-    @Test
-    fun `reddit motion feed url requests one hundred and continues after t3 cursor`() {
-        val group = resolveRedditMotionFeedGroups(motionPreset("Cinemagraphs,perfectloops")).single()
-        val after = redditAfterToken("rd_abc123")
-        val url = Request.Builder()
-            .url(redditRssMotionUrl(group, after))
-            .build()
-            .url
-
-        assertEquals("100", url.queryParameter("limit"))
-        assertEquals("100", url.queryParameter("count"))
-        assertEquals("t3_abc123", url.queryParameter("after"))
-        assertTrue(url.encodedPath.contains("Cinemagraphs+perfectloops"))
-        assertTrue(url.encodedPath.endsWith("/new.json"))
-        assertEquals("1", url.queryParameter("raw_json"))
-
-        val deeperPage = Request.Builder()
-            .url(redditRssMotionUrl(group, after, count = 300))
-            .build()
-            .url
-        assertEquals("300", deeperPage.queryParameter("count"))
-        assertNull("only Top takes a time window", url.queryParameter("t"))
-    }
-
-    @Test
-    fun `a top preset asks reddit for its time window`() {
-        val group = resolveRedditMotionFeedGroups(motionPreset("Cinemagraphs", sort = "top", timeWindow = "month")).single()
-        val url = Request.Builder().url(redditRssMotionUrl(group, after = null)).build().url
-
-        assertTrue(url.encodedPath.endsWith("/r/Cinemagraphs/top.json"))
-        assertEquals("month", url.queryParameter("t"))
-    }
-
-    @Test
-    fun `a minimum length drops short reddit clips and keeps the ones it can't measure`() {
-        val preset = motionPreset("Cinemagraphs").copy(minDurationSeconds = 6)
-        val short = redditEntry("short", "https://v.redd.it/abc123")
-        val long = redditEntry("long", "https://v.redd.it/def456")
-        val gif = redditEntry("gif", "https://i.redd.it/loop.gif")
-
-        val kept = redditMotionEntriesFor(listOf(short, long, gif), preset, showAdultContent = false, lengths = mapOf("short" to 3, "long" to 9))
-
-        assertEquals(listOf("long", "gif"), kept.map { it.id })
-        assertEquals("abc123", redditHostedVideoId(short.mediaUrl))
-        assertEquals("abc123", redditHostedVideoId("https://v.redd.it/abc123/HLSPlaylist.m3u8"))
-        assertNull("a GIF's length isn't read", redditHostedVideoId(gif.mediaUrl))
-    }
-
-    @Test
-    fun `reddit clips asking for a wallpaper stay out of the video feed`() {
-        val preset = motionPreset("LivingBackgrounds")
-        val loop = redditEntry("loop", "https://v.redd.it/abc123")
-        val asking = redditEntry("asking", "https://v.redd.it/def456").copy(title = "Anyone know where to get this live wallpaper?")
-        val flaired = redditEntry("flaired", "https://i.redd.it/x.gif").copy(flair = "Request")
-
-        val kept = redditMotionEntriesFor(listOf(loop, asking, flaired), preset, showAdultContent = false)
-
-        assertEquals(listOf("loop"), kept.map { it.id })
-    }
-
-    @Test
-    fun `dash manifests give a clip length in whole seconds`() {
-        assertEquals(12, dashManifestDurationSeconds("""<MPD minBufferTime="PT1.5S" mediaPresentationDuration="PT12.48S">"""))
-        assertEquals(95, dashManifestDurationSeconds("""<MPD mediaPresentationDuration="PT1M35S">"""))
-        assertEquals(1, dashManifestDurationSeconds("""<MPD mediaPresentationDuration="PT0.4S">"""))
-        assertNull(dashManifestDurationSeconds("""<MPD mediaPresentationDuration="PT0S">"""))
-        assertNull(dashManifestDurationSeconds("<MPD>"))
-    }
-
-    @Test
-    fun `reddit motion cache keys carry the whole preset`() {
-        val base = motionPreset("Cinemagraphs,perfectloops")
-        val keys = listOf(
-            base,
-            base.copy(sort = "top"),
-            base.copy(minDurationSeconds = 10),
-            base.copy(includeAdult = true),
-        ).map { preset -> redditRssMotionCacheKey(resolveRedditMotionFeedGroups(preset, showAdultContent = true).single(), after = null) }
-
-        assertEquals("every change to the preset gets its own pages", keys.size, keys.toSet().size)
-        assertEquals(
-            "adult posts stay out while Show NSFW is off, so that preset reads the safe pages",
-            redditRssMotionCacheKey(resolveRedditMotionFeedGroups(base).single(), after = null),
-            redditRssMotionCacheKey(resolveRedditMotionFeedGroups(base.copy(includeAdult = true)).single(), after = null),
-        )
-    }
-
-    @Test
     fun `bare reddit video urls resolve to public hls playlists`() {
         assertEquals(
             "https://v.redd.it/abc123/HLSPlaylist.m3u8",
@@ -894,51 +778,9 @@ class VideoWallpapersViewModelTest {
         )
         assertTrue(isHlsMotionUrl("https://v.redd.it/abc123/HLSPlaylist.m3u8?source=fallback"))
         assertFalse(isHlsMotionUrl("https://i.redd.it/loop.gif"))
-    }
-
-    @Test
-    fun `reddit motion cache keys separate feed groups and cursors`() {
-        val groups = resolveRedditMotionFeedGroups(motionPreset("livewallpapers,Cinemagraphs,perfectloops"))
-
-        val firstPage = redditRssMotionCacheKey(groups[0], after = null)
-        val continued = redditRssMotionCacheKey(groups[0], after = "t3_abc123")
-        val otherGroup = redditRssMotionCacheKey(groups[1], after = null)
-
-        assertNotEquals(firstPage, continued)
-        assertNotEquals(firstPage, otherGroup)
-        assertEquals("t3_abc123", redditAfterToken("t3_abc123"))
-        assertNull(redditAfterToken("not/a/post"))
-    }
-
-    @Test
-    fun `reddit motion selection skips exhausted groups without restarting them`() {
-        val groups = resolveRedditMotionFeedGroups(motionPreset("livewallpapers,Cinemagraphs,perfectloops,phonewallpapers"))
-        val selection = selectRedditMotionFeed(
-            groups = groups,
-            startIndex = 0,
-            afters = mapOf(
-                groups[0].key to null,
-                groups[1].key to "t3_next",
-            ),
-        )
-
-        assertEquals(groups[1], selection?.group)
-        assertEquals("t3_next", selection?.after)
-        assertEquals(2, selection?.nextSubIndex)
-        assertNull(
-            selectRedditMotionFeed(
-                groups = groups,
-                startIndex = 0,
-                afters = groups.associate { it.key to null },
-            ),
-        )
-    }
-
-    @Test
-    fun `reddit motion page ends on short raw listing or missing cursor`() {
-        assertFalse(isRedditMotionPageExhausted(rawEntryCount = 100, nextAfter = "t3_next"))
-        assertTrue(isRedditMotionPageExhausted(rawEntryCount = 99, nextAfter = "t3_last"))
-        assertTrue(isRedditMotionPageExhausted(rawEntryCount = 100, nextAfter = null))
+        assertEquals("abc123", redditHostedVideoId("https://v.redd.it/abc123"))
+        assertEquals("abc123", redditHostedVideoId("https://v.redd.it/abc123/HLSPlaylist.m3u8"))
+        assertNull("a GIF isn't a hosted clip", redditHostedVideoId("https://i.redd.it/loop.gif"))
     }
 
     @Test
@@ -1058,75 +900,6 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
-    fun `reddit motion metadata uses shorter two hour freshness`() {
-        val encoded = encodePixabayVideoCache(
-            CachedPixabayVideoMetadata(
-                result = PixabayVideoMetadataResult(
-                    items = listOf(
-                        VideoWallpaperItem(
-                            id = "rd_abc123",
-                            title = "Cinemagraph",
-                            thumbnailUrl = "https://example.com/reddit.jpg",
-                            source = "Reddit",
-                        ),
-                    ),
-                    streamUrls = mapOf("rd_abc123" to "https://i.redd.it/loop.gif"),
-                ),
-                cachedAtMs = 1_000L,
-            ),
-        )
-        val afterRedditTtl = 1_000L + REDDIT_RSS_MOTION_CACHE_TTL_MS + 1L
-
-        assertNull(
-            decodePixabayVideoCache(
-                raw = encoded,
-                nowMs = afterRedditTtl,
-                requireFresh = true,
-                freshnessTtlMs = REDDIT_RSS_MOTION_CACHE_TTL_MS,
-            ),
-        )
-        assertNotNull(decodePixabayVideoCache(encoded, nowMs = afterRedditTtl, requireFresh = true))
-    }
-
-    @Test
-    fun `reddit motion cache preserves raw cursor when the listing tail is non media`() {
-        val children = listOf("""{"kind":"t3","data":{"id":"motion","title":"Loop","url":"https://i.redd.it/motion.gif"}}""") +
-            List(99) { index ->
-                """{"kind":"t3","data":{"id":"text$index","title":"Text tail $index","url":"https://www.reddit.com/r/Cinemagraphs/comments/text$index/"}}"""
-            }
-        val json = """{"kind":"Listing","data":{"after":"t3_text98","children":[${children.joinToString(",")}]}}"""
-        val rssPage = parseRedditListingPage(json, "Cinemagraphs")
-        val result = PixabayVideoMetadataResult(
-            items = listOf(
-                VideoWallpaperItem(
-                    id = "rd_motion",
-                    title = "Loop",
-                    thumbnailUrl = "https://example.com/motion.jpg",
-                    source = "Reddit",
-                ),
-            ),
-            streamUrls = mapOf("rd_motion" to "https://i.redd.it/motion.gif"),
-        )
-
-        val decoded = decodePixabayVideoCache(
-            raw = encodePixabayVideoCache(
-                CachedPixabayVideoMetadata(
-                    result = result,
-                    cachedAtMs = 1_000L,
-                    nextAfter = rssPage.nextAfter,
-                    pageExhausted = isRedditMotionPageExhausted(rssPage.rawEntryCount, rssPage.nextAfter),
-                ),
-            ),
-            nowMs = 2_000L,
-        )
-
-        assertEquals(100, rssPage.rawEntryCount)
-        assertEquals("t3_text98", decoded?.nextAfter)
-        assertEquals(false, decoded?.pageExhausted)
-        assertEquals("rd_motion", decoded?.result?.items?.single()?.id)
-    }
-
-    @Test
     fun `pixabay video rate-limit backoff reads retry headers`() {
         assertEquals(11_000L, pixabayVideoRateLimitBackoffMillis(http429("Retry-After" to "11")))
         assertEquals(5_000L, pixabayVideoRateLimitBackoffMillis(http429("X-RateLimit-Reset" to "5")))
@@ -1239,27 +1012,6 @@ class VideoWallpapersViewModelTest {
         )
         assertEquals(emptyList<String>(), curatedHandler.contentFilters)
     }
-
-    private fun motionPreset(subreddits: String, sort: String = "new", timeWindow: String = "week") = RedditFeedPreset(
-        id = "motion",
-        name = "Motion",
-        mediaType = RedditFeedMediaType.VIDEO,
-        subreddits = subreddits.split(','),
-        sort = sort,
-        timeWindow = timeWindow,
-    )
-
-    private fun redditEntry(id: String, mediaUrl: String) = RedditRssMediaEntry(
-        id = id,
-        title = "Loop $id",
-        author = "maker",
-        subreddit = "Cinemagraphs",
-        sourcePageUrl = "https://www.reddit.com/r/Cinemagraphs/comments/$id/",
-        thumbnailUrl = "",
-        mediaUrl = mediaUrl,
-        width = 0,
-        height = 0,
-    )
 
     private fun pixabayVideo(
         id: Long,

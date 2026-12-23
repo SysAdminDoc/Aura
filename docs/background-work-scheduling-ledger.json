@@ -200,9 +200,9 @@
       "cancelTrigger": "Disable daily wallpaper",
       "deferralReasons": [
         "network unavailable",
-        "Reddit provider disabled",
+        "Bing and Wallhaven both turned off",
         "notification permission denied",
-        "no eligible safe Reddit image",
+        "no eligible daily picture",
         "Doze or App Standby maintenance window delay"
       ],
       "sourceTerms": [
@@ -514,7 +514,7 @@
       "expedited": true,
       "outOfQuotaPolicy": "OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST",
       "enabledSurface": "Rotation trigger foreground service toggles and public Tasker/MacroDroid actions",
-      "scheduleTrigger": "Unlock, screen-off, ROTATE_NOW, SHUFFLE_NOW, or AUTOMATION (next, collection, reddit_preset) trigger",
+      "scheduleTrigger": "Unlock, screen-off, ROTATE_NOW, SHUFFLE_NOW, or AUTOMATION (next, collection) trigger",
       "cancelTrigger": "Unique KEEP coalesces unlock and screen-off triggers; an explicit tile, ROTATE_NOW, SHUFFLE_NOW, or AUTOMATION request uses REPLACE so a waiting passive trigger cannot swallow its countdown restart; a rotation that is already applying finishes first because AutoWallpaperWorker applies NonCancellable under one run lock; no explicit cancel path",
       "deferralReasons": [
         "no connection and nothing saved ahead (the run ends and a catch-up waits for the network)",

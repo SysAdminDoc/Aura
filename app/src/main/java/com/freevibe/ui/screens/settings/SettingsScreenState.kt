@@ -128,7 +128,6 @@ internal data class SettingsScreenState(
     val wallhavenProviderEnabled: Boolean,
     val wikimediaProviderEnabled: Boolean,
     val bingProviderEnabled: Boolean,
-    val redditProviderEnabled: Boolean,
     val pexelsProviderEnabled: Boolean,
     val pixabayProviderEnabled: Boolean,
     val providerSetup: ProviderSetup,
@@ -257,7 +256,6 @@ internal fun rememberSettingsScreenState(
     val wallhavenProviderEnabled by viewModel.wallhavenProviderEnabled.collectAsStateWithLifecycle()
     val wikimediaProviderEnabled by viewModel.wikimediaProviderEnabled.collectAsStateWithLifecycle()
     val bingProviderEnabled by viewModel.bingProviderEnabled.collectAsStateWithLifecycle()
-    val redditProviderEnabled by viewModel.redditProviderEnabled.collectAsStateWithLifecycle()
     val pexelsProviderEnabled by viewModel.pexelsProviderEnabled.collectAsStateWithLifecycle()
     val pixabayProviderEnabled by viewModel.pixabayProviderEnabled.collectAsStateWithLifecycle()
     val providerSetup by viewModel.providerSetup.collectAsStateWithLifecycle()
@@ -386,7 +384,6 @@ internal fun rememberSettingsScreenState(
         wallhavenProviderEnabled = wallhavenProviderEnabled,
         wikimediaProviderEnabled = wikimediaProviderEnabled,
         bingProviderEnabled = bingProviderEnabled,
-        redditProviderEnabled = redditProviderEnabled,
         pexelsProviderEnabled = pexelsProviderEnabled,
         pixabayProviderEnabled = pixabayProviderEnabled,
         providerSetup = providerSetup,

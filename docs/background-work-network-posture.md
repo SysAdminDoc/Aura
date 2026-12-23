@@ -41,7 +41,7 @@ The 24-hour wallpaper pack follows the same rule for a slot that has to be fetch
 | Auto wallpaper rotation | `auto_wallpaper` | Not required by WorkManager; the worker checks before it fetches | A saved wallpaper applies on any network or none; fetches and downloads are blocked on metered when Wi-Fi-only is enabled | Settings reads active metered/Data Saver state |
 | Rotation catch-up | `auto_wallpaper_catch_up` | Connected by default; unmetered when Wi-Fi-only is enabled | User-selectable | Settings reads active metered/Data Saver state |
 | Automatic backup | `auto_backup` | Not required | No network used | Local SAF export is unaffected by Data Saver |
-| Daily wallpaper notification | `daily_wallpaper` | Connected | Allowed for Reddit metadata and thumbnail fetch | Settings reads active metered/Data Saver state |
+| Daily wallpaper notification | `daily_wallpaper` | Connected | Allowed for the daily picture's details and thumbnail | Settings reads active metered/Data Saver state |
 | Ringtone restoration | `ringtone_restoration` | Not required | No network used | Local URI restoration is unaffected by Data Saver |
 | Sound shuffle pool | `sound_shuffle_pool_$poolId` | Not required | No network used | Local pool members are unaffected by Data Saver |
 | Sound shuffle pool, Run now | `sound_shuffle_pool_${poolId}_now` | Not required | No network used | Local pool members are unaffected by Data Saver |

@@ -25,10 +25,6 @@ class ExternalAutomationRequestTest {
             AutomationRequest.Rotate("collection", target = WallpaperTarget.LOCK, collectionId = 12L),
             read("collection", COLLECTION to 12L, TARGET to "lock"),
         )
-        assertEquals(
-            AutomationRequest.Rotate("reddit_preset", redditPresetId = "wallpaper-popular"),
-            read("reddit_preset", PRESET to "wallpaper-popular"),
-        )
         assertEquals(AutomationRequest.Pause, read("pause"))
         assertEquals(AutomationRequest.Resume, read("resume"))
     }
@@ -64,23 +60,27 @@ class ExternalAutomationRequestTest {
         listOf<Any>(
             0L, -4L, 7.5f, true, "", "seven", "7 OR 1=1", "../7", "007", "99999999999999999999", "9".repeat(5_000), longArrayOf(7L),
         ).forEach { assertInvalid(read("collection", COLLECTION to it, expectProblem = true), it) }
-        listOf<Any>("", "a b", "r/wallpapers", "https://reddit.com/r/a", "a".repeat(65), 1.5, arrayListOf("a")).forEach {
-            assertInvalid(read("reddit_preset", PRESET to it, expectProblem = true), it)
-        }
         listOf<Any>("", "HOME", "home,lock", 1).forEach { assertInvalid(read("next", TARGET to it, expectProblem = true), it) }
     }
 
     @Test
     fun `a command takes its own extras and no others`() {
         assertInvalid(read("collection", expectProblem = true))
-        assertInvalid(read("reddit_preset", expectProblem = true))
         assertInvalid(read("next", COLLECTION to 7L, expectProblem = true))
-        assertInvalid(read("collection", COLLECTION to 7L, PRESET to "a", expectProblem = true))
+        assertInvalid(read("collection", COLLECTION to 7L, "com.freevibe.extra.ALBUM_ID" to "a", expectProblem = true))
         assertInvalid(read("pause", TARGET to "home", expectProblem = true))
         assertInvalid(read("NEXT", expectProblem = true))
         assertInvalid(read("", expectProblem = true))
         assertEquals("invalid_request", parse(bundleOf(VERSION to 1)).problem)
         assertEquals("invalid_request", parseAutomationRequest(Intent(TaskerActionReceiver.ACTION_AUTOMATION)).problem)
+    }
+
+    @Test
+    fun `picking a Reddit feed is a command Aura no longer has`() {
+        assertInvalid(read("reddit_preset", expectProblem = true))
+        assertInvalid(
+            read("reddit_preset", "com.freevibe.extra.REDDIT_PRESET_ID" to "wallpaper-popular", expectProblem = true),
+        )
     }
 
     @Test
@@ -118,6 +118,5 @@ class ExternalAutomationRequestTest {
         const val COMMAND = TaskerActionReceiver.EXTRA_COMMAND
         const val TARGET = TaskerActionReceiver.EXTRA_TARGET
         const val COLLECTION = TaskerActionReceiver.EXTRA_COLLECTION_ID
-        const val PRESET = TaskerActionReceiver.EXTRA_REDDIT_PRESET_ID
     }
 }

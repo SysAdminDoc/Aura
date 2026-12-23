@@ -304,7 +304,6 @@ fun SettingsScreen(
                 userStyles = userStyles,
                 wallpaperStyleLearningSignalCount = wallpaperStyleLearningSignalCount,
                 bingProviderEnabled = bingProviderEnabled,
-                redditProviderEnabled = redditProviderEnabled,
                 wallhavenProviderEnabled = wallhavenProviderEnabled,
                 pixabayUsable = pixabayUsable,
                 ownSourcesUsable = ownSourcesUsable,

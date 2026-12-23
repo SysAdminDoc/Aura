@@ -23,18 +23,15 @@ import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.DownloadEntity
 import com.freevibe.data.model.FavoriteEntity
 import com.freevibe.data.model.OwnSource
-import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.SearchResult
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperCollectionItemEntity
 import com.freevibe.data.model.WallpaperTarget
-import com.freevibe.data.model.presetsOf
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.repository.CollectionRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.OwnSourceRepository
 import com.freevibe.data.repository.PatternWallpaperRepository
-import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.RotationCandidateSet
 import com.freevibe.data.repository.RotationExclusionRepository
 import com.freevibe.data.repository.WALLPAPER_SOURCE_OWN
@@ -92,7 +89,6 @@ class AutoWallpaperWorkerPrefetchTest {
     private val collections = mockk<CollectionRepository>(relaxed = true)
     private val favorites = mockk<FavoritesRepository>(relaxed = true)
     private val downloads = mockk<DownloadDao>()
-    private val redditRepo = mockk<RedditRepository>()
     private val patterns = mockk<PatternWallpaperRepository>()
     private val ownSources = mockk<OwnSourceRepository>()
 
@@ -845,32 +841,6 @@ class AutoWallpaperWorkerPrefetchTest {
     }
 
     @Test
-    fun `an automation's Reddit preset is the feed that gets read`() = runBlocking {
-        val preset = prefs.redditFeedPresets.first().presetsOf(RedditFeedMediaType.WALLPAPER).last()
-        val picked = wallpaper("r1").copy(source = ContentSource.REDDIT)
-        coEvery { redditRepo.getMultiSubreddit(any(), preset) } returns
-            SearchResult(listOf(picked), totalCount = 1, currentPage = 1, hasMore = false)
-
-        val result = runWorker(workDataOf(AutoWallpaperWorker.REQUESTED_REDDIT_PRESET_KEY to preset.id))
-
-        assertEquals(ListenableWorker.Result.success(), result)
-        coVerify(exactly = 1) {
-            applier.applyByLocator(
-                picked.fullUrl, WallpaperTarget.BOTH, any(), any(), any(), any(), any(), any(), any(), any(),
-            )
-        }
-    }
-
-    @Test
-    fun `a Reddit preset that was deleted asks Reddit for nothing`() = runBlocking {
-        val result = runWorker(workDataOf(AutoWallpaperWorker.REQUESTED_REDDIT_PRESET_KEY to "gone"))
-
-        assertEquals(ListenableWorker.Result.failure(), result)
-        assertNothingApplied()
-        coVerify(exactly = 0) { redditRepo.getMultiSubreddit(any(), any()) }
-    }
-
-    @Test
     fun `a pause holds what runs on its own and nothing somebody asked for`() = runBlocking {
         ExternalAutomationGate.setRotationPaused(context, true)
         try {
@@ -962,7 +932,6 @@ class AutoWallpaperWorkerPrefetchTest {
                         prefetch = cache,
                         network = RotationNetworkGate { networkState },
                         downloadDao = downloads,
-                        redditRepo = redditRepo,
                         patterns = patterns,
                         ownSources = ownSources,
                     )

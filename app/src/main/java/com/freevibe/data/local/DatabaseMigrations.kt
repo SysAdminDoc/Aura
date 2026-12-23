@@ -334,6 +334,8 @@ object DatabaseMigrations {
     val MIGRATION_20_21 = object : Migration(20, 21) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE `wallpaper_cache` ADD COLUMN `license` TEXT NOT NULL DEFAULT ''")
+            // Reddit is no longer a source. Its feed pages go; favorites, collections and history stay.
+            db.execSQL("DELETE FROM `wallpaper_cache` WHERE `source` = 'REDDIT'")
             db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `uploaderName` TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `sourcePageUrl` TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE `wallpaper_history` ADD COLUMN `license` TEXT NOT NULL DEFAULT ''")

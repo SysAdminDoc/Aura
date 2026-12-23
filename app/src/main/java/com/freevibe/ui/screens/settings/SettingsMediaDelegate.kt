@@ -67,7 +67,6 @@ internal class SettingsMediaDelegate(
     val soundProfilesJson = prefs.soundProfilesJson.stateIn(scope, sharing, "")
     val wallpaperPackEnabled = prefs.wallpaperPackEnabled.stateIn(scope, sharing, false)
     val wallpaperPackJson = prefs.wallpaperPackJson.stateIn(scope, sharing, "")
-    val redditProviderEnabled = prefs.redditProviderEnabled.stateIn(scope, sharing, true)
     val preferredRes = prefs.preferredResolution.stateIn(scope, sharing, "")
     val userStyles = prefs.userStyles.stateIn(scope, sharing, "")
     val wallpaperStyleLearningSignalCount = prefs.wallpaperStyleLearningJson
@@ -213,7 +212,6 @@ internal class SettingsMediaDelegate(
         pickedFileGrants.releaseDroppedFromPack(before, json)
     }
 
-    fun setRedditProviderEnabled(enabled: Boolean) = scope.launch { prefs.setRedditProviderEnabled(enabled) }
     fun setPreferredRes(resolution: String) = scope.launch { prefs.setPreferredResolution(resolution) }
     fun setUserStyles(styles: String) = scope.launch { prefs.setUserStyles(styles) }
     fun resetWallpaperStyleLearning() = scope.launch { prefs.clearWallpaperStyleLearning() }

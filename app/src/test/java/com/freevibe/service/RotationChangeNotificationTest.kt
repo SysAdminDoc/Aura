@@ -91,7 +91,6 @@ class RotationChangeNotificationTest {
             prefetch = mockk(),
             network = RotationNetworkGate { networkState },
             downloadDao = downloads,
-            redditRepo = mockk(),
             patterns = mockk(),
             ownSources = mockk(),
         )

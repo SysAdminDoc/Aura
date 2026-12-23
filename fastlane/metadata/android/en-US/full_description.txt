@@ -1,9 +1,8 @@
 Aura is a free, open-source Android app for wallpapers, video wallpapers, ringtones, notification sounds, and alarm tones.
 
 Features:
-- Reddit-first wallpaper and video discovery from public mobile and motion communities
-- HD and 4K wallpaper browsing from Wallhaven, plus optional Pexels and Pixabay catalogs with your own key
-- Daily and community wallpaper picks from Bing, Wikimedia Commons, NASA APOD, and Lemmy
+- Featured pictures from Wikimedia Commons and HD and 4K wallpapers from Wallhaven, plus optional Pexels and Pixabay catalogs with your own key
+- Daily and community wallpaper picks from Bing, NASA APOD, and Lemmy
 - Twenty-five Aura Original ringtones, notifications, and alarms that work offline
 - Local wallpaper, video, GIF, ringtone, notification, and alarm imports
 - Video loop and crop editor with frame thumbnails and trim handles
@@ -22,10 +21,10 @@ Features:
 - Local DataStore preferences. No ads, no tracking, and no subscription
 
 Provider availability:
-- Wallpapers: Reddit first, followed by Wikimedia Commons, Wallhaven, Pexels, Pixabay, Bing Image of the Day, NASA APOD, Lemmy, Aura Community, Local device media, Aura patterns, Your own sources, AI-generated, and Open-Meteo.
-- Videos: Reddit first, followed by Pexels, Pixabay, and Local device media.
+- Wallpapers: Wikimedia Commons, Wallhaven, Pexels, Pixabay, Bing Image of the Day, NASA APOD, Lemmy, Aura Community, Local device media, Aura patterns, Your own sources, AI-generated, and Open-Meteo.
+- Videos: Pexels, Pixabay, and Local device media.
 - Sounds: Aura Originals, Aura Community, and Local device media.
-- Legacy attribution only: Lorem Picsum, Internet Archive, Freesound, Jamendo, Audius, ccMixter, Klipy, and SoundCloud. Aura keeps source details for older saved items and does not fetch new media from these providers.
+- Legacy attribution only: Reddit, Lorem Picsum, Internet Archive, Freesound, Jamendo, Audius, ccMixter, Klipy, and SoundCloud. Aura keeps source details for older saved items and does not fetch new media from these providers.
 
 Content licenses vary by source. Aura keeps source, creator, and license details when providers supply them. Optional provider keys stay on the device and aren't bundled into public releases.
 

@@ -10,14 +10,13 @@ sealed interface AutomationRequest {
     val command: String
 
     /**
-     * One wallpaper change. With no collection or preset it comes from the user's own rotation
+     * One wallpaper change. With no collection it comes from the user's own rotation
      * source, and with no [target] it goes to the user's own screens.
      */
     data class Rotate(
         override val command: String,
         val target: WallpaperTarget? = null,
         val collectionId: Long? = null,
-        val redditPresetId: String? = null,
     ) : AutomationRequest
 
     data object Pause : AutomationRequest {
@@ -31,7 +30,6 @@ sealed interface AutomationRequest {
     companion object {
         const val COMMAND_NEXT = "next"
         const val COMMAND_COLLECTION = "collection"
-        const val COMMAND_REDDIT_PRESET = "reddit_preset"
         const val COMMAND_PAUSE = "pause"
         const val COMMAND_RESUME = "resume"
     }
@@ -73,8 +71,6 @@ private fun parseVersioned(extras: Bundle): ParsedAutomationRequest {
         AutomationRequest.COMMAND_NEXT -> setOf(TaskerActionReceiver.EXTRA_TARGET)
         AutomationRequest.COMMAND_COLLECTION ->
             setOf(TaskerActionReceiver.EXTRA_TARGET, TaskerActionReceiver.EXTRA_COLLECTION_ID)
-        AutomationRequest.COMMAND_REDDIT_PRESET ->
-            setOf(TaskerActionReceiver.EXTRA_TARGET, TaskerActionReceiver.EXTRA_REDDIT_PRESET_ID)
         AutomationRequest.COMMAND_PAUSE, AutomationRequest.COMMAND_RESUME -> emptySet()
         else -> return malformed()
     }
@@ -97,13 +93,6 @@ private fun parseVersioned(extras: Bundle): ParsedAutomationRequest {
                     ?.toLongOrNull()
                     ?: return malformed(),
             )
-            AutomationRequest.COMMAND_REDDIT_PRESET -> AutomationRequest.Rotate(
-                command,
-                target,
-                redditPresetId = extras.word(TaskerActionReceiver.EXTRA_REDDIT_PRESET_ID)
-                    ?.takeIf { it.matches(PRESET_ID) }
-                    ?: return malformed(),
-            )
             AutomationRequest.COMMAND_PAUSE -> AutomationRequest.Pause
             else -> AutomationRequest.Resume
         },
@@ -122,7 +111,6 @@ private fun malformed() = ParsedAutomationRequest(null, ExternalAutomationGate.R
 
 private const val MAX_WORD_LENGTH = 64
 private val COLLECTION_ID = Regex("[1-9][0-9]{0,18}")
-private val PRESET_ID = Regex("[A-Za-z0-9_-]{1,64}")
 private val TARGETS = mapOf(
     "home" to WallpaperTarget.HOME,
     "lock" to WallpaperTarget.LOCK,

@@ -6,6 +6,7 @@ import com.freevibe.data.model.MEDIA_TYPE_SOUND
 import com.freevibe.data.model.MEDIA_TYPE_VIDEO
 import com.freevibe.data.model.MEDIA_TYPE_WALLPAPER
 import com.freevibe.data.model.normalizedVideoFavoriteLocator
+import com.freevibe.data.remote.isProviderHostAllowed
 import com.freevibe.data.remote.providerSourceForHost
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.URI
@@ -42,8 +43,8 @@ internal fun isAllowedImportedHttpsUrl(
 
 /**
  * True for an https address on a host that belongs to one of Aura's providers, and only while this
- * build can use that provider. The hosts come from the provider registry, the same list the network
- * layer checks requests against.
+ * build can use that provider, or the host still serves what people saved from a retired one. The
+ * hosts come from the provider registry, the same list the network layer checks requests against.
  *
  * Imported data that a background job fetches with nobody looking is held to this, so a backup
  * can't point the phone at a host of its author's choosing. The host is read the way the HTTP
@@ -55,7 +56,7 @@ internal fun isImportedProviderMediaUrl(
 ): Boolean {
     if (!isAllowedImportedHttpsUrl(url)) return false
     val host = url.orEmpty().trim().toHttpUrlOrNull()?.takeIf { it.isHttps }?.host ?: return false
-    return providerSourceForHost(host)?.let(isAvailable) ?: false
+    return providerSourceForHost(host) != null && isProviderHostAllowed(host, isAvailable)
 }
 
 internal fun normalizeImportedHttpsUrl(

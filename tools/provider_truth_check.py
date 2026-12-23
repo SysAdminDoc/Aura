@@ -42,6 +42,8 @@ ACTIONS = {
     "BUNDLE",
 }
 LEGACY_ACTIONS = {"VIEW_SAVED", "REMOVE_SAVED", "OPEN_SOURCE"}
+# What a retired source may still allow for an item the user already saved from it.
+SAVED_ITEM_ACTIONS = {"PREVIEW", "FAVORITE", "DOWNLOAD", "APPLY", "SHARE"}
 LEGACY_PRIORITY = 1_000
 RUNTIME_SURFACE_KEYS = (
     "buildChannel",
@@ -52,7 +54,6 @@ RUNTIME_SURFACE_KEYS = (
     "licensesMenu",
     "settingsMenu",
     "diagnostics",
-    "wallpaperFeed",
     "videoFeed",
     "soundFeed",
     "soundActions",
@@ -87,6 +88,7 @@ RUNTIME_SURFACE_MARKERS = {
     "networkGate": (
         "isProviderAvailableInCurrentArtifact",
         "providerSourceForHost",
+        "if (!isProviderHostAllowed(host, isAvailable))",
         "throw IOException",
     ),
     "networkWiring": ("addInterceptor(ProviderAvailabilityInterceptor())",),
@@ -96,10 +98,9 @@ RUNTIME_SURFACE_MARKERS = {
         "capabilitySummary",
         "ProviderLifecycle.LEGACY",
         "require(maxAutomaticPrefetch == 0)",
-        "require(maxBatchDownloadPerUserAction == 0)",
+        "require(maxBatchDownloadPerUserAction == 0 || savedMediaHostSuffixes.isNotEmpty())",
         'quotaSummary = "Legacy attribution only. $quotaDetail"',
     ),
-    "wallpaperFeed": ("mergeRedditFirstHomeResults",),
     "videoFeed": (
         "orderedCurrentProviderCapabilities",
         "currentProviderPriorityBonus",
@@ -143,8 +144,7 @@ RUNTIME_SURFACE_MARKERS = {
     "videoFeedRuntime": ("filterVideoMetadataForCurrentArtifact",),
     "videoPreviewTransport": (
         "ResolvingDataSource.Factory",
-        "isVideoPreviewHostAllowed",
-        "providerSourceForHost",
+        "isProviderHostAllowed",
     ),
     "youtubeRuntime": (
         "isYouTubeRuntimeAvailable()",
@@ -408,7 +408,7 @@ def _parse_runtime_registry(source: str) -> dict[str, dict[str, Any]]:
                 "id": source_match.group(1),
                 "mediaTypes": media,
                 "defaultPriority": {item: LEGACY_PRIORITY for item in media},
-                "permittedActions": LEGACY_ACTIONS,
+                "permittedActions": LEGACY_ACTIONS | set(re.findall(r"ProviderAction\.([A-Z_]+)", block)),
                 "lifecycle": "LEGACY",
                 "buildFlavors": {"FULL", "FOSS"},
                 "releaseChannels": {"GITHUB", "PLAY"},
@@ -568,13 +568,7 @@ def render_store_provider_block(manifest: dict[str, Any]) -> str:
             provider["displayName"]
             for provider in _available_providers(manifest, media, "FULL", "PLAY")
         ]
-        if names and names[0] == "Reddit":
-            value = "Reddit first"
-            if names[1:]:
-                value += f", followed by {_english_list(names[1:])}"
-        else:
-            value = _english_list(names)
-        lines.append(f"- {label}: {value}.")
+        lines.append(f"- {label}: {_english_list(names)}.")
     legacy = [
         provider["displayName"]
         for provider in manifest["providers"]
@@ -695,7 +689,7 @@ def _validate_runtime_surfaces(
     )
     _require_marker_order(
         video_transport,
-        ("ResolvingDataSource.Factory", "if (!isVideoPreviewHostAllowed(host))"),
+        ("ResolvingDataSource.Factory", "if (!isProviderHostAllowed(host))"),
         "video preview transport",
         errors,
     )
@@ -786,8 +780,6 @@ def validate_provider_truth(repo_root: Path, manifest_relative: str) -> dict[str
     errors: list[str] = []
     if len(ids) != len(set(ids)):
         errors.append("provider manifest contains duplicate ids")
-    if ids[0] != "REDDIT":
-        errors.append("Reddit must be the first provider in the public catalog")
 
     surface_texts: dict[str, str] = {}
     for key in RUNTIME_SURFACE_KEYS:
@@ -852,20 +844,14 @@ def validate_provider_truth(repo_root: Path, manifest_relative: str) -> dict[str
                 errors.append(f"legacy provider {identifier} must be offline")
             if normalized_provider["enabledByDefault"]:
                 errors.append(f"legacy provider {identifier} must default off")
-            if normalized_provider["permittedActions"] != LEGACY_ACTIONS:
-                errors.append(f"legacy provider {identifier} permits more than saved-item attribution actions")
+            legacy_actions = normalized_provider["permittedActions"]
+            if not LEGACY_ACTIONS <= legacy_actions <= LEGACY_ACTIONS | SAVED_ITEM_ACTIONS:
+                errors.append(f"legacy provider {identifier} permits more than saved-item actions")
             if not provider["publicSummary"].startswith("Legacy attribution only"):
                 errors.append(f"legacy provider {identifier} publicSummary must say 'Legacy attribution only'")
         if normalized_provider["credentialNeed"] == "REQUIRED_KEY" and normalized_provider["enabledByDefault"]:
             errors.append(f"credential-gated provider {identifier} cannot default on")
 
-    for build in BUILD_FLAVORS:
-        for channel in CHANNELS:
-            for media in ("WALLPAPER", "VIDEO"):
-                ordered = _available_providers(manifest, media, build, channel)
-                reddit = next((item for item in ordered if item["id"] == "REDDIT"), None)
-                if reddit is not None and ordered[0]["id"] != "REDDIT":
-                    errors.append(f"Reddit is not first for {build}/{channel}/{media}")
     github_sounds = _available_providers(manifest, "SOUND", "FULL", "GITHUB")
     if not github_sounds or github_sounds[0]["id"] != "YOUTUBE":
         errors.append("YouTube must remain the first GitHub sound provider")

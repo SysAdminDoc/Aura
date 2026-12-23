@@ -54,8 +54,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImageContent
 import com.freevibe.R
 import com.freevibe.data.model.FavoriteEntity
-import com.freevibe.data.model.RedditFeedMediaType
-import com.freevibe.ui.screens.reddit.RedditFeedPresetChip
 import com.freevibe.data.model.VideoProviderPolicyLinks
 import com.freevibe.data.model.FitCanvasMode
 import com.freevibe.data.model.FitCanvasStyle
@@ -129,7 +127,7 @@ data class VideoWallpaperItem(
     val duration: Long = 0,
     val uploaderName: String = "",
     val videoId: String = "",
-    val popularity: Long = 0, // Views (YouTube), upvotes (Reddit), or 0 (Pexels)
+    val popularity: Long = 0, // Views (YouTube, Pixabay), or 0 (Pexels)
     val videoWidth: Int = 0,
     val videoHeight: Int = 0,
     val videoRotationDegrees: Int = 0,
@@ -154,8 +152,6 @@ data class VideoWallpapersState(
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val isRefreshing: Boolean = false,
-    /** The feed is empty only because Reddit's one request a minute was already used. */
-    val redditWaiting: Boolean = false,
     val isApplying: String? = null,
     /** Videos whose Download is still running. */
     val downloadingIds: Set<String> = emptySet(),
@@ -164,8 +160,6 @@ data class VideoWallpapersState(
     val pexelsPage: Int = 1,
     val pixabayPage: Int = 1,
     val ytQueryIndex: Int = 0,
-    val redditSubIndex: Int = 0,
-    val redditAfters: Map<String, String?> = emptyMap(),
     val hasMore: Boolean = true,
     val emptyLoadCount: Int = 0,
     val orientation: OrientationFilter = OrientationFilter.PORTRAIT,
@@ -585,8 +579,6 @@ fun VideoWallpapersScreen(
                 )
                 Spacer(Modifier.height(4.dp))
             }
-            // The Reddit part of this feed comes from the active video preset. Switching starts the feed over.
-            RedditFeedPresetChip(mediaType = RedditFeedMediaType.VIDEO, onFeedChanged = viewModel::refresh)
         }
 
         if (state.degradedSources.isNotEmpty()) {
@@ -628,14 +620,6 @@ fun VideoWallpapersScreen(
                                 stringResource(R.string.video_wp_loading_title),
                                 modifier = Modifier.politeAnnouncement(),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (state.redditWaiting) {
-                            Text(
-                                stringResource(R.string.video_wp_reddit_waiting),
-                                modifier = Modifier.padding(horizontal = 8.dp).politeAnnouncement(),
-                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

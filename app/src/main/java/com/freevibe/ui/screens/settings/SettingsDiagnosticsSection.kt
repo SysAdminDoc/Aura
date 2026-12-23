@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freevibe.R
-import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.presetsOf
 import com.freevibe.service.BackgroundWorkDiagnostics
 import com.freevibe.service.CrashDiagnosticsSummary
@@ -41,7 +40,6 @@ import com.freevibe.service.ExternalAutomationDiagnostics
 import com.freevibe.service.LiveWallpaperActivity
 import com.freevibe.service.LiveWallpaperLivenessState
 import com.freevibe.service.SourceMetrics
-import com.freevibe.ui.screens.reddit.RedditFeedPresetsViewModel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -159,11 +157,7 @@ internal fun DiagnosticsSettingsSection(
                     ExternalAutomationDiagnosticsSummary(snapshot)
                     ExternalAutomationRecentCalls(snapshot.recentCalls)
                     val collections by viewModel.collections.collectAsStateWithLifecycle()
-                    val redditFeeds by hiltViewModel<RedditFeedPresetsViewModel>().store.collectAsStateWithLifecycle()
-                    ExternalAutomationIds(
-                        collections = collections,
-                        redditPresets = redditFeeds?.presetsOf(RedditFeedMediaType.WALLPAPER).orEmpty(),
-                    )
+                    ExternalAutomationIds(collections)
                     Text(
                         stringResource(R.string.settings_external_automation_public_contract),
                         style = MaterialTheme.typography.bodySmall,

@@ -21,7 +21,6 @@ import com.freevibe.data.repository.CommunityBlockRepository
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.OwnSourceRepository
-import com.freevibe.data.repository.RedditRepository
 import com.freevibe.data.repository.SearchHistoryRepository
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.WallpaperRepository
@@ -49,7 +48,6 @@ import com.freevibe.data.repository.HiddenItemLabel
 class WallpapersViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val wallpaperRepo: WallpaperRepository,
-    private val redditRepo: RedditRepository,
     private val favoritesRepo: FavoritesRepository,
     private val wallpaperApplier: WallpaperApplier,
     private val downloadManager: DownloadManager,
@@ -94,7 +92,6 @@ class WallpapersViewModel @Inject constructor(
     val staticFitCanvasMode = prefs.staticFitCanvasMode.stateIn(viewModelScope, SharingStarted.Eagerly, FitCanvasMode.AMOLED_BLACK.preferenceValue)
     val staticFitCanvasColor = prefs.staticFitCanvasColor.stateIn(viewModelScope, SharingStarted.Eagerly, DEFAULT_FIT_CANVAS_COLOR)
     val wallhavenProviderEnabled = prefs.wallhavenProviderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
-    val redditProviderEnabled = prefs.redditProviderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val pexelsProviderEnabled = prefs.pexelsProviderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val pixabayProviderEnabled = prefs.pixabayProviderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val communityProviderEnabled = prefs.communityProviderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, PreferencesManager.DEFAULT_COMMUNITY_PROVIDER_ENABLED)
@@ -120,7 +117,6 @@ class WallpapersViewModel @Inject constructor(
     internal val browse = WallpaperBrowseViewModel(
         context = context,
         wallpaperRepo = wallpaperRepo,
-        redditRepo = redditRepo,
         prefs = prefs,
         cacheManager = cacheManager,
         voteRepo = voteRepo,
@@ -128,7 +124,6 @@ class WallpapersViewModel @Inject constructor(
         ownSources = ownSources,
         sourceMetrics = sourceMetrics,
         wallhavenProviderEnabled = wallhavenProviderEnabled,
-        redditProviderEnabled = redditProviderEnabled,
         pexelsProviderEnabled = pexelsProviderEnabled,
         pixabayProviderEnabled = pixabayProviderEnabled,
         providerSetup = providerSetup,
@@ -248,7 +243,6 @@ class WallpapersViewModel @Inject constructor(
 
     fun selectTab(tab: WallpaperTab) {
         val targetTab = if (browse.isProviderDisabledTab(tab)) WallpaperTab.DISCOVER else tab
-        if (targetTab == WallpaperTab.REDDIT) redditRepo.resetPagination()
         searchActions.cancel()
         _state.update {
             it.copy(
@@ -294,8 +288,6 @@ class WallpapersViewModel @Inject constructor(
             )
         }
         viewModelScope.launch { searchHistoryRepo.addWallpaperSearch(query) }
-        // Repeating a search after paging through it would otherwise pick up at the furthest cursor.
-        redditRepo.resetPagination()
         browse.loadWallpapers()
     }
 
@@ -330,7 +322,6 @@ class WallpapersViewModel @Inject constructor(
         } else {
             _state.value.browseTab
         }
-        if (returnTab == WallpaperTab.REDDIT) redditRepo.resetPagination()
         searchActions.cancel()
         _state.update {
             it.copy(
@@ -358,9 +349,6 @@ class WallpapersViewModel @Inject constructor(
             return
         }
         _state.update { it.copy(isRefreshing = true, currentPage = 1, error = null, errorSource = null) }
-        if (tab == WallpaperTab.DISCOVER || tab == WallpaperTab.REDDIT || tab == WallpaperTab.SEARCH) {
-            redditRepo.resetPagination(forceRefresh = true)
-        }
         browse.loadWallpapers(isRefresh = true)
     }
 

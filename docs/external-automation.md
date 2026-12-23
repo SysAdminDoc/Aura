@@ -26,14 +26,12 @@ Everything newer goes through `com.freevibe.action.AUTOMATION`, which needs two 
 | --- | --- | --- |
 | `next` | `TARGET` | Applies the next wallpaper from the current rotation source |
 | `collection` | `COLLECTION_ID`, `TARGET` | Applies a wallpaper from one of your collections |
-| `reddit_preset` | `REDDIT_PRESET_ID`, `TARGET` | Applies a wallpaper from one of your saved Reddit feeds |
 | `pause` | none | Holds scheduled, unlock and screen-off rotations |
 | `resume` | none | Lets them run again |
 
 All extra names start with `com.freevibe.extra.`. `TARGET` is optional, and is `home`, `lock` or
-`both`. Without it the wallpaper goes to the screens rotation is set to. Collection and Reddit feed
-IDs are listed in Settings > Diagnostics > External automation. They stay the same when the
-collection or feed is renamed.
+`both`. Without it the wallpaper goes to the screens rotation is set to. Collection IDs are listed in
+Settings > Diagnostics > External automation. They stay the same when the collection is renamed.
 
 `com.freevibe.extra.CALLER_PACKAGE` is optional on every action. It's only a label for the log, since
 Android doesn't tell a receiver who really sent a broadcast.
@@ -75,8 +73,8 @@ nothing and shows up there too, not in the answer.
   the intent is refused whole. There's no way to pass in a link, a file path, an API key, a community
   action or a video to extract.
 - A pause ends when it's resumed by a call or in Settings, or when External automation is turned off.
-  While paused, the Quick Settings tile, Next on the rotation notification and a `next`, `collection`
-  or `reddit_preset` call still work.
+  While paused, the Quick Settings tile, Next on the rotation notification and a `next` or
+  `collection` call still work.
 - The last 20 calls, taken or not, are in Settings > Diagnostics > External automation. They stay on
   the phone.
 

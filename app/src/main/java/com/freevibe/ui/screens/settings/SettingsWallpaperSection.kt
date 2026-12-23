@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.ImageSearch
@@ -65,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.freevibe.R
-import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
 import com.freevibe.service.ExternalAutomationDiagnostics
 import com.freevibe.service.NotificationChannels
@@ -105,7 +103,6 @@ internal fun WallpaperRotationSettingsSection(
     userStyles: String,
     wallpaperStyleLearningSignalCount: Int,
     bingProviderEnabled: Boolean,
-    redditProviderEnabled: Boolean,
     wallhavenProviderEnabled: Boolean,
     /** Switched on and keyed; a switched-on Pixabay without a key loads nothing. */
     pixabayUsable: Boolean,
@@ -169,7 +166,6 @@ internal fun WallpaperRotationSettingsSection(
                 ),
                 onClick = { showSourcePicker = true },
             )
-            if (autoWpSource == "reddit") RedditRotationPresetPicker()
             SettingsItem(
                 icon = Icons.Default.Wallpaper,
                 title = stringResource(R.string.settings_wp_target_title),
@@ -447,18 +443,6 @@ internal fun WallpaperRotationSettingsSection(
                 onClick = viewModel::resetWallpaperStyleLearning,
             )
         }
-        SettingsToggle(
-            icon = Icons.Default.Forum,
-            title = stringResource(R.string.settings_wp_reddit_title),
-            subtitle = if (redditProviderEnabled) {
-                stringResource(R.string.settings_wp_reddit_on_subtitle)
-            } else {
-                stringResource(R.string.settings_wp_reddit_off_subtitle)
-            },
-            checked = redditProviderEnabled,
-            onCheckedChange = viewModel::setRedditProviderEnabled,
-        )
-        RedditFeedPresetManager(RedditFeedMediaType.WALLPAPER)
         SettingsToggle(
             icon = Icons.Default.ImageSearch,
             title = stringResource(R.string.settings_wp_bing_title),

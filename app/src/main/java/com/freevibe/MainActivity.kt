@@ -149,9 +149,9 @@ internal fun buildLaunchWallpaper(
             id = wallpaperId,
             source = sourceName
                 ?.let { name ->
-                    runCatching { ContentSource.valueOf(name) }.getOrDefault(ContentSource.REDDIT)
+                    runCatching { ContentSource.valueOf(name) }.getOrDefault(ContentSource.BING)
                 }
-                ?: ContentSource.REDDIT,
+                ?: ContentSource.BING,
             thumbnailUrl = normalizedThumb,
             fullUrl = fullUrl,
             width = width,

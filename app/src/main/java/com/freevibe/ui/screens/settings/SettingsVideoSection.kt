@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freevibe.R
-import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.service.VIDEO_PLAYBACK_SPEEDS
 import com.freevibe.service.VideoWallpaperService
 import com.freevibe.service.sanitizeVideoPlaybackSpeed
@@ -60,7 +59,6 @@ internal fun VideoSettingsSection(
             state = videoBatteryDashboard,
             modifier = Modifier.fillMaxWidth(),
         )
-        RedditFeedPresetManager(RedditFeedMediaType.VIDEO)
         SettingsToggle(
             icon = Icons.Default.BatteryChargingFull,
             title = stringResource(R.string.settings_video_battery_saver_title),

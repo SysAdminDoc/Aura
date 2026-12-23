@@ -11,7 +11,7 @@ fail when a `ContentSource` enum value lacks a disclosure row.
 | Bing Image of the Day | Active | Daily wallpapers | Provider-defined image use | Copyright text and source link | Cache daily metadata for freshness and continuity. |
 | Wikimedia Commons | Active | Featured pictures and the Picture of the Day | Public-domain or Creative Commons per file | Author, license, source page | Fills Discover without a key, with full provenance. Files Commons marks with restrictions are left out. |
 | Internet Archive | Legacy | Audio | Per-item archived license | Item URL, creator, license | Removed source; retained for legacy favorite compatibility. |
-| Reddit | Active | Wallpapers and video wallpapers | User-owned content under Reddit platform terms | Subreddit, author, permalink | Cache only browsing/user-save metadata and media. |
+| Reddit | Legacy | Saved wallpapers and videos | User-owned content under Reddit platform terms | Subreddit, author, permalink | No active feed. Saved items still open, apply, download and share with their credit. |
 | NASA | Active | APOD wallpapers | NASA media guidelines; some third-party restrictions | Credit line and source link | Use daily and historical Discover items with visible credit. |
 | Freesound | Legacy | Sounds from older saved records | Creative Commons per sound | Sound page, uploader, license | Preserve attribution for saved sounds. |
 | Jamendo | Legacy | Music | Provider-defined music licensing | Artist, track, license, source page | Legacy records only. |

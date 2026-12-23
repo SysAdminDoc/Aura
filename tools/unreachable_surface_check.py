@@ -35,7 +35,6 @@ IMPORTER_SOURCES = frozenset({
 # Setters allowed to have no user path, each with the reason it is still there.
 SETTER_WAIVERS = {
     "setRingtoneShuffleIntervalHours": "Legacy interval that the sound pool migration reads once. Only the migration tests write it.",
-    "setRedditFeedPresetsJson": "Backup restore puts the raw preset document back after a failed import. Users edit presets through updateRedditFeedPresets.",
 }
 
 SCREEN_OBJECT = re.compile(r"(?:data\s+)?object\s+(\w+)\s*:\s*Screen\(")

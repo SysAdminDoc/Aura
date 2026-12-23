@@ -89,7 +89,7 @@ class BackgroundWorkDiagnosticsReaderTest {
                 uniqueWorkName = DailyWallpaperWorker.WORK_NAME,
                 workInfoStatus = "ENQUEUED=1",
                 lastResult = "retry",
-                lastDeferralReason = "no eligible Reddit daily wallpaper was available",
+                lastDeferralReason = "no eligible Bing or Wallhaven daily wallpaper was available",
             ),
             network = BackgroundNetworkDiagnostics(
                 activeNetworkMetered = true,

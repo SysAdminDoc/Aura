@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Daily wallpaper notification. Uses Bing Daily first, then Wallhaven toplist
- * as a fallback so the worker is not coupled to retired Reddit JSON endpoints.
+ * as a fallback.
  *
  * Unlike [AutoWallpaperWorker], this work keeps its connected-network constraint
  * and has no saved-ahead path, on purpose. It never changes the wallpaper. It
@@ -170,7 +170,7 @@ class DailyWallpaperWorker @AssistedInject constructor(
                 .setInitialDelay(8, TimeUnit.HOURS)
                 // Match AutoWallpaperWorker / WeatherUpdateWorker: exponential backoff on retry.
                 // Default is 30s linear, which burns battery retrying transient network errors
-                // (Reddit 5xx, temporary DNS) at short intervals.
+                // (a server's 5xx, temporary DNS) at short intervals.
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
                 .build()
 

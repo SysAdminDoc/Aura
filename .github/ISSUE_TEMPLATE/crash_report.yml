@@ -80,7 +80,7 @@ body:
     id: feature-source
     attributes:
       label: Feature or source involved
-      description: "Which tab, provider, or media type? (e.g. Sounds > YouTube, Wallpapers > Reddit, Video crop)"
+      description: "Which tab, provider, or media type? (e.g. Sounds > YouTube, Wallpapers > Wallhaven, Video crop)"
     validations:
       required: false
   - type: textarea

@@ -88,23 +88,47 @@ class WallpaperRepositoryTest {
     }
 
     @Test
-    fun `warm discover cache prefers final reddit first home mix`() = runTest {
+    fun `the first screen comes from the saved Popular page, not the old Reddit mix`() = runTest {
         val cacheManager = mockk<WallpaperCacheManager>(relaxed = true)
-        val reddit = Wallpaper(
-            id = "reddit-home",
-            source = ContentSource.REDDIT,
-            thumbnailUrl = "https://i.redd.it/reddit-home.jpg",
-            fullUrl = "https://i.redd.it/reddit-home.jpg",
-            width = 1440,
-            height = 3200,
-        )
-        coEvery { cacheManager.getStaleCached("discover_home_v2_1") } returns listOf(reddit)
+        val saved = wallpaper("commons_1", ContentSource.WIKIMEDIA)
+        coEvery { cacheManager.getStaleCached("discover_home_v2_1") } returns listOf(wallpaper("rd_1", ContentSource.REDDIT))
+        coEvery { cacheManager.getStaleCached("discover_secondary_v2_1") } returns listOf(saved)
 
-        val cached = wallpaperRepository(cacheManager = cacheManager).getCachedDiscover(page = 1)
+        assertEquals(listOf(saved), wallpaperRepository(cacheManager = cacheManager).getCachedDiscover(page = 1))
+        coVerify(exactly = 0) { cacheManager.getStaleCached("discover_home_v2_1") }
+    }
 
-        assertEquals(listOf(ContentSource.REDDIT), cached?.map { it.source })
-        coVerify(exactly = 0) { cacheManager.getStaleCached("discover_secondary_v2_1") }
-        coVerify(exactly = 0) { cacheManager.getStaleCached("discover_1") }
+    @Test
+    fun `Popular says why when no source gave it anything`() = runTest {
+        val failure = runCatching { popularWith(wallhaven = { throw UnknownHostException("offline") }) }.exceptionOrNull()
+
+        assertTrue("$failure", failure is UnknownHostException)
+    }
+
+    @Test
+    fun `Popular keeps what one source found when the others fail`() = runTest {
+        val page = popularWith(wallhaven = { wallhavenResponse("base_wh") })
+
+        assertEquals(listOf(ContentSource.WALLHAVEN), page.items.map { it.source }.distinct())
+    }
+
+    /** A Popular page where Commons is unreachable, nothing is saved and Wallhaven does what's asked. */
+    private suspend fun popularWith(wallhaven: () -> WallhavenSearchResponse): SearchResult<Wallpaper> {
+        val wallhavenApi = mockk<WallhavenApi>()
+        coEvery {
+            wallhavenApi.search(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } answers { wallhaven() }
+        val commons = mockk<CommonsRepository>()
+        coEvery { commons.getPictures(any(), any()) } throws UnknownHostException("offline")
+        val cacheManager = mockk<WallpaperCacheManager>(relaxed = true)
+        coEvery { cacheManager.getStaleCached(any()) } returns null
+        coEvery { cacheManager.getCached(any(), any()) } returns null
+        return wallpaperRepository(
+            wallhavenApi = wallhavenApi,
+            commons = commons,
+            cacheManager = cacheManager,
+            bingProviderEnabled = false,
+        ).getDiscover(page = 1)
     }
 
     @Test
@@ -154,13 +178,13 @@ class WallpaperRepositoryTest {
         val merged = mergeDiscoverResults(
             results = listOf(
                 SearchResult(
-                    items = listOf(wallpaper("reddit_1", source = ContentSource.REDDIT)),
+                    items = listOf(wallpaper("lemmy_1", source = ContentSource.LEMMY)),
                     totalCount = -1,
                     currentPage = 1,
                     hasMore = false,
                 ),
                 SearchResult(
-                    items = listOf(wallpaper("reddit_2", source = ContentSource.REDDIT)),
+                    items = listOf(wallpaper("lemmy_2", source = ContentSource.LEMMY)),
                     totalCount = -1,
                     currentPage = 1,
                     hasMore = false,
@@ -526,7 +550,6 @@ class WallpaperRepositoryTest {
         every { prefs.providerSetup } returns flowOf(
             ProviderSetup(
                 enabled = mapOf(
-                    ContentSource.REDDIT to false,
                     ContentSource.WALLHAVEN to wallhavenProviderEnabled,
                     ContentSource.WIKIMEDIA to wikimediaProviderEnabled,
                     ContentSource.PEXELS to pexelsProviderEnabled,

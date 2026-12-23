@@ -1,6 +1,7 @@
 package com.freevibe.service
 
 import com.freevibe.data.model.ContentSource
+import com.freevibe.data.remote.isProviderHostAllowed
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,9 +28,9 @@ class VideoPreviewCacheTest {
     fun `preview transport blocks unavailable provider cdn hosts`() {
         val youtubeUnavailable: (ContentSource) -> Boolean = { it != ContentSource.YOUTUBE }
 
-        assertFalse(isVideoPreviewHostAllowed("rr1---sn.example.googlevideo.com", youtubeUnavailable))
-        assertFalse(isVideoPreviewHostAllowed("youtube.com", youtubeUnavailable))
-        assertTrue(isVideoPreviewHostAllowed("images.pexels.com", youtubeUnavailable))
-        assertTrue(isVideoPreviewHostAllowed("cdn.example.com", youtubeUnavailable))
+        assertFalse(isProviderHostAllowed("rr1---sn.example.googlevideo.com", youtubeUnavailable))
+        assertFalse(isProviderHostAllowed("youtube.com", youtubeUnavailable))
+        assertTrue(isProviderHostAllowed("images.pexels.com", youtubeUnavailable))
+        assertTrue(isProviderHostAllowed("cdn.example.com", youtubeUnavailable))
     }
 }

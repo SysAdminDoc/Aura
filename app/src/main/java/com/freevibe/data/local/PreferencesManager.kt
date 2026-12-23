@@ -2,6 +2,7 @@ package com.freevibe.data.local
 
 import android.content.Context
 import android.content.Intent
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
@@ -15,10 +16,7 @@ import com.freevibe.data.model.FitCanvasMode
 import com.freevibe.data.model.FitCanvasPreferences
 import com.freevibe.data.model.FitCanvasStyle
 import com.freevibe.data.model.OwnSource
-import com.freevibe.data.model.RedditFeedPresetStore
 import com.freevibe.data.model.WALLPAPER_PRESENTATION_FILL
-import com.freevibe.data.model.decodeRedditFeedPresetStore
-import com.freevibe.data.model.defaultRedditFeedPresetStore
 import com.freevibe.data.model.normalizeWallpaperPresentation
 import com.freevibe.data.model.parseOwnSources
 import com.freevibe.data.model.toOwnSourcesJson
@@ -59,7 +57,6 @@ import com.freevibe.service.WALLPAPER_POSITION_PREFS_NAME
 import com.freevibe.service.WallpaperClockOverlayMode
 import com.freevibe.service.WallpaperClockOverlayPosition
 import com.freevibe.service.withSoundVibrations
-import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,26 +69,37 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("freevibe_prefs")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "freevibe_prefs",
+    produceMigrations = { listOf(RetiredRedditSettings) },
+)
 
-private const val LEGACY_REDDIT_RSS_PAGE_PREFIX = "reddit_rss_page_v2_"
-internal const val MAX_REDDIT_RSS_PAGE_METADATA_ENTRIES = 64
-internal const val MAX_CONFIGURED_SUBREDDITS = 12
-internal const val DEFAULT_REDDIT_WALLPAPER_SUBREDDITS =
-    "iWallpaper,Amoledbackgrounds,MobileWallpaper,AnimePhoneWallpapers,phonewallpapers," +
-        "iphonewallpapers,mobilewallpapers,Verticalwallpapers,WQHD_Wallpaper,MinimalWallpaper,iphonexwallpapers"
-internal const val DEFAULT_REDDIT_VIDEO_SUBREDDITS =
-    "livewallpapers,Cinemagraphs,perfectloops,phonewallpapers,AnimatedPixelArt,LivingBackgrounds,wallpaperengine"
+/** Drops what Aura kept to read Reddit's feeds, and moves a rotation that drew from Reddit to Popular. */
+internal object RetiredRedditSettings : DataMigration<Preferences> {
+    private const val KEY_PREFIX = "reddit_"
+    private val ROTATION_SOURCES = listOf("auto_wp_source", "scheduler_source", "scheduler_day_source", "scheduler_night_source")
+        .map(::stringPreferencesKey)
+
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+        currentData.asMap().keys.any { it.name.startsWith(KEY_PREFIX) } ||
+            ROTATION_SOURCES.any { currentData[it] == "reddit" }
+
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        val kept = currentData.toMutablePreferences()
+        kept.asMap().keys.filter { it.name.startsWith(KEY_PREFIX) }.forEach { kept.remove(it) }
+        ROTATION_SOURCES.filter { kept[it] == "reddit" }.forEach { kept[it] = "discover" }
+        return kept.toPreferences()
+    }
+
+    override suspend fun cleanUp() = Unit
+}
+
 internal const val SCHEDULER_DAY_NIGHT_MODE_SINGLE = "single"
 internal const val SCHEDULER_DAY_NIGHT_MODE_CLOCK = "clock"
 internal const val SCHEDULER_DAY_NIGHT_MODE_SYSTEM_THEME = "system_theme"
-private val REDDIT_RSS_CURSOR_TOKEN = Regex("[a-zA-Z0-9]{1,64}")
-private val REDDIT_SUBREDDIT_NAME = Regex("[A-Za-z0-9_]{2,40}")
 private const val APP_PREFERENCES_NAME = "freevibe_app"
 private const val ONBOARDING_COMPLETE_KEY = "onboarding_complete"
 
@@ -108,91 +116,6 @@ data class VideoBatteryStatsSnapshot(
     val mediaType: String,
     val scaleMode: String,
 )
-
-internal data class RedditSubredditListValidation(
-    val subreddits: List<String>,
-    val invalidEntries: List<String>,
-    val exceedsLimit: Boolean,
-) {
-    val isValid: Boolean get() = invalidEntries.isEmpty() && !exceedsLimit
-    val normalized: String get() = subreddits.joinToString(",")
-}
-
-internal fun validateRedditSubredditList(raw: String): RedditSubredditListValidation {
-    val entries = raw
-        .split(Regex("[,\\r\\n]+"))
-        .map(String::trim)
-        .filter(String::isNotBlank)
-        .map { entry ->
-            if (entry.startsWith("r/", ignoreCase = true)) entry.drop(2) else entry
-        }
-    val invalidEntries = entries.filterNot(REDDIT_SUBREDDIT_NAME::matches).distinct()
-    val validEntries = entries
-        .filter(REDDIT_SUBREDDIT_NAME::matches)
-        .distinctBy { it.lowercase(java.util.Locale.ROOT) }
-    return RedditSubredditListValidation(
-        subreddits = validEntries.take(MAX_CONFIGURED_SUBREDDITS),
-        invalidEntries = invalidEntries,
-        exceedsLimit = validEntries.size > MAX_CONFIGURED_SUBREDDITS,
-    )
-}
-
-internal data class RedditRssPageMetadataEntry(
-    val feedHash: Int,
-    val requestToken: String,
-    val nextCursor: String,
-)
-
-internal fun decodeRedditRssPageMetadata(raw: String?): List<RedditRssPageMetadataEntry> = raw
-    .orEmpty()
-    .lineSequence()
-    .mapNotNull { line ->
-        val fields = line.split('\t')
-        if (fields.size != 3) return@mapNotNull null
-        val feedHash = fields[0].toIntOrNull() ?: return@mapNotNull null
-        val requestToken = fields[1].takeIf { it == "root" || REDDIT_RSS_CURSOR_TOKEN.matches(it) }
-            ?: return@mapNotNull null
-        val nextCursor = fields[2].takeIf {
-            it == "__END__" ||
-                (it.startsWith("t3_") && REDDIT_RSS_CURSOR_TOKEN.matches(it.removePrefix("t3_")))
-        } ?: return@mapNotNull null
-        RedditRssPageMetadataEntry(feedHash, requestToken, nextCursor)
-    }
-    .toList()
-    .takeLast(MAX_REDDIT_RSS_PAGE_METADATA_ENTRIES)
-
-internal fun updateRedditRssPageMetadata(
-    raw: String?,
-    feedHash: Int,
-    requestAfter: String?,
-    nextCursor: String,
-): String {
-    val requestToken = requestAfter
-        ?.removePrefix("t3_")
-        ?.takeIf(REDDIT_RSS_CURSOR_TOKEN::matches)
-        ?: "root"
-    val normalizedNextCursor = nextCursor.trim().takeIf {
-        it == "__END__" ||
-            (it.startsWith("t3_") && REDDIT_RSS_CURSOR_TOKEN.matches(it.removePrefix("t3_")))
-    } ?: return decodeRedditRssPageMetadata(raw).encodeRedditRssPageMetadata()
-    return decodeRedditRssPageMetadata(raw)
-        .filterNot { it.feedHash == feedHash && it.requestToken == requestToken }
-        .plus(RedditRssPageMetadataEntry(feedHash, requestToken, normalizedNextCursor))
-        .takeLast(MAX_REDDIT_RSS_PAGE_METADATA_ENTRIES)
-        .encodeRedditRssPageMetadata()
-}
-
-internal fun removeLegacyRedditRssPageMetadata(preferences: MutablePreferences): Int {
-    val legacyKeys = preferences.asMap().keys
-        .filter { it.name.startsWith(LEGACY_REDDIT_RSS_PAGE_PREFIX) }
-    legacyKeys.forEach { key -> preferences.remove(key) }
-    return legacyKeys.size
-}
-
-private fun List<RedditRssPageMetadataEntry>.encodeRedditRssPageMetadata(): String =
-    joinToString("\n") { entry ->
-        "${entry.feedHash}\t${entry.requestToken}\t${entry.nextCursor}"
-    }
 
 @Singleton
 class PreferencesManager @Inject constructor(
@@ -244,8 +167,6 @@ class PreferencesManager @Inject constructor(
 
     private val dataStore = context.dataStore
     private val providerCredentialStore = ProviderCredentialStore(context)
-    private val redditRssMetadataMigrationMutex = Mutex()
-    @Volatile private var redditRssMetadataMigrated = false
     private val providerCredentialRevision = MutableStateFlow(0)
     private val providerCredentialStatusLock = Any()
     private val temporarilyUnavailableCredentialKeys = mutableSetOf<String>()
@@ -277,8 +198,8 @@ class PreferencesManager @Inject constructor(
         DEFAULT_GENERATED_CONTENT_PROVIDER_ENABLED,
     )
     val generatedContentDisclosureAccepted: Flow<Boolean> = get(Keys.GENERATED_CONTENT_DISCLOSURE_ACCEPTED, false)
-    // Reddit and Wikimedia Commons fill a fresh install's feeds. Wallhaven, Bing, Pexels, and Pixabay
-    // remain user choices in Settings; public release builds do not embed Pexels or Pixabay keys.
+    // What's on by default comes from the provider registry. Public release builds don't embed Pexels or
+    // Pixabay keys.
     val wallhavenProviderEnabled: Flow<Boolean> = get(
         Keys.WALLHAVEN_PROVIDER_ENABLED,
         providerCapability(ContentSource.WALLHAVEN).enabledByDefault,
@@ -364,9 +285,8 @@ class PreferencesManager @Inject constructor(
 
     val autoWallpaperEnabled: Flow<Boolean> = get(Keys.AUTO_WP_ENABLED, false)
     val autoWallpaperInterval: Flow<Long> = get(Keys.AUTO_WP_INTERVAL, 12L)
-    // Default rotation source follows the default-enabled provider (Reddit, normalized to the
-    // Reddit-first discover feed) so auto-rotation isn't wired to a source that's off by default.
-    val autoWallpaperSource: Flow<String> = get(Keys.AUTO_WP_SOURCE, "reddit")
+    // Popular mixes whatever is switched on, so rotation never starts out on a source that's off.
+    val autoWallpaperSource: Flow<String> = get(Keys.AUTO_WP_SOURCE, "discover")
     val autoWallpaperTarget: Flow<String> = get(Keys.AUTO_WP_TARGET, "BOTH")
     val localWallpaperFolderUri: Flow<String> = get(Keys.LOCAL_WALLPAPER_FOLDER_URI, "")
     /** Hold rotation until the device is plugged in (battery-friendly). */
@@ -665,103 +585,6 @@ class PreferencesManager @Inject constructor(
     suspend fun setShowSketchy(show: Boolean) = set(Keys.SHOW_SKETCHY, show)
     suspend fun setPreferredResolution(res: String) = set(Keys.PREF_RESOLUTION, res)
 
-    // ── Reddit settings ───────────────────────────────────────────
-
-    val redditProviderEnabled: Flow<Boolean> = get(
-        Keys.REDDIT_PROVIDER_ENABLED,
-        providerCapability(ContentSource.REDDIT).enabledByDefault,
-    )
-
-    suspend fun setRedditProviderEnabled(enabled: Boolean) = set(Keys.REDDIT_PROVIDER_ENABLED, enabled)
-
-    // ── Reddit feed presets ───────────────────────────────────────
-
-    private val redditFeedPresetAdapter by lazy {
-        Moshi.Builder().build().adapter(RedditFeedPresetStore::class.java)
-    }
-
-    /** The saved presets as stored, blank until the first edit. Backups carry this as is. */
-    val redditFeedPresetsJson: Flow<String> = get(Keys.REDDIT_FEED_PRESETS, "")
-
-    /** Saved presets, or the defaults plus any subreddit list from before presets until the first edit. */
-    val redditFeedPresets: Flow<RedditFeedPresetStore> = dataStore.data
-        .catch { emit(emptyPreferences()) }
-        .map(::decodeRedditFeedPresets)
-        .distinctUntilChanged()
-
-    /** Applies [transform] to the current presets in one DataStore edit and returns what was saved. */
-    suspend fun updateRedditFeedPresets(
-        transform: (RedditFeedPresetStore) -> RedditFeedPresetStore,
-    ): RedditFeedPresetStore {
-        var saved: RedditFeedPresetStore? = null
-        dataStore.edit { values ->
-            val next = transform(decodeRedditFeedPresets(values)).normalized(redditFeedPresetDefaults(values))
-            values[Keys.REDDIT_FEED_PRESETS] = redditFeedPresetAdapter.toJson(next)
-            saved = next
-        }
-        return checkNotNull(saved)
-    }
-
-    suspend fun setRedditFeedPresetsJson(json: String) = set(Keys.REDDIT_FEED_PRESETS, json)
-
-    private fun decodeRedditFeedPresets(values: Preferences): RedditFeedPresetStore =
-        decodeRedditFeedPresetStore(redditFeedPresetAdapter, values[Keys.REDDIT_FEED_PRESETS], redditFeedPresetDefaults(values))
-
-    // The lists from before presets are only read now, to seed a custom preset.
-    private fun redditFeedPresetDefaults(values: Preferences): RedditFeedPresetStore = defaultRedditFeedPresetStore(
-        name = { context.getString(it) },
-        legacyWallpaperSubreddits = values[Keys.REDDIT_SUBS].orEmpty(),
-        legacyVideoSubreddits = values[Keys.REDDIT_VIDEO_SUBS].orEmpty(),
-    )
-
-    /**
-     * Persist Atom page metadata independently from usable wallpaper rows. The final raw Reddit
-     * entry can differ from the final accepted image, so the exact request cursor must own the
-     * exact next cursor (or terminal marker) across process restarts.
-     */
-    suspend fun getRedditRssNextCursor(feedHash: Int, requestAfter: String?): String =
-        afterRedditRssMetadataMigration {
-            val requestToken = requestAfter
-                ?.removePrefix("t3_")
-                ?.takeIf(REDDIT_RSS_CURSOR_TOKEN::matches)
-                ?: "root"
-            decodeRedditRssPageMetadata(get(Keys.REDDIT_RSS_PAGE_METADATA_V3, "").first())
-                .lastOrNull { it.feedHash == feedHash && it.requestToken == requestToken }
-                ?.nextCursor
-                .orEmpty()
-        }
-
-    suspend fun setRedditRssNextCursor(feedHash: Int, requestAfter: String?, nextCursor: String) {
-        afterRedditRssMetadataMigration {
-            dataStore.edit { preferences ->
-                preferences[Keys.REDDIT_RSS_PAGE_METADATA_V3] = updateRedditRssPageMetadata(
-                    raw = preferences[Keys.REDDIT_RSS_PAGE_METADATA_V3],
-                    feedHash = feedHash,
-                    requestAfter = requestAfter,
-                    nextCursor = nextCursor,
-                )
-            }
-        }
-    }
-
-    suspend fun getRedditRssNextAllowedAtMs(): Long =
-        get(Keys.REDDIT_RSS_NEXT_ALLOWED_AT_MS, 0L).first()
-
-    suspend fun setRedditRssNextAllowedAtMs(timestampMs: Long) =
-        set(Keys.REDDIT_RSS_NEXT_ALLOWED_AT_MS, timestampMs.coerceAtLeast(0L))
-
-    private suspend fun <T> afterRedditRssMetadataMigration(block: suspend () -> T): T {
-        if (!redditRssMetadataMigrated) {
-            redditRssMetadataMigrationMutex.withLock {
-                if (!redditRssMetadataMigrated) {
-                    dataStore.edit(::removeLegacyRedditRssPageMetadata)
-                    redditRssMetadataMigrated = true
-                }
-            }
-        }
-        return block()
-    }
-
     // ── YouTube sound search ──────────────────────────────────────
 
     val ytSoundQueryRingtones: Flow<String> = get(Keys.YT_SOUND_RINGTONES, defaultRingtoneQuery())
@@ -837,14 +660,12 @@ class PreferencesManager @Inject constructor(
         combine(
             wallhavenProviderEnabled,
             bingProviderEnabled,
-            redditProviderEnabled,
             youtubeProviderEnabled,
             communityProviderEnabled,
-        ) { wallhaven, bing, reddit, youtube, community ->
+        ) { wallhaven, bing, youtube, community ->
             mapOf(
                 ContentSource.WALLHAVEN to wallhaven,
                 ContentSource.BING to bing,
-                ContentSource.REDDIT to reddit,
                 ContentSource.YOUTUBE to youtube,
                 ContentSource.COMMUNITY to community,
             )
@@ -1290,12 +1111,6 @@ class PreferencesManager @Inject constructor(
         val LAST_NIGHT_VARIANT_WP_TARGET = stringPreferencesKey("last_night_variant_wp_target")
         val LAST_NIGHT_VARIANT_WP_DARKEN_PERCENT = intPreferencesKey("last_night_variant_wp_darken_percent")
         val PREF_RESOLUTION = stringPreferencesKey("pref_resolution")
-        val REDDIT_SUBS = stringPreferencesKey("reddit_subreddits")
-        val REDDIT_VIDEO_SUBS = stringPreferencesKey("reddit_video_subreddits")
-        val REDDIT_FEED_PRESETS = stringPreferencesKey("reddit_feed_presets_v1")
-        val REDDIT_PROVIDER_ENABLED = booleanPreferencesKey("reddit_provider_enabled")
-        val REDDIT_RSS_NEXT_ALLOWED_AT_MS = longPreferencesKey("reddit_rss_next_allowed_at_ms")
-        val REDDIT_RSS_PAGE_METADATA_V3 = stringPreferencesKey("reddit_rss_page_metadata_v3")
         // YouTube sound search
         val YT_SOUND_RINGTONES = stringPreferencesKey("yt_sound_ringtones")
         val YT_SOUND_NOTIFICATIONS = stringPreferencesKey("yt_sound_notifications")

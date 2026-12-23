@@ -7,7 +7,6 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 const val PROVIDER_CACHE_TTL_DEFAULT_MS: Long = 6 * 60 * 60 * 1000L
-const val PROVIDER_CACHE_TTL_REDDIT_MS: Long = 2 * 60 * 60 * 1000L
 const val PROVIDER_CACHE_TTL_24H_MS: Long = 24 * 60 * 60 * 1000L
 const val PROVIDER_CACHE_TTL_PIXABAY_MS: Long = PROVIDER_CACHE_TTL_24H_MS
 const val PROVIDER_CACHE_TTL_BING_MS: Long = 4 * 60 * 60 * 1000L
@@ -25,6 +24,8 @@ data class ProviderNetworkPolicy(
     val mediaUrlTtlMs: Long? = null,
     val retryAfterHandling: RetryAfterHandling = RetryAfterHandling.NONE,
     val hostSuffixes: Set<String> = emptySet(),
+    /** For a retired source, the hosts that still serve what people saved from it. Part of [hostSuffixes]. */
+    val savedMediaHostSuffixes: Set<String> = emptySet(),
     val maxAutomaticPrefetch: Int = 0,
     val maxBatchDownloadPerUserAction: Int = Int.MAX_VALUE,
     val timeoutPolicy: String,
@@ -39,6 +40,9 @@ data class ProviderNetworkPolicy(
         require(maxBatchDownloadPerUserAction >= 0) {
             "${source.name} maxBatchDownloadPerUserAction must be non-negative"
         }
+        require(hostSuffixes.containsAll(savedMediaHostSuffixes)) {
+            "${source.name} saved media hosts must be among its own hosts"
+        }
         require(timeoutPolicy.isNotBlank()) { "${source.name} timeoutPolicy must not be blank" }
         require(backoffPolicy.isNotBlank()) { "${source.name} backoffPolicy must not be blank" }
         require(cacheFallbackPolicy.isNotBlank()) { "${source.name} cacheFallbackPolicy must not be blank" }
@@ -50,7 +54,9 @@ data class ProviderNetworkPolicy(
                 "${source.name} legacy source cannot advertise retry handling"
             }
             require(maxAutomaticPrefetch == 0) { "${source.name} legacy source cannot prefetch" }
-            require(maxBatchDownloadPerUserAction == 0) { "${source.name} legacy source cannot download batches" }
+            require(maxBatchDownloadPerUserAction == 0 || savedMediaHostSuffixes.isNotEmpty()) {
+                "${source.name} legacy source cannot download batches without a host for its saved media"
+            }
             require(timeoutPolicy == "inactive source") { "${source.name} legacy source must use the inactive timeout policy" }
             require(backoffPolicy == "none") { "${source.name} legacy source cannot advertise backoff" }
             require(cacheFallbackPolicy == "saved legacy records only") {
@@ -159,17 +165,13 @@ val providerNetworkPolicies = listOf(
         hostSuffixes = setOf("archive.org"),
         quotaDetail = "Retained Internet Archive records are user-saved only.",
     ),
-    ProviderNetworkPolicy(
+    legacyProviderNetworkPolicy(
         source = ContentSource.REDDIT,
-        requestCacheTtlMs = PROVIDER_CACHE_TTL_REDDIT_MS,
-        // Reddit serves post pictures and video from redd.it, not from reddit.com.
+        // Pictures and videos people saved come from redd.it. Nothing asks reddit.com any more.
         hostSuffixes = setOf("reddit.com", "redd.it"),
+        savedMediaHostSuffixes = setOf("redd.it"),
         maxBatchDownloadPerUserAction = 10,
-        timeoutPolicy = "OkHttp connect/read/write timeouts",
-        backoffPolicy = "one cursor-paged combined RSS request at a time with a 60-second process cooldown",
-        cacheFallbackPolicy = "two-hour Room cache with stale fallback",
-        disabledBehavior = "provider toggle blocks tab access",
-        quotaSummary = "Public Atom/RSS only; anonymous after-cursor pagination with no OAuth client ID or credential impersonation.",
+        quotaDetail = "A saved Reddit picture or video loads from redd.it when it's opened, applied or downloaded.",
     ),
     ProviderNetworkPolicy(
         source = ContentSource.NASA,
@@ -352,12 +354,15 @@ private fun legacyProviderNetworkPolicy(
     source: ContentSource,
     sourceAliases: Set<String> = emptySet(),
     hostSuffixes: Set<String> = emptySet(),
+    savedMediaHostSuffixes: Set<String> = emptySet(),
+    maxBatchDownloadPerUserAction: Int = 0,
     quotaDetail: String,
 ): ProviderNetworkPolicy = ProviderNetworkPolicy(
     source = source,
     sourceAliases = sourceAliases,
     hostSuffixes = hostSuffixes,
-    maxBatchDownloadPerUserAction = 0,
+    savedMediaHostSuffixes = savedMediaHostSuffixes,
+    maxBatchDownloadPerUserAction = maxBatchDownloadPerUserAction,
     timeoutPolicy = "inactive source",
     backoffPolicy = "none",
     cacheFallbackPolicy = "saved legacy records only",

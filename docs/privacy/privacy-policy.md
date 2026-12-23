@@ -129,10 +129,13 @@ sanitized before sharing and does not upload itself automatically.
 ## Third-Party Services
 
 Aura can fetch content or metadata from configured providers such as Wallhaven,
-Pexels, Pixabay, Reddit, YouTube tooling, Open-Meteo, Firebase, and optional
+Pexels, Pixabay, Wikimedia, YouTube tooling, Open-Meteo, Firebase, and optional
 Stability image generation. Provider usage depends on enabled features,
 provider switches, and user actions. When you search for wallpapers, the words
-you type go to each wallpaper source you have on, Reddit included.
+you type go to each wallpaper source you have on.
+
+Aura no longer reads anything new from Reddit. A picture or video you saved from
+it earlier still loads from Reddit's media servers when you open or apply it.
 
 If you add a picture server of your own, Aura asks the https address you typed
 and sends the login you entered to that server and nowhere else. Android 17 and

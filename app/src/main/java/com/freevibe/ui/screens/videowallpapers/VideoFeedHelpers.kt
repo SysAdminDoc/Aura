@@ -8,22 +8,15 @@ import com.freevibe.data.legal.currentProviderChannel
 import com.freevibe.data.legal.isProviderActionPermitted
 import com.freevibe.data.legal.isProviderActionPermittedIn
 import com.freevibe.data.model.ContentSource
-import com.freevibe.data.model.RedditFeedPreset
-import com.freevibe.data.model.accepts
-import com.freevibe.data.model.feedSignature
 import com.freevibe.data.remote.pixabay.PixabayVideo
-import com.freevibe.data.repository.RedditRssMediaEntry
 import com.freevibe.data.repository.YouTubeVideoMetadata
-import com.freevibe.data.repository.isWallpaperRequest
 import com.freevibe.data.repository.pixabayRateLimitBackoffMillis
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.Properties
-import okhttp3.HttpUrl.Companion.toHttpUrl
 
 internal const val PIXABAY_VIDEO_CACHE_TTL_MS = 24 * 60 * 60 * 1000L
-internal const val REDDIT_RSS_MOTION_CACHE_TTL_MS = 2 * 60 * 60 * 1000L
 internal const val MAX_CONSECUTIVE_EMPTY_VIDEO_LOADS = 4
 
 internal data class VideoLoadProgress(
@@ -46,8 +39,6 @@ internal data class PixabayVideoMetadataResult(
 internal data class CachedPixabayVideoMetadata(
     val result: PixabayVideoMetadataResult,
     val cachedAtMs: Long,
-    val nextAfter: String? = null,
-    val pageExhausted: Boolean? = null,
 )
 
 internal fun filterVideoMetadataForArtifact(
@@ -74,101 +65,7 @@ internal fun filterVideoMetadataForCurrentArtifact(
 internal fun canPreviewVideoInCurrentArtifact(item: VideoWallpaperItem): Boolean =
     isProviderActionPermitted(item.providerSource(), ProviderAction.PREVIEW)
 
-internal data class RedditMotionFeedGroup(
-    val key: String,
-    val subreddits: List<String>,
-    val sort: String = "new",
-    val timeWindow: String = "week",
-)
-
-internal data class RedditMotionFeedSelection(
-    val group: RedditMotionFeedGroup,
-    val after: String?,
-    val count: Int,
-    val nextSubIndex: Int,
-)
-
-/**
- * Splits [preset] into two-subreddit requests, so one busy subreddit can't bury the others. Each key
- * carries the whole preset, so cursors and cached pages never cross presets.
- */
-internal fun resolveRedditMotionFeedGroups(
-    preset: RedditFeedPreset,
-    showAdultContent: Boolean = false,
-): List<RedditMotionFeedGroup> {
-    val presetSignature = preset.feedSignature(showAdultContent)
-    return preset.subreddits.chunked(2).mapIndexed { index, group ->
-        val signature = "$presetSignature|${group.joinToString("+").lowercase(java.util.Locale.ROOT)}"
-        RedditMotionFeedGroup(
-            key = "group_${index}_${signature.hashCode()}",
-            subreddits = group,
-            sort = preset.sort,
-            timeWindow = preset.timeWindow,
-        )
-    }
-}
-
-internal fun redditAfterToken(rawId: String?): String? {
-    val postId = rawId
-        ?.removePrefix("rd_")
-        ?.removePrefix("t3_")
-        ?.trim()
-        ?.takeIf { it.matches(Regex("[A-Za-z0-9]+")) }
-        ?: return null
-    return "t3_$postId"
-}
-
-internal fun selectRedditMotionFeed(
-    groups: List<RedditMotionFeedGroup>,
-    startIndex: Int,
-    afters: Map<String, String?>,
-): RedditMotionFeedSelection? {
-    if (groups.isEmpty()) return null
-    val normalizedStart = startIndex.coerceAtLeast(0)
-    for (offset in groups.indices) {
-        val absoluteIndex = normalizedStart + offset
-        val group = groups[absoluteIndex % groups.size]
-        if (afters.containsKey(group.key) && afters[group.key] == null) continue
-        return RedditMotionFeedSelection(
-            group = group,
-            after = afters[group.key],
-            count = (absoluteIndex / groups.size) * 100,
-            nextSubIndex = absoluteIndex + 1,
-        )
-    }
-    return null
-}
-
-internal fun isRedditMotionPageExhausted(rawEntryCount: Int, nextAfter: String?): Boolean =
-    rawEntryCount < 100 || nextAfter == null
-
-internal fun redditRssMotionCacheKey(
-    group: RedditMotionFeedGroup,
-    after: String?,
-): String {
-    val cursor = after ?: "start"
-    return "reddit_rss_motion_v3_${group.key}_$cursor"
-}
-
-internal fun redditRssMotionUrl(
-    group: RedditMotionFeedGroup,
-    after: String?,
-    count: Int = if (after == null) 0 else 100,
-): String = "https://www.reddit.com/r/${group.subreddits.joinToString("+")}/${group.sort}.json"
-    .toHttpUrl()
-    .newBuilder()
-    .addQueryParameter("limit", "100")
-    .apply {
-        if (group.sort == "top") addQueryParameter("t", group.timeWindow)
-        after?.let {
-            addQueryParameter("count", count.coerceAtLeast(1).toString())
-            addQueryParameter("after", it)
-        }
-    }
-    .addQueryParameter("raw_json", "1")
-    .build()
-    .toString()
-
+/** The playlist behind a saved v.redd.it link. Reddit has no feed here any more, but saved clips still play. */
 internal fun redditPlayableMotionUrl(mediaUrl: String): String {
     val bareVideo = Regex(
         "^https://v\\.redd\\.it/([A-Za-z0-9]+)/?(?:\\?.*)?$",
@@ -178,29 +75,10 @@ internal fun redditPlayableMotionUrl(mediaUrl: String): String {
 }
 
 private val REDDIT_HOSTED_VIDEO = Regex("^https://v\\.redd\\.it/([A-Za-z0-9]+)(?:[/?].*)?$", RegexOption.IGNORE_CASE)
-private val DASH_DURATION = Regex("""mediaPresentationDuration\s*=\s*"P(?:\d+D)?T(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?""")
 
-/** The v.redd.it ID of a Reddit-hosted video. GIFs and other hosts have none, so their length stays unknown. */
+/** The v.redd.it ID of a Reddit-hosted video. GIFs and other hosts have none. */
 internal fun redditHostedVideoId(mediaUrl: String): String? =
     REDDIT_HOSTED_VIDEO.matchEntire(mediaUrl.trim())?.groupValues?.get(1)
-
-/** Whole seconds from a DASH manifest's mediaPresentationDuration, or null when it doesn't give one. */
-internal fun dashManifestDurationSeconds(manifest: String): Int? {
-    val (hours, minutes, seconds) = DASH_DURATION.find(manifest)?.destructured ?: return null
-    val total = (hours.toDoubleOrNull() ?: 0.0) * 3600 + (minutes.toDoubleOrNull() ?: 0.0) * 60 + (seconds.toDoubleOrNull() ?: 0.0)
-    return if (total > 0) total.toInt().coerceAtLeast(1) else null
-}
-
-/** The entries [preset] keeps. [lengths] holds seconds for clips whose length was read; the rest pass the minimum. */
-internal fun redditMotionEntriesFor(
-    entries: List<RedditRssMediaEntry>,
-    preset: RedditFeedPreset?,
-    showAdultContent: Boolean,
-    lengths: Map<String, Int> = emptyMap(),
-): List<RedditRssMediaEntry> = entries.filter { entry ->
-    !entry.isWallpaperRequest &&
-        preset?.accepts(entry.title, entry.width, entry.height, (lengths[entry.id] ?: 0).toLong(), showAdultContent, markedAdult = entry.isAdult) != false
-}
 
 internal fun isHlsMotionUrl(url: String): Boolean =
     url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
@@ -365,8 +243,6 @@ internal fun encodePixabayVideoCache(
 ): String {
     val properties = Properties()
     properties.setProperty("cachedAtMs", cached.cachedAtMs.toString())
-    cached.nextAfter?.let { properties.setProperty("nextAfter", it) }
-    cached.pageExhausted?.let { properties.setProperty("pageExhausted", it.toString()) }
     properties.setProperty("count", cached.result.items.size.toString())
     cached.result.items.forEachIndexed { index, item ->
         val prefix = "item.$index."
@@ -394,15 +270,13 @@ internal fun decodePixabayVideoCache(
     raw: String?,
     nowMs: Long,
     requireFresh: Boolean = true,
-    freshnessTtlMs: Long = PIXABAY_VIDEO_CACHE_TTL_MS,
 ): CachedPixabayVideoMetadata? {
     if (raw.isNullOrBlank()) return null
     return runCatching {
         val properties = Properties()
         properties.load(ByteArrayInputStream(raw.toByteArray(StandardCharsets.ISO_8859_1)))
         val cachedAtMs = properties.getProperty("cachedAtMs")?.toLongOrNull() ?: 0L
-        if (requireFresh && (cachedAtMs <= 0 || nowMs - cachedAtMs > freshnessTtlMs)) return null
-        val pageExhausted = properties.getProperty("pageExhausted")?.toBooleanStrictOrNull()
+        if (requireFresh && !isPixabayVideoCacheFresh(cachedAtMs, nowMs)) return null
         val count = properties.getProperty("count")?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         val items = mutableListOf<VideoWallpaperItem>()
         val urls = linkedMapOf<String, String>()
@@ -429,12 +303,10 @@ internal fun decodePixabayVideoCache(
             items += item
             urls[id] = streamUrl
         }
-        if (items.isEmpty() && pageExhausted == null) return null
+        if (items.isEmpty()) return null
         CachedPixabayVideoMetadata(
             result = PixabayVideoMetadataResult(items = items, streamUrls = urls),
             cachedAtMs = cachedAtMs,
-            nextAfter = properties.getProperty("nextAfter")?.takeIf { it.isNotBlank() },
-            pageExhausted = pageExhausted,
         )
     }.getOrNull()
 }

@@ -288,9 +288,6 @@ internal fun backgroundWorkActionHint(
     if (reason.contains("no eligible bing or wallhaven")) {
         return uiText(R.string.settings_diag_hint_no_daily)
     }
-    if (reason.contains("no eligible reddit")) {
-        return uiText(R.string.settings_diag_hint_no_reddit)
-    }
     if (reason.contains("hash") || reason.contains("bundle")) {
         return uiText(R.string.settings_diag_hint_originals)
     }

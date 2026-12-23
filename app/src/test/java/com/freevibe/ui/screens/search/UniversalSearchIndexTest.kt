@@ -19,9 +19,8 @@ class UniversalSearchIndexTest {
                 ContentSource.WALLHAVEN to false,
                 ContentSource.PEXELS to true,
                 ContentSource.PIXABAY to true,
-                ContentSource.WIKIMEDIA to false,
-                ContentSource.REDDIT to true,
-                ContentSource.YOUTUBE to false,
+                ContentSource.WIKIMEDIA to true,
+                ContentSource.YOUTUBE to true,
                 ContentSource.COMMUNITY to true,
             ),
             keyed = emptySet(),
@@ -30,20 +29,20 @@ class UniversalSearchIndexTest {
             buildProviderActions("neon", online, setup, ProviderBuild.FULL, ProviderChannel.GITHUB).associateBy { it.section }
 
         val online = cards(online = true)
-        assertEquals("Reddit answers without a key", listOf(ContentSource.REDDIT), online.getValue(UniversalProviderSection.WALLPAPERS).sources)
+        assertEquals("Wikimedia Commons answers without a key", listOf(ContentSource.WIKIMEDIA), online.getValue(UniversalProviderSection.WALLPAPERS).sources)
         assertEquals(null, online.getValue(UniversalProviderSection.WALLPAPERS).disabledReason)
         assertEquals(
             UniversalProviderDisabledReason.NEEDS_KEY,
             buildProviderActions(
                 "neon",
                 true,
-                setup.copy(enabled = setup.enabled + (ContentSource.REDDIT to false)),
+                setup.copy(enabled = setup.enabled + (ContentSource.WIKIMEDIA to false)),
                 ProviderBuild.FULL,
                 ProviderChannel.GITHUB,
             ).first { it.section == UniversalProviderSection.WALLPAPERS }.disabledReason,
         )
-        assertEquals(listOf(ContentSource.REDDIT), online.getValue(UniversalProviderSection.VIDEOS).sources)
-        assertEquals(listOf(ContentSource.BUNDLED), online.getValue(UniversalProviderSection.SOUNDS).sources)
+        assertEquals(listOf(ContentSource.YOUTUBE), online.getValue(UniversalProviderSection.VIDEOS).sources)
+        assertEquals(listOf(ContentSource.BUNDLED, ContentSource.YOUTUBE), online.getValue(UniversalProviderSection.SOUNDS).sources)
 
         val offline = cards(online = false)
         assertEquals(UniversalProviderDisabledReason.OFFLINE, offline.getValue(UniversalProviderSection.VIDEOS).disabledReason)

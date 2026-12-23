@@ -81,20 +81,20 @@
       ]
     },
     {
-      "id": "reddit-rss",
-      "hosts": ["www.reddit.com", "i.redd.it", "v.redd.it", "preview.redd.it", "external-preview.redd.it"],
+      "id": "reddit-saved-media",
+      "hosts": ["i.redd.it", "v.redd.it", "preview.redd.it", "external-preview.redd.it"],
       "schemes": ["https"],
-      "surface": "Reddit public JSON wallpaper/cinemagraph listings and returned media URLs",
+      "surface": "Pictures and videos the user saved from Reddit before Aura stopped reading it",
       "authLocation": "none",
-      "dataSent": "combined subreddit path, sort, page limit, anonymous after cursor, and the typed words of a wallpaper search; video search filtering remains on-device",
-      "mediaCached": "returned image URLs can be cached as wallpaper feed and offline media",
-      "rateLimitCachePolicy": "one combined cursor-paged request at a time, two-hour Room media cache, exact cursor-keyed page metadata, a persisted 60-second minimum cooldown with Retry-After support, and stale-cache fallback",
-      "fallbackBehavior": "provider can be disabled by user; cached and saved Reddit media remain available",
-      "killSwitch": "reddit_provider_enabled",
+      "dataSent": "the address of the saved picture or video",
+      "mediaCached": "saved pictures and videos use the image and preview caches, and downloads stay on the phone",
+      "rateLimitCachePolicy": "asked only when a saved item is shown, applied, rotated to or downloaded; at most 10 files in one batch download",
+      "fallbackBehavior": "a file Reddit no longer serves fails to load and its saved details stay; requests to reddit.com are refused",
+      "killSwitch": "none; removing the saved item ends its requests",
       "releaseOwner": "maintainer",
       "sourceFiles": [
-        "app/src/main/java/com/freevibe/data/repository/RedditListingParser.kt",
-        "app/src/main/java/com/freevibe/data/repository/RedditRepository.kt"
+        "app/src/main/java/com/freevibe/data/model/ProviderNetworkPolicy.kt",
+        "app/src/main/java/com/freevibe/data/remote/ProviderAvailabilityInterceptor.kt"
       ]
     },
     {

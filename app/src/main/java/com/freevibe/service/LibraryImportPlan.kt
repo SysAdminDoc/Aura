@@ -86,8 +86,6 @@ data class LibraryImportPlan(
     val soundProfilesJson: String = "",
     val soundShufflePoolsJson: String = "",
     val fitCanvasPreferences: FitCanvasPreferences? = null,
-    /** Reddit feed presets, already checked and re-encoded. Blank when the backup has none. */
-    val redditFeedPresetsJson: String = "",
     /**
      * Contact ringtones to try, one per contact. They aren't counted in [writeCount]: whether each
      * contact and sound exists on this phone is only known once the restore tries it.
@@ -105,8 +103,7 @@ data class LibraryImportPlan(
             (if (wallpaperPackJson.isNotBlank()) 1 else 0) +
             (if (soundProfilesJson.isNotBlank()) 1 else 0) +
             (if (soundShufflePoolsJson.isNotBlank()) 1 else 0) +
-            (if (fitCanvasPreferences != null) 1 else 0) +
-            (if (redditFeedPresetsJson.isNotBlank()) 1 else 0)
+            (if (fitCanvasPreferences != null) 1 else 0)
 
     val skippedCount: Int
         get() = skipped.count { !it.reason.isFailure }

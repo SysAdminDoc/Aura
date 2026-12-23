@@ -103,14 +103,14 @@ val providerDisclosures = listOf(
     ProviderDisclosure(
         source = ContentSource.REDDIT,
         displayName = "Reddit",
-        content = "Wallpapers and video wallpapers",
-        status = ProviderStatus.ACTIVE,
+        content = "Legacy wallpaper and video attribution",
+        status = ProviderStatus.LEGACY,
         termsUrl = "https://www.redditinc.com/policies/data-api-terms",
         licenseSummary = "User-owned content under Reddit platform terms",
         attribution = "Preserve subreddit, author, and permalink on detail and saved records.",
-        cachePolicy = "Cache public listing metadata for two hours, honor cooldowns, and keep stale results available during provider errors.",
-        userActions = "Browse, search, favorite, download, apply, and share links with clear Reddit attribution.",
-        storeDisclosure = "Third-party community media from Reddit public JSON listings.",
+        cachePolicy = "No active feed; a saved item loads its own picture or video from redd.it when it's opened.",
+        userActions = "Existing saved items can be opened, downloaded, applied, and shared with their Reddit credit.",
+        storeDisclosure = "Legacy attribution only for wallpapers and videos saved from Reddit.",
     ),
     ProviderDisclosure(
         source = ContentSource.NASA,
@@ -377,10 +377,10 @@ val providerRuntimeControls = listOf(
     ),
     ProviderRuntimeControl(
         source = ContentSource.REDDIT,
-        surfaces = "Wallpaper Discover and search, Reddit wallpaper browsing, video browsing, and rotation.",
+        surfaces = "Legacy saved records only.",
         status = ProviderRuntimeControlStatus.COVERED,
-        currentControl = "Settings exposes a Reddit source switch shared by wallpaper, video, and rotation fetches.",
-        disabledBehavior = "New Reddit requests stop while cached and saved items keep attribution and unavailable-source states.",
+        currentControl = "Removed active feed.",
+        disabledBehavior = "Aura asks reddit.com for nothing; a saved item still loads its own picture or video from redd.it.",
         followUp = "None.",
     ),
     ProviderRuntimeControl(

@@ -87,6 +87,15 @@ class DatabaseMigration20To21Test {
         assertEquals(0, db.collectionDao().getCollectionItems(1).first().size)
     }
 
+    @Test
+    fun `a page saved from the Reddit feed goes and the other sources' pages stay`() {
+        val sources = db.openHelper.readableDatabase.query("SELECT source FROM wallpaper_cache").use { rows ->
+            buildList { while (rows.moveToNext()) add(rows.getString(0)) }
+        }
+
+        assertEquals(listOf("WALLHAVEN"), sources)
+    }
+
     private fun createVersion20(db: SQLiteDatabase) {
         val schema = File("schemas/com.freevibe.data.local.FreeVibeDatabase/20.json").readText()
         val database = JSONObject(schema).getJSONObject("database")
@@ -119,6 +128,13 @@ class DatabaseMigration20To21Test {
                 "INSERT INTO wallpaper_collection_items " +
                     "(collectionId, wallpaperId, thumbnailUrl, fullUrl, source, width, height, addedAt) " +
                     "VALUES (1, '$id', 't', 'f', '$source', 1080, 1920, 1700000005)",
+            )
+        }
+        listOf("REDDIT", "WALLHAVEN").forEach { source ->
+            db.execSQL(
+                "INSERT INTO wallpaper_cache (id, source, thumbnailUrl, fullUrl, width, height, category, tags, fileSize, " +
+                    "fileType, uploaderName, colors, sourcePageUrl, views, favorites, cacheKey, cachedAt) " +
+                    "VALUES ('feed', '$source', 't', 'f', 1080, 1920, '', '', 0, '', '', '', '', 0, 0, 'discover_home_v2_1', 5)",
             )
         }
         listOf("both" to 1_700_000_006L, "gone" to 1_700_000_007L).forEach { (id, at) ->

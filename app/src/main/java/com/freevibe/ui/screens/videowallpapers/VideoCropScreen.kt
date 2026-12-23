@@ -681,7 +681,7 @@ private fun extractTimelineFrames(
 }
 
 /**
- * The file a crop reads from. A Reddit HLS URL is a playlist, not a video, so its segments get
+ * The file a crop reads from. An HLS URL is a playlist, not a video, so its segments get
  * fetched into an MP4: copying the playlist's own bytes would leave the export nothing to read.
  */
 internal suspend fun stageCropInput(

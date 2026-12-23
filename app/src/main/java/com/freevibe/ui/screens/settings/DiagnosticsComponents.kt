@@ -42,7 +42,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.freevibe.R
 import com.freevibe.data.model.ContentSource
-import com.freevibe.data.model.RedditFeedPreset
 import com.freevibe.data.model.WallpaperCollectionEntity
 import com.freevibe.service.AutomationRequest
 import com.freevibe.service.ROTATION_HOLD_OFFLINE
@@ -198,7 +197,6 @@ internal fun externalAutomationActionLabel(action: String): String = when (actio
     "com.freevibe.action.SHUFFLE_NOW" -> stringResource(R.string.settings_external_automation_action_shuffle)
     AutomationRequest.COMMAND_NEXT -> stringResource(R.string.settings_external_automation_action_next)
     AutomationRequest.COMMAND_COLLECTION -> stringResource(R.string.settings_external_automation_action_collection)
-    AutomationRequest.COMMAND_REDDIT_PRESET -> stringResource(R.string.settings_external_automation_action_reddit_preset)
     AutomationRequest.COMMAND_PAUSE -> stringResource(R.string.settings_external_automation_action_pause)
     AutomationRequest.COMMAND_RESUME -> stringResource(R.string.settings_external_automation_action_resume)
     "" -> stringResource(R.string.settings_diag_none)
@@ -419,11 +417,8 @@ internal fun ExternalAutomationRecentCalls(calls: List<ExternalAutomationCall>) 
 
 /** The stable IDs a Tasker task needs. They're chosen by Aura and never change with the name. */
 @Composable
-internal fun ExternalAutomationIds(
-    collections: List<WallpaperCollectionEntity>,
-    redditPresets: List<RedditFeedPreset>,
-) {
-    if (collections.isEmpty() && redditPresets.isEmpty()) return
+internal fun ExternalAutomationIds(collections: List<WallpaperCollectionEntity>) {
+    if (collections.isEmpty()) return
     Text(
         stringResource(R.string.settings_external_automation_ids_title),
         style = MaterialTheme.typography.titleSmall,
@@ -433,12 +428,6 @@ internal fun ExternalAutomationIds(
             collections.forEach {
                 Text(
                     stringResource(R.string.settings_external_automation_id_collection, it.name, it.collectionId.toString()),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            redditPresets.forEach {
-                Text(
-                    stringResource(R.string.settings_external_automation_id_reddit, it.name, it.id),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

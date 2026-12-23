@@ -19,10 +19,11 @@ Living architecture overview for contributors. Internal working notes live in `C
 │   process-death survival: NX-4).                                   │
 ├────────────────────────────────────────────────────────────────────┤
 │  Repositories (data/repository/)                                   │
-│   One per active source: Wallhaven / Pexels / Pixabay / Bing /     │
-│   Reddit / YouTube / AI / Collection / Vote / Upload / Favorites / │
-│   CreatorProfile / SearchHistory / WallpaperUpload. Dormant source │
-│   repositories remain only for legacy record attribution.          │
+│   One per active source: Wallhaven / Commons / Pexels / Pixabay /  │
+│   Bing / YouTube / AI / OwnSource / Collection / Vote / Upload /   │
+│   Favorites / CreatorProfile / SearchHistory / WallpaperUpload.    │
+│   Dormant source repositories remain only for legacy record        │
+│   attribution.                                                     │
 │   Aggregator: WallpaperRepository.getDiscover() mixes feeds with   │
 │   per-source timeouts.                                             │
 ├────────────────────────────────────────────────────────────────────┤

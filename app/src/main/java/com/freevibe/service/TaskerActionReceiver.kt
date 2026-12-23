@@ -60,7 +60,6 @@ class TaskerActionReceiver : BroadcastReceiver() {
         const val EXTRA_COMMAND = "com.freevibe.extra.COMMAND"
         const val EXTRA_TARGET = "com.freevibe.extra.TARGET"
         const val EXTRA_COLLECTION_ID = "com.freevibe.extra.COLLECTION_ID"
-        const val EXTRA_REDDIT_PRESET_ID = "com.freevibe.extra.REDDIT_PRESET_ID"
 
         /** 0 is what a broadcast nobody answered comes back with, so Aura never uses it. */
         const val RESULT_ACCEPTED = 1

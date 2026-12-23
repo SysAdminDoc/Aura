@@ -403,7 +403,7 @@ private fun SoundProfileRow(
                 IconButton(onClick = { onMove(-1) }) {
                     Icon(
                         Icons.Default.KeyboardArrowUp,
-                        contentDescription = stringResource(R.string.reddit_presets_move_up),
+                        contentDescription = stringResource(R.string.sound_profiles_move_up),
                     )
                 }
             }
@@ -411,7 +411,7 @@ private fun SoundProfileRow(
                 IconButton(onClick = { onMove(1) }) {
                     Icon(
                         Icons.Default.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.reddit_presets_move_down),
+                        contentDescription = stringResource(R.string.sound_profiles_move_down),
                     )
                 }
             }
@@ -448,7 +448,7 @@ internal fun SoundProfileEditor(
         OutlinedTextField(
             value = draft.name,
             onValueChange = { onChange(draft.copy(name = it.take(MAX_PROFILE_NAME_LENGTH))) },
-            label = { Text(stringResource(R.string.reddit_preset_name_label)) },
+            label = { Text(stringResource(R.string.sound_profiles_name_label)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

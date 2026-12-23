@@ -385,8 +385,8 @@ private fun SettingsState() {
         ) {
             SettingsToggle(
                 icon = Icons.Default.CloudOff,
-                title = stringResource(R.string.settings_wp_reddit_title),
-                subtitle = stringResource(R.string.settings_wp_reddit_off_subtitle),
+                title = stringResource(R.string.settings_wp_bing_title),
+                subtitle = stringResource(R.string.settings_wp_bing_off_subtitle),
                 checked = false,
                 onCheckedChange = {},
             )
@@ -617,9 +617,9 @@ private fun RotationExclusionsManagerState() {
         RotationExclusionsManagerDialog(
             exclusions = listOf(
                 RotationExclusionEntity(
-                    stableId = "WALLPAPER::REDDIT::aurora-lake",
+                    stableId = "WALLPAPER::WIKIMEDIA::aurora-lake",
                     mediaType = ROTATION_MEDIA_WALLPAPER,
-                    source = "REDDIT",
+                    source = "WIKIMEDIA",
                     contentId = "aurora-lake",
                     title = stringResource(R.string.wallpapers_header_curated),
                     excludedAt = 1_789_070_400_000,
@@ -654,13 +654,13 @@ private fun DownloadsMediaCopiesState() {
         Text(stringResource(R.string.downloads_title), style = MaterialTheme.typography.headlineSmall)
         DownloadHistoryCard(
             download = DownloadEntity(
-                id = "video:reddit:aurora-loop",
-                source = "REDDIT",
+                id = "video:youtube:aurora-loop",
+                source = "YOUTUBE",
                 type = "VIDEO",
                 localPath = "/media_originals/aurora-loop.webm",
                 name = "Aurora over the mountains",
                 downloadedAt = 1_788_897_600_000,
-                provenanceUrl = "https://www.reddit.com/r/EarthPorn/",
+                provenanceUrl = "https://www.youtube.com/watch?v=aurora-loop",
                 originalSha256 = "original-sha256",
                 originalMimeType = "video/webm",
                 originalCodec = "AV1",

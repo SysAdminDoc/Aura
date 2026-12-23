@@ -206,7 +206,7 @@
     <string name="settings_weather_effects_subtitle">使用 Open-Meteo 获取大致位置；Aura 会存储四舍五入到两位小数的坐标，并在禁用时清除它们。</string>
     <string name="settings_external_automation_title">外部自动化</string>
     <string name="settings_external_automation_dialog_body">在启用此开关之前，Tasker、MacroDroid、adb 和 Termux 广播会被忽略。已接受的广播限制为每 %1$s 一次轮换。</string>
-    <string name="settings_external_automation_public_contract">公共操作：com.freevibe.action.AUTOMATION（版本 1，加一个命令：next、collection、reddit_preset、pause 或 resume）、com.freevibe.action.ROTATE_NOW 和 com.freevibe.action.SHUFFLE_NOW。可选的诊断附加信息：com.freevibe.extra.CALLER_PACKAGE。Aura 的 GitHub 页面上的自动化指南给出了每个命令的示例。</string>
+    <string name="settings_external_automation_public_contract">公共操作：com.freevibe.action.AUTOMATION（版本 1，加一个命令：next、collection、pause 或 resume）、com.freevibe.action.ROTATE_NOW 和 com.freevibe.action.SHUFFLE_NOW。可选的诊断附加信息：com.freevibe.extra.CALLER_PACKAGE。Aura 的 GitHub 页面上的自动化指南给出了每个命令的示例。</string>
     <string name="settings_external_automation_last_accepted">上次接受：%1$s</string>
     <string name="settings_external_automation_last_rejected">上次拒绝：%1$s（%2$s）</string>
     <!-- External automation subtitle formatters -->
@@ -224,7 +224,6 @@
     <string name="settings_external_automation_action_shuffle">随机</string>
     <string name="settings_external_automation_action_next">下一张壁纸</string>
     <string name="settings_external_automation_action_collection">来自收藏集</string>
-    <string name="settings_external_automation_action_reddit_preset">来自 Reddit 订阅源</string>
     <string name="settings_external_automation_action_pause">暂停</string>
     <string name="settings_external_automation_action_resume">恢复</string>
     <string name="settings_external_automation_action_unsupported">不支持</string>
@@ -235,7 +234,6 @@
     <string name="settings_external_automation_recent_line">%1$s：%2$s，%3$s。调用方：%4$s</string>
     <string name="settings_external_automation_ids_title">自动化可以使用的 ID</string>
     <string name="settings_external_automation_id_collection">收藏集“%1$s”：%2$s</string>
-    <string name="settings_external_automation_id_reddit">Reddit 订阅源“%1$s”：%2$s</string>
     <string name="settings_external_automation_paused_title">轮换已暂停</string>
     <string name="settings_external_automation_paused_subtitle">由自动化暂停。点按即可重新开始。</string>
     <string name="settings_external_automation_resumed">轮换已重新开始。</string>
@@ -1089,7 +1087,6 @@
     <string name="video_wp_degraded_refresh">刷新</string>
     <string name="video_wp_degraded_gallery">使用图库</string>
     <string name="video_wp_loading_title">正在查找动态壁纸</string>
-    <string name="video_wp_reddit_waiting">Reddit 每分钟只接受一次请求，视频很快就会显示。</string>
     <string name="video_wp_loading_description">Aura 正在检查来源，寻找适合竖屏的片段和电池友好的播放提示。</string>
     <string name="video_wp_error_title">视频源未响应</string>
     <string name="video_wp_error_description">Aura 无法加载动态壁纸候选。请重试或从图库中选择一个片段。</string>
@@ -1116,7 +1113,7 @@
     <string name="video_wp_technical_dimensions">%1$d × %2$d · %3$s</string>
     <string name="video_wp_youtube_disabled">YouTube 功能已在设置中禁用</string>
     <string name="video_wp_apply_failed">失败：%1$s</string>
-    <string name="video_wp_no_sources">没有可加载的视频来源。请在设置中开启 Reddit，或添加 Pixabay API 密钥。</string>
+    <string name="video_wp_no_sources">没有可加载的视频来源。请在设置中开启 YouTube，或添加 Pixabay API 密钥。</string>
     <string name="video_wp_by_creator">由 %1$s 提供</string>
     <string name="video_wp_confirm_presentation">呈现方式</string>
     <string name="video_wp_confirm_fit_landscape_letterbox">适应会保留完整的横向画面，并用所选样式填充画布。裁剪会创建竖屏版本。</string>
@@ -1174,7 +1171,6 @@
     <string name="settings_feedback_settings_unavailable">无法在此设备上打开 Android 设置。</string>
     <string name="settings_feedback_oem_battery_open_failed">无法在此设备上打开 %1$s 电池设置。</string>
     <string name="settings_feedback_oem_battery_not_found">无法在此设备上找到 %1$s 电池设置。</string>
-    <string name="settings_feedback_reddit_discontinued">Reddit 列表会被缓存并谨慎刷新，以遵守其公共请求限制。</string>
     <string name="settings_feedback_backup_choose_folder">启用定时备份前，请先选择可写文件夹。</string>
     <string name="settings_feedback_diagnostics_failed">无法生成诊断信息</string>
     <string name="settings_feedback_diagnostics_copied">诊断信息已复制</string>
@@ -1288,70 +1284,9 @@
     <string name="settings_wp_style_no_preference">无风格偏好</string>
     <string name="settings_wp_style_learning_reset_title">重置学习到的壁纸偏好</string>
     <string name="settings_wp_style_learning_reset_subtitle">%1$d 个本地信号</string>
-    <string name="settings_wp_reddit_title">Reddit 壁纸</string>
-    <string name="settings_wp_reddit_subtitle">带帖子和创作者署名的缓存公共列表</string>
-    <string name="settings_wp_reddit_on_subtitle">缓存公共列表；无需 OAuth 客户端 ID</string>
-    <string name="settings_wp_reddit_off_subtitle">隐藏 Reddit 并且不发出新的订阅源请求</string>
-    <string name="settings_reddit_subreddits_input_label">子版块</string>
-    <string name="settings_reddit_subreddits_error">每个名称使用 2 至 40 个字母、数字或下划线，且社区数量不超过 12 个。</string>
-    <!-- Named Reddit feeds -->
-    <string name="reddit_preset_default_phone">手机壁纸</string>
-    <string name="reddit_preset_default_amoled">AMOLED 与极简</string>
-    <string name="reddit_preset_default_anime">动漫</string>
-    <string name="reddit_preset_default_high_res">高分辨率</string>
-    <string name="reddit_preset_default_motion">动态壁纸</string>
-    <string name="reddit_preset_default_cinemagraphs">微动影像</string>
-    <string name="reddit_preset_legacy_custom">你的子版块</string>
-    <string name="reddit_preset_copy_name">%1$s 副本</string>
-    <string name="reddit_preset_chip">订阅源：%1$s</string>
-    <string name="reddit_presets_wallpaper_title">Reddit 壁纸订阅源</string>
-    <string name="reddit_presets_video_title">Reddit 视频订阅源</string>
-    <plurals name="reddit_presets_summary">
-        <item quantity="other">正在使用 %1$s · 共 %2$d 个订阅源</item>
-    </plurals>
-    <string name="reddit_presets_new">新建订阅源</string>
-    <string name="reddit_presets_use">使用</string>
-    <string name="reddit_presets_in_use">使用中</string>
-    <string name="reddit_presets_actions">%1$s 的操作</string>
-    <string name="reddit_presets_edit">编辑</string>
-    <string name="reddit_presets_duplicate">复制</string>
-    <string name="reddit_presets_move_up">上移</string>
-    <string name="reddit_presets_move_down">下移</string>
-    <string name="reddit_preset_row_summary">%1$s · %2$s</string>
-    <string name="reddit_preset_sort_with_window">%1$s，%2$s</string>
-    <plurals name="reddit_preset_subreddit_count">
-        <item quantity="other">%d 个子版块</item>
-    </plurals>
-    <string name="reddit_preset_editor_new_title">新建 Reddit 订阅源</string>
-    <string name="reddit_preset_editor_edit_title">编辑 Reddit 订阅源</string>
-    <string name="reddit_preset_name_label">名称</string>
-    <string name="reddit_preset_name_error">请为订阅源命名</string>
-    <string name="reddit_preset_subreddits_hint">用逗号或换行分隔名称。r/ 前缀可选。</string>
-    <string name="reddit_preset_subreddits_empty">至少添加一个子版块</string>
-    <string name="reddit_preset_sort_label">排序方式</string>
-    <string name="reddit_preset_time_label">热门帖子的时间范围</string>
-    <string name="reddit_sort_hot">热门</string>
-    <string name="reddit_sort_new">最新</string>
-    <string name="reddit_sort_top">最高票</string>
-    <string name="reddit_sort_rising">上升中</string>
-    <string name="reddit_time_day">今天</string>
-    <string name="reddit_time_week">本周</string>
-    <string name="reddit_time_month">本月</string>
-    <string name="reddit_time_year">今年</string>
-    <string name="reddit_time_all">所有时间</string>
-    <string name="reddit_preset_adult_title">允许标记为成人的帖子</string>
-    <string name="reddit_preset_adult_needs_nsfw">请先在设置中打开“显示 NSFW 壁纸”。在此之前，标记为 NSFW 的帖子会被跳过。</string>
-    <string name="reddit_preset_adult_on">标题中标记为 NSFW 的帖子可以显示。</string>
-    <string name="reddit_preset_adult_off">标题中标记为 NSFW 的帖子会被跳过。</string>
-    <string name="reddit_preset_min_width_label">最小宽度（像素）</string>
-    <string name="reddit_preset_min_height_label">最小高度（像素）</string>
-    <string name="reddit_preset_min_size_hint">标明尺寸较小的帖子会被跳过，未标明尺寸的帖子仍会显示。</string>
-    <string name="reddit_preset_min_duration_label">最短时长（秒）</string>
-    <string name="reddit_preset_min_duration_hint">Reddit 托管的视频若短于此时长会被跳过。GIF 和来自其他网站的片段不标明时长，因此仍会显示。</string>
-    <string name="reddit_preset_number_error">请输入 0 到 %1$d</string>
-    <string name="reddit_rotation_preset_title">轮换使用的 Reddit 订阅源</string>
-    <string name="reddit_rotation_preset_follow">与 Reddit 标签页相同</string>
-    <string name="reddit_rotation_preset_follow_summary">与 Reddit 标签页相同（%1$s）</string>
+    <string name="sound_profiles_move_up">上移</string>
+    <string name="sound_profiles_move_down">下移</string>
+    <string name="sound_profiles_name_label">名称</string>
     <string name="settings_wp_bing_title">启用 Bing 每日来源</string>
     <string name="settings_wp_bing_on_subtitle">将 Bing 每日图片添加到发现和轮换中</string>
     <string name="settings_wp_bing_off_subtitle">跳过 Bing 每日图片请求，并将其从轮换选择器中隐藏</string>
@@ -1836,7 +1771,7 @@
     <string name="settings_perm_wallpaper">设置壁纸</string>
     <string name="settings_perm_wallpaper_desc">将图片应用为主屏幕或锁屏壁纸。不会有任何数据离开设备。</string>
     <string name="settings_perm_internet">互联网</string>
-    <string name="settings_perm_internet_desc">从 Reddit、Wallhaven、Bing、Wikimedia、NASA、Lemmy 以及可选的 Pexels 或 Pixabay 来源获取媒体。GitHub 版本还提供 YouTube。社区功能使用 Firebase。</string>
+    <string name="settings_perm_internet_desc">从 Wikimedia、Wallhaven、Bing、NASA、Lemmy 以及可选的 Pexels 或 Pixabay 来源获取媒体。GitHub 版本还提供 YouTube。社区功能使用 Firebase。</string>
     <string name="settings_perm_notifications">通知</string>
     <string name="settings_perm_notifications_desc">每日壁纸提醒和下载完成通知。仅在你启用每日壁纸或下载内容时生效。</string>
     <string name="settings_perm_location">大致位置</string>
@@ -2011,7 +1946,6 @@
     <string name="wallpapers_banner_degraded_title">部分内容源暂时不可用</string>
     <string name="wallpapers_loading_title">正在为你精选壁纸信息流</string>
     <string name="wallpapers_loading_description">Aura 正在从你的活跃数据源中挑选更高质量的壁纸，让首次加载就值得浏览。</string>
-    <string name="wallpapers_reddit_waiting">Reddit 每分钟只接受一次请求，结果很快就会显示。</string>
     <string name="wallpapers_error_source_title">暂时无法刷新 %1$s</string>
     <string name="wallpapers_error_title">壁纸加载遇到问题</string>
     <string name="wallpapers_error_description_fallback">请稍后重试或切换数据源。</string>
@@ -2102,13 +2036,11 @@
     <string name="wallpapers_subtitle_newest">来自你已启用数据源的最新壁纸，新内容优先。</string>
     <string name="wallpapers_subtitle_pexels">来自 Pexels 的干净摄影作品和适合动态效果的图片。</string>
     <string name="wallpapers_subtitle_pixabay">配置好数据源后，即可免费使用内容丰富的图库。</string>
-    <string name="wallpapers_subtitle_reddit">最新的公开帖子，已缓存以保证速度和频率限制安全。</string>
     <string name="wallpapers_subtitle_community">用户上传的适配手机的壁纸，带有标签、颜色和社区投票。</string>
     <string name="wallpapers_subtitle_own">来自你在设置中添加的地址的图片。</string>
     <string name="wallpapers_tab_discover">发现</string>
     <string name="wallpapers_tab_pexels">Pexels</string>
     <string name="wallpapers_tab_pixabay">Pixabay</string>
-    <string name="wallpapers_tab_reddit">Reddit</string>
     <string name="wallpapers_tab_wallhaven">Wallhaven</string>
     <string name="wallpapers_tab_community">社区</string>
     <string name="wallpapers_tab_color">颜色</string>
@@ -2492,7 +2424,6 @@
     <string name="wallpapers_own_off">自定义图源已在设置中关闭</string>
     <!-- 1: the address that failed, 2: what went wrong -->
     <string name="wallpaper_own_failed">%1$s：%2$s</string>
-    <string name="wallpaper_reddit_disabled">Reddit 已在设置中停用，已缓存和已保存的壁纸仍可使用。</string>
     <string name="wallpaper_search_needs_source">已启用的来源都无法搜索这个内容。Wallhaven 可以搜索任意内容，之后可在设置的“高级外部服务”中关闭。</string>
     <string name="wallpaper_search_turn_on_wallhaven">启用 Wallhaven</string>
     <string name="wallpaper_search_failed">%1$s 没有回应。%2$s</string>
@@ -2505,7 +2436,6 @@
     <string name="wallpaper_error_server">服务器出错，请稍后再试。</string>
     <string name="wallpaper_error_service_unavailable">服务暂时不可用</string>
     <string name="wallpaper_error_load_failed">无法加载壁纸</string>
-    <string name="wallpaper_error_reddit_blocked">Reddit 拒绝了此请求。请稍后再试，或浏览其他来源。</string>
     <string name="editor_sound_err_no_url">找不到这个声音的音频链接</string>
     <string name="editor_sound_load_failed">无法加载声音：%1$s</string>
     <string name="editor_sound_file_load_failed">无法加载文件：%1$s</string>
@@ -2578,7 +2508,6 @@
     <string name="settings_diag_hint_excluded">请在“设置 &gt; 壁纸轮换 &gt; 轮换排除项”中恢复该项目，然后再次切换主题。</string>
     <string name="settings_diag_hint_no_records">暂时看不到 WorkInfo 记录。请在重启后打开一次 Aura，等到下一个计划时段，然后刷新诊断信息。</string>
     <string name="settings_diag_hint_no_daily">Bing 和 Wallhaven 都没有可用的每日壁纸。请检查已启用的来源，或等待下次运行。</string>
-    <string name="settings_diag_hint_no_reddit">旧版运行没有找到安全的 Reddit 壁纸。请把每日壁纸切换到当前可用的来源。</string>
     <string name="settings_diag_hint_originals">Aura Originals 会重试。如果反复失败，问题可能出在资源包的下载、大小、哈希校验或文件写入上。</string>
     <string name="settings_diag_hint_network">请检查网络连接和来源是否可用。WorkManager 会以指数退避方式重试。</string>
     <string name="settings_diag_hint_permission">请查看列出的 Android 权限，授予或更改后刷新诊断信息。</string>

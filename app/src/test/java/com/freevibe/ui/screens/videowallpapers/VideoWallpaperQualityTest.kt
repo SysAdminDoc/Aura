@@ -31,8 +31,8 @@ class VideoWallpaperQualityTest {
                 videoHeight = 1920,
             ),
             video(
-                id = "rd_three",
-                source = "Reddit",
+                id = "pb_three",
+                source = "Pixabay",
                 title = "Rain loop",
                 duration = 9,
                 popularity = 7_000,
@@ -102,45 +102,22 @@ class VideoWallpaperQualityTest {
     }
 
     @Test
-    fun `reddit is first and dominant while quality remains ordered within source`() {
-        val reddit = (1..6).map { index ->
-            video(
-                id = "rd_$index",
-                source = "Reddit",
-                title = "Cinemagraph loop $index",
-                duration = 12,
-                popularity = index * 10_000L,
-                videoWidth = 1080,
-                videoHeight = 1920,
-            )
-        }
-        val alternatives = listOf(
-            video("px_1", "Pexels", "Abstract loop", 12, 40_000, 1080, 1920),
-            video("px_2", "Pexels", "Neon loop", 11, 35_000, 1080, 1920),
-            video("pb_1", "Pixabay", "Ambient loop", 12, 40_000, 1080, 1920),
-            video("pb_2", "Pixabay", "Rain loop", 10, 35_000, 1080, 1920),
-            video("yt_1", "YouTube", "Galaxy loop", 12, 40_000, 1080, 1920),
-        )
-
+    fun `sources take turns while quality stays ordered within each`() {
         val ranked = rankVideoWallpapers(
-            items = alternatives + reddit,
+            items = listOf(
+                video("px_2", "Pexels", "Neon loop", 11, 15_000, 1080, 1920),
+                video("px_1", "Pexels", "Abstract loop", 12, 40_000, 1080, 1920),
+                video("pb_2", "Pixabay", "Rain loop", 10, 15_000, 1080, 1920),
+                video("pb_1", "Pixabay", "Ambient loop", 12, 40_000, 1080, 1920),
+                video("yt_1", "YouTube", "Galaxy loop", 12, 40_000, 1080, 1920),
+            ),
             filter = VideoFocusFilter.BEST,
             orientation = OrientationFilter.PORTRAIT,
         )
 
-        assertEquals(listOf("rd_6", "rd_5", "rd_4"), ranked.take(3).map { it.id })
-        val expectedSources = if (isProviderAvailableInCurrentArtifact(ContentSource.YOUTUBE)) {
-            listOf("Reddit", "Reddit", "Reddit", "YouTube", "Reddit", "Pexels", "Reddit", "Pixabay")
-        } else {
-            listOf("Reddit", "Reddit", "Reddit", "Pexels", "Reddit", "Pixabay", "Reddit", "Pexels")
-        }
-        assertEquals(expectedSources, ranked.take(8).map { it.source })
-        assertEquals(5, ranked.take(8).count { it.source == "Reddit" })
-        assertTrue(
-            ranked.filter { it.source == "Reddit" }
-                .zipWithNext()
-                .all { (first, second) -> first.popularity >= second.popularity },
-        )
+        val keyed = listOf("px_1", "pb_1", "px_2", "pb_2")
+        val expected = if (isProviderAvailableInCurrentArtifact(ContentSource.YOUTUBE)) listOf("yt_1") + keyed else keyed
+        assertEquals(expected, ranked.map { it.id })
     }
 
     @Test
@@ -148,7 +125,8 @@ class VideoWallpaperQualityTest {
         val ranked = rankVideoWallpapers(
             items = listOf(
                 video("legacy", "Klipy", "Old loop", 12, 50_000, 1080, 1920),
-                video("current", "Reddit", "Current loop", 12, 5_000, 1080, 1920),
+                video("retired", "Reddit", "Cinemagraph loop", 12, 50_000, 1080, 1920),
+                video("current", "Pexels", "Current loop", 12, 5_000, 1080, 1920),
             ),
             filter = VideoFocusFilter.BEST,
             orientation = OrientationFilter.PORTRAIT,

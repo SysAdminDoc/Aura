@@ -33,6 +33,25 @@ class ProviderAvailabilityInterceptorTest {
     }
 
     @Test
+    fun `Reddit is asked for nothing, and what people saved from it still loads`() {
+        listOf("www.reddit.com", "old.reddit.com", "oauth.reddit.com", "reddit.com").forEach { host ->
+            val chain = mockk<Interceptor.Chain>()
+            every { chain.request() } returns request(host)
+
+            assertThrows(host, IOException::class.java) { ProviderAvailabilityInterceptor().intercept(chain) }
+            verify(exactly = 0) { chain.proceed(any()) }
+        }
+        listOf("i.redd.it", "preview.redd.it", "v.redd.it").forEach { host ->
+            val chain = mockk<Interceptor.Chain>()
+            val request = request(host)
+            every { chain.request() } returns request
+            every { chain.proceed(request) } returns response(request)
+
+            assertEquals(host, 200, ProviderAvailabilityInterceptor().intercept(chain).code)
+        }
+    }
+
+    @Test
     fun `artifact-excluded active provider is blocked`() {
         val chain = mockk<Interceptor.Chain>()
         val request = request("www.youtube.com")

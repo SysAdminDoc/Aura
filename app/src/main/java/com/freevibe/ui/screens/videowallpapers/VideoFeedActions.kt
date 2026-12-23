@@ -6,15 +6,8 @@ import com.freevibe.data.legal.searchReach
 import com.freevibe.data.local.PixabayVideoCacheStore
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.ContentSource
-import com.freevibe.data.model.RedditFeedMediaType
-import com.freevibe.data.model.RedditFeedPreset
-import com.freevibe.data.model.activePreset
 import com.freevibe.data.remote.pexels.PexelsApi
 import com.freevibe.data.remote.pixabay.PixabayApi
-import com.freevibe.data.repository.RedditFeedRateLimited
-import com.freevibe.data.repository.RedditRepository
-import com.freevibe.data.repository.RedditRssMediaEntry
-import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.data.repository.createLegacyCompatibleYouTubeSearchHandler
 import com.freevibe.service.SourceMetrics
@@ -23,9 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -39,30 +30,16 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
-private const val REDDIT_CLIP_LENGTH_PARALLELISM = 4
 private const val PIXABAY_VIDEO_RATE_LIMITED_UNTIL_KEY = "pixabay_video_rate_limited_until_ms"
 private const val YOUTUBE_VIDEO_METADATA_PROBE_LIMIT = 30
 private const val MAX_CACHED_VIDEO_FEED_ITEMS = 120
-// Another feed can get to Reddit's one request a minute first, so a load may lose its turn a time or two.
-private const val MAX_REDDIT_BUDGET_WAITS = 3
-
-private data class RedditRssMotionPage(
-    val result: PixabayVideoMetadataResult,
-    val groupKey: String,
-    val nextAfter: String?,
-    val exhausted: Boolean,
-    /** Reddit's request budget was spent and no cached page could stand in, so this page is still to come. */
-    val deferred: Boolean = false,
-)
 
 internal class VideoFeedActions(
     private val context: Context,
     private val youtubeRepo: YouTubeRepository,
-    private val redditRepo: RedditRepository,
     private val pexelsApi: PexelsApi,
     private val pixabayApi: PixabayApi,
     private val prefs: PreferencesManager,
-    private val videoRemote: VideoRemoteRepository,
     private val sourceMetrics: SourceMetrics,
     private val state: MutableStateFlow<VideoWallpapersState>,
     private val resolvedIds: MutableStateFlow<Set<String>>,
@@ -141,18 +118,14 @@ internal class VideoFeedActions(
     /**
      * One load of the feed: the body the ViewModel runs inside its load job. [scope] is that job's scope,
      * so the stream pre-resolves launched at the end belong to the job the way they did before the split.
-     * [redditWaits] counts the passes this load has spent waiting on Reddit. Those later passes only
-     * fetch the page that had to wait, since the other sources have already answered.
      */
-    suspend fun loadBatch(loadMore: Boolean, scope: CoroutineScope, redditWaits: Int = 0) {
-    val redditOnly = redditWaits > 0
+    suspend fun loadBatch(loadMore: Boolean, scope: CoroutineScope) {
     if (!loadMore) {
         state.update {
             it.copy(
                 isLoading = !it.isRefreshing && it.items.isEmpty(),
                 error = null,
-                degradedSources = if (redditOnly) it.degradedSources else emptyList(),
-                redditWaiting = redditOnly && it.redditWaiting,
+                degradedSources = emptyList(),
             )
         }
     }
@@ -181,14 +154,12 @@ internal class VideoFeedActions(
     val attemptedSources = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     val failedSources = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     val youtubeEnabled = prefs.youtubeProviderEnabled.first()
-    val redditEnabled = prefs.redditProviderEnabled.first()
     val pexelsEnabled = prefs.pexelsProviderEnabled.first()
     val pixabayEnabled = prefs.pixabayProviderEnabled.first()
     // Same rule Universal Search uses: Pexels alone can't fill the feed, and keyless
     // providers are skipped, so say so instead of showing an empty feed with no reason.
     val videoReach = com.freevibe.data.legal.ProviderSetup(
         enabled = mapOf(
-            com.freevibe.data.model.ContentSource.REDDIT to redditEnabled,
             com.freevibe.data.model.ContentSource.YOUTUBE to youtubeEnabled,
             com.freevibe.data.model.ContentSource.PEXELS to pexelsEnabled,
             com.freevibe.data.model.ContentSource.PIXABAY to pixabayEnabled,
@@ -198,24 +169,10 @@ internal class VideoFeedActions(
             if (prefs.pixabayApiKey.first().isNotBlank()) add(com.freevibe.data.model.ContentSource.PIXABAY)
         },
     ).searchReach(com.freevibe.data.legal.ProviderMediaType.VIDEO)
-    val showAdultContent = redditEnabled && prefs.showNsfwContent.first()
-    val redditPreset = if (redditEnabled) {
-        prefs.redditFeedPresets.first().activePreset(RedditFeedMediaType.VIDEO)
-    } else {
-        null
-    }
-    val redditFeedGroups = redditPreset?.let { resolveRedditMotionFeedGroups(it, showAdultContent) }.orEmpty()
-    val redditFeedSelection = selectRedditMotionFeed(
-        groups = redditFeedGroups,
-        startIndex = s.redditSubIndex,
-        afters = s.redditAfters,
-    )
-    var loadedRedditPage: RedditRssMotionPage? = null
 
     kotlinx.coroutines.supervisorScope {
         // 1. Pexels
         val pexelsJob = async(Dispatchers.IO) {
-            if (redditOnly) return@async emptyList<VideoWallpaperItem>()
             if (!pexelsEnabled) {
                 sourceMetrics.recordDisabled("pexels")
                 return@async emptyList<VideoWallpaperItem>()
@@ -252,43 +209,8 @@ internal class VideoFeedActions(
             }
         }
 
-        // 2. Reddit public JSON listings. Rotate small multi-subreddit feeds and retain
-        // a cursor per group so subsequent batches continue beyond the first page.
-        val redditJob = async(Dispatchers.IO) {
-            if (!redditEnabled) {
-                sourceMetrics.recordDisabled("reddit")
-                return@async null
-            }
-            val selection = redditFeedSelection ?: return@async null
-            attemptedSources += "Reddit"
-            try {
-                val page = loadRedditRssMotionMetadata(
-                    group = selection.group,
-                    after = selection.after,
-                    count = selection.count,
-                    preset = redditPreset,
-                    showAdultContent = showAdultContent,
-                )
-                if (page.deferred && redditWaits >= MAX_REDDIT_BUDGET_WAITS) {
-                    throw RedditFeedRateLimited()
-                }
-                rememberPixabayVideoMetadata(page.result)
-                page.copy(
-                    result = page.result.copy(
-                        items = page.result.items.filter { item -> videoTitleMatchesSearch(item.title, searchQ) },
-                    ),
-                )
-            } catch (e: Throwable) {
-                e.rethrowIfCancelled()
-                failedSources += "Reddit"
-                if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoWP", "Reddit RSS: $e")
-                null
-            }
-        }
-
-        // 3. YouTube
+        // 2. YouTube
         val ytJob = async(Dispatchers.IO) {
-            if (redditOnly) return@async emptyList<VideoWallpaperItem>()
             if (!youtubeEnabled) {
                 sourceMetrics.recordDisabled("youtube")
                 return@async emptyList<VideoWallpaperItem>()
@@ -350,9 +272,8 @@ internal class VideoFeedActions(
             }
         }
 
-        // 4. Pixabay Videos (animated loops + short videos)
+        // 3. Pixabay Videos (animated loops + short videos)
         val pixabayJob = async(Dispatchers.IO) {
-            if (redditOnly) return@async emptyList<VideoWallpaperItem>()
             if (!pixabayEnabled) {
                 sourceMetrics.recordDisabled("pixabay")
                 return@async emptyList<VideoWallpaperItem>()
@@ -378,8 +299,6 @@ internal class VideoFeedActions(
             }
         }
 
-        loadedRedditPage = redditJob.await()
-        newItems.addAll(loadedRedditPage?.result?.items.orEmpty())
         newItems.addAll(pexelsJob.await())
         newItems.addAll(pixabayJob.await())
         newItems.addAll(ytJob.await())
@@ -397,23 +316,14 @@ internal class VideoFeedActions(
         orientation = s.orientation,
     )
 
-    val redditDeferred = loadedRedditPage?.deferred == true
-    // Nothing to show yet only because Reddit asked to wait, so this batch says nothing about the catalog.
-    val waitingOnReddit = redditDeferred && mixed.isEmpty()
-    val loadProgress = if (waitingOnReddit) {
-        VideoLoadProgress(hasMore = true, emptyLoadCount = s.emptyLoadCount)
-    } else {
-        resolveVideoLoadProgress(
-            previousEmptyLoadCount = s.emptyLoadCount,
-            newItemCount = mixed.size,
-        )
-    }
+    val loadProgress = resolveVideoLoadProgress(
+        previousEmptyLoadCount = s.emptyLoadCount,
+        newItemCount = mixed.size,
+    )
     val sourceFailures = failedSources.toList().sorted()
     val sourceFailureSet = sourceFailures.toSet()
     val attemptedCount = attemptedSources.size
-    // A pass for the waiting Reddit page only asks Reddit, so its failure says nothing about feed items already showing.
-    val allAttemptedFailed = attemptedCount > 0 && sourceFailures.size == attemptedCount &&
-        !(redditOnly && s.items.isNotEmpty())
+    val allAttemptedFailed = attemptedCount > 0 && sourceFailures.size == attemptedCount
     val preserveCurrentFeed = !loadMore && mixed.isEmpty() && state.value.items.isNotEmpty()
 
     currentCoroutineContext().ensureActive()
@@ -424,12 +334,10 @@ internal class VideoFeedActions(
                 preserveCurrentFeed -> it.items
                 else -> mixed
             },
-            isLoading = waitingOnReddit && !loadMore && it.items.isEmpty(),
-            isLoadingMore = waitingOnReddit && loadMore,
+            isLoading = false,
+            isLoadingMore = false,
             isRefreshing = false,
-            redditWaiting = waitingOnReddit && it.items.isEmpty(),
             error = when {
-                waitingOnReddit -> null
                 videoReach.block != null && mixed.isEmpty() && !loadMore && !preserveCurrentFeed ->
                     context.getString(com.freevibe.R.string.video_wp_no_sources)
                 allAttemptedFailed && preserveCurrentFeed ->
@@ -439,19 +347,11 @@ internal class VideoFeedActions(
                     context.getString(com.freevibe.R.string.video_wp_sources_limited)
                 else -> null
             },
-            degradedSources = if (redditOnly) (it.degradedSources + sourceFailures).distinct().sorted() else sourceFailures,
+            degradedSources = sourceFailures,
             hasMore = loadProgress.hasMore,
             pexelsPage = if ("Pexels" !in sourceFailureSet && "Pexels" in attemptedSources) it.pexelsPage + 1 else it.pexelsPage,
             pixabayPage = if ("Pixabay" !in sourceFailureSet && "Pixabay" in attemptedSources) it.pixabayPage + 1 else it.pixabayPage,
             ytQueryIndex = if ("YouTube" !in sourceFailureSet && "YouTube" in attemptedSources) it.ytQueryIndex + 1 else it.ytQueryIndex,
-            redditSubIndex = if ("Reddit" !in sourceFailureSet && "Reddit" in attemptedSources && !redditDeferred) {
-                redditFeedSelection?.nextSubIndex ?: it.redditSubIndex
-            } else {
-                it.redditSubIndex
-            },
-            redditAfters = loadedRedditPage?.takeUnless { page -> page.deferred }?.let { page ->
-                it.redditAfters + (page.groupKey to page.nextAfter.takeUnless { page.exhausted })
-            } ?: it.redditAfters,
             emptyLoadCount = loadProgress.emptyLoadCount,
         )
     }
@@ -478,16 +378,6 @@ internal class VideoFeedActions(
                 }
             }
         }
-    }
-
-    // Everything else is on screen by now. A newer load cancels this wait along with the rest of the job.
-    if (redditDeferred) {
-        delay(redditRepo.retryDelayMs().coerceAtLeast(250L) + 100L)
-        loadBatch(
-            loadMore = loadMore || state.value.items.isNotEmpty(),
-            scope = scope,
-            redditWaits = redditWaits + 1,
-        )
     }
     }
 
@@ -526,146 +416,10 @@ internal class VideoFeedActions(
         }
     }
 
-    /** Seconds for each Reddit-hosted clip whose DASH manifest says. A clip that can't be read is left out and passes. */
-    private suspend fun redditClipLengths(entries: List<RedditRssMediaEntry>): Map<String, Int> = coroutineScope {
-        val permits = Semaphore(REDDIT_CLIP_LENGTH_PARALLELISM)
-        entries.mapNotNull { entry -> redditHostedVideoId(entry.mediaUrl)?.let { entry.id to it } }
-            .map { (entryId, videoId) ->
-                async {
-                    permits.withPermit { videoRemote.redditClipManifest(videoId) }
-                        ?.let(::dashManifestDurationSeconds)
-                        ?.let { entryId to it }
-                }
-            }
-            .awaitAll()
-            .filterNotNull()
-            .toMap()
-    }
-
-    private suspend fun loadRedditRssMotionMetadata(
-        group: RedditMotionFeedGroup,
-        after: String?,
-        count: Int,
-        preset: RedditFeedPreset?,
-        showAdultContent: Boolean,
-    ): RedditRssMotionPage {
-        val cacheKey = redditRssMotionCacheKey(group, after)
-        readVideoMetadataCache(
-            cacheKey = cacheKey,
-            freshOnly = true,
-            freshnessTtlMs = REDDIT_RSS_MOTION_CACHE_TTL_MS,
-        )?.let { cached ->
-            return RedditRssMotionPage(
-                result = cached.result,
-                groupKey = group.key,
-                nextAfter = if (cached.pageExhausted != null) {
-                    cached.nextAfter
-                } else {
-                    redditAfterToken(cached.result.items.lastOrNull()?.id)
-                },
-                exhausted = cached.pageExhausted ?: false,
-            )
-        }
-        if (!redditRepo.tryClaimRssRequest()) {
-            return staleRedditMotionPage(group, cacheKey) ?: deferredRedditMotionPage(group)
-        }
-        return try {
-            val rssPage = sourceMetrics.measure("reddit") {
-                videoRemote.redditListing(redditRssMotionUrl(group, after, count), group.subreddits.first())
-            }
-            val urls = linkedMapOf<String, String>()
-            val candidates = redditMotionEntriesFor(
-                rssPage.entries.filter { it.isAnimated }.filter { entry -> junkPatterns.none { it.containsMatchIn(entry.title) } },
-                preset,
-                showAdultContent,
-            )
-            // The feed never lists a clip's length, so a minimum costs one small manifest read per Reddit video.
-            val lengths = if ((preset?.minDurationSeconds ?: 0) > 0) redditClipLengths(candidates) else emptyMap()
-            val items = redditMotionEntriesFor(candidates, preset, showAdultContent, lengths)
-                .map { entry ->
-                    val playbackUrl = redditPlayableMotionUrl(entry.mediaUrl)
-                    VideoWallpaperItem(
-                        id = "rd_${entry.id}",
-                        title = entry.title,
-                        thumbnailUrl = entry.thumbnailUrl,
-                        source = "Reddit",
-                        duration = lengths[entry.id]?.toLong() ?: 0L,
-                        uploaderName = listOfNotNull(
-                            entry.author.takeIf { it.isNotBlank() }?.let { "u/$it" },
-                            entry.subreddit.takeIf { it.isNotBlank() }?.let { "r/$it" },
-                        ).joinToString(" · "),
-                        videoWidth = entry.width,
-                        videoHeight = entry.height,
-                        videoMimeType = when {
-                            playbackUrl.substringBefore('?').endsWith(".gif", true) -> "image/gif"
-                            playbackUrl.substringBefore('?').endsWith(".webm", true) -> "video/webm"
-                            playbackUrl.substringBefore('?').endsWith(".m3u8", true) -> "application/x-mpegURL"
-                            else -> "video/mp4"
-                        },
-                        contentSource = com.freevibe.data.model.ContentSource.REDDIT,
-                        license = "Reddit",
-                        sourcePageUrl = entry.sourcePageUrl,
-                    ).also { item -> urls[item.id] = playbackUrl }
-                }
-            val result = PixabayVideoMetadataResult(items = items, streamUrls = urls)
-            val exhausted = isRedditMotionPageExhausted(rssPage.rawEntryCount, rssPage.nextAfter)
-            writePixabayVideoCache(
-                cacheKey = cacheKey,
-                result = result,
-                nextAfter = rssPage.nextAfter,
-                pageExhausted = exhausted,
-            )
-            RedditRssMotionPage(
-                result = result,
-                groupKey = group.key,
-                nextAfter = rssPage.nextAfter,
-                exhausted = exhausted,
-            )
-        } catch (e: Throwable) {
-            e.rethrowIfCancelled()
-            staleRedditMotionPage(group, cacheKey)
-                ?: if (e is RedditFeedRateLimited) deferredRedditMotionPage(group) else throw e
-        }
-    }
-
-    private suspend fun staleRedditMotionPage(group: RedditMotionFeedGroup, cacheKey: String): RedditRssMotionPage? {
-        val stale = readVideoMetadataCache(
-            cacheKey = cacheKey,
-            freshOnly = false,
-            freshnessTtlMs = REDDIT_RSS_MOTION_CACHE_TTL_MS,
-        ) ?: return null
-        return RedditRssMotionPage(
-            result = stale.result,
-            groupKey = group.key,
-            nextAfter = if (stale.pageExhausted != null) {
-                stale.nextAfter
-            } else {
-                redditAfterToken(stale.result.items.lastOrNull()?.id)
-            },
-            exhausted = stale.pageExhausted ?: false,
-        )
-    }
-
-    private fun deferredRedditMotionPage(group: RedditMotionFeedGroup) = RedditRssMotionPage(
-        result = PixabayVideoMetadataResult(items = emptyList(), streamUrls = emptyMap()),
-        groupKey = group.key,
-        nextAfter = null,
-        exhausted = false,
-        deferred = true,
-    )
-
     private suspend fun readPixabayVideoCache(
         cacheKey: String,
         freshOnly: Boolean,
-        freshnessTtlMs: Long = PIXABAY_VIDEO_CACHE_TTL_MS,
-    ): PixabayVideoMetadataResult? =
-        readVideoMetadataCache(cacheKey, freshOnly, freshnessTtlMs)?.result
-
-    private suspend fun readVideoMetadataCache(
-        cacheKey: String,
-        freshOnly: Boolean,
-        freshnessTtlMs: Long,
-    ): CachedPixabayVideoMetadata? {
+    ): PixabayVideoMetadataResult? {
         val raw = pixabayVideoCache.readString(cacheKey) ?: return null
         // A cached feed holds up to MAX_CACHED_VIDEO_FEED_ITEMS rows; keep the parse off the main thread.
         return withContext(Dispatchers.Default) {
@@ -673,14 +427,9 @@ internal class VideoFeedActions(
                 raw = raw,
                 nowMs = System.currentTimeMillis(),
                 requireFresh = freshOnly,
-                freshnessTtlMs = freshnessTtlMs,
             )?.let { cached ->
-                val filtered = filterVideoMetadataForCurrentArtifact(cached.result)
-                if (cached.result.items.isNotEmpty() && filtered.items.isEmpty()) {
-                    null
-                } else {
-                    cached.copy(result = filtered)
-                }
+                // A cache written before a source was retired can hold nothing else.
+                filterVideoMetadataForCurrentArtifact(cached.result).takeIf { it.items.isNotEmpty() }
             }
         }
     }
@@ -688,16 +437,12 @@ internal class VideoFeedActions(
     private suspend fun writePixabayVideoCache(
         cacheKey: String,
         result: PixabayVideoMetadataResult,
-        nextAfter: String? = null,
-        pageExhausted: Boolean? = null,
     ) {
         val encoded = withContext(Dispatchers.Default) {
             encodePixabayVideoCache(
                 CachedPixabayVideoMetadata(
                     result = result,
                     cachedAtMs = System.currentTimeMillis(),
-                    nextAfter = nextAfter,
-                    pageExhausted = pageExhausted,
                 ),
             )
         }

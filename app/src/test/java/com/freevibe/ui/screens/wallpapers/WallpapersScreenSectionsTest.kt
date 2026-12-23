@@ -19,12 +19,11 @@ class WallpapersScreenSectionsTest {
     @Test
     fun `Newest shows only with a source that can fill it, and Pixabay needs its key`() {
         fun only(on: Set<ContentSource>, keyed: Set<ContentSource> = emptySet()) = ProviderSetup(
-            enabled = listOf(ContentSource.REDDIT, ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY).associateWith { it in on },
+            enabled = listOf(ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY).associateWith { it in on },
             keyed = keyed,
         )
         fun newest(setup: ProviderSetup) = newestReachable(setup, ProviderBuild.FULL, ProviderChannel.GITHUB)
 
-        assertFalse("Newest never asks Reddit", newest(only(setOf(ContentSource.REDDIT))))
         assertFalse(
             "Newest never asks Pexels",
             newest(only(setOf(ContentSource.PEXELS), keyed = setOf(ContentSource.PEXELS))),
@@ -44,7 +43,6 @@ class WallpapersScreenSectionsTest {
     fun `source menu follows switches and keys and keeps the selected tab`() {
         val setup = ProviderSetup(
             enabled = mapOf(
-                ContentSource.REDDIT to false,
                 ContentSource.WALLHAVEN to true,
                 ContentSource.PEXELS to true,
                 ContentSource.PIXABAY to false,
@@ -64,7 +62,7 @@ class WallpapersScreenSectionsTest {
             ),
             menu(WallpaperTab.DISCOVER),
         )
-        assertTrue("Reddit stays listed while it's the open tab", WallpaperTab.REDDIT in menu(WallpaperTab.REDDIT).map { it.tab })
+        assertTrue("a source that's off stays listed while it's the open tab", WallpaperTab.PIXABAY in menu(WallpaperTab.PIXABAY).map { it.tab })
         assertTrue(WallpaperTab.SEARCH in menu(WallpaperTab.SEARCH).map { it.tab })
         assertFalse("FOSS has no community feed", WallpaperTab.COMMUNITY in menu(WallpaperTab.DISCOVER, ProviderBuild.FOSS).map { it.tab })
         assertEquals(
@@ -139,29 +137,22 @@ class WallpapersScreenSectionsTest {
     }
 
     @Test
-    fun `discover sections place every reddit item before other providers`() {
+    fun `the pager follows the screen and leaves the feed in the order it came`() {
         val sections = computeVisibleWallpaperSections(
             wallpapers = listOf(
-                wallpaper("provider-feed", ContentSource.PEXELS),
-                wallpaper("reddit-one", ContentSource.REDDIT),
-                wallpaper("reddit-two", ContentSource.REDDIT),
+                wallpaper("feed-lemmy", ContentSource.LEMMY),
+                wallpaper("feed-wallhaven", ContentSource.WALLHAVEN),
+                wallpaper("feed-commons", ContentSource.WIKIMEDIA),
             ),
             hiddenIds = emptySet(),
-            topVoted = listOf(
-                wallpaper("top-provider", ContentSource.WALLHAVEN) to 8,
-                wallpaper("top-reddit", ContentSource.REDDIT) to 7,
-            ),
+            topVoted = listOf(wallpaper("top-pexels", ContentSource.PEXELS) to 8),
             dailyPick = wallpaper("daily-bing", ContentSource.BING),
             isDiscoverTab = true,
         )
 
         assertEquals(
-            listOf("reddit-one", "reddit-two", "top-reddit"),
-            sections.pagerWallpapers.takeWhile { it.source == ContentSource.REDDIT }.map { it.id },
-        )
-        assertEquals(
-            listOf("daily-bing", "top-provider", "provider-feed"),
-            sections.pagerWallpapers.dropWhile { it.source == ContentSource.REDDIT }.map { it.id },
+            listOf("daily-bing", "top-pexels", "feed-lemmy", "feed-wallhaven", "feed-commons"),
+            sections.pagerWallpapers.map { it.id },
         )
     }
 
