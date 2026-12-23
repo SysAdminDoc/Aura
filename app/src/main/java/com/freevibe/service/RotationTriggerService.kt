@@ -203,7 +203,21 @@ class RotationTriggerService : Service() {
          * from prefs and applies). A tap or automation action is expedited so the
          * change shows right away.
          */
-        internal fun enqueueRotation(context: Context, restartCountdown: Boolean = true) {
+        internal fun enqueueRotation(context: Context, restartCountdown: Boolean = true) =
+            enqueue(context, restartCountdown)
+
+        /**
+         * Puts back the wallpapers with these history ids, 0 for a screen that isn't changing. It
+         * takes the place of any rotation still waiting to run, which would change them again.
+         */
+        internal fun enqueueUndo(context: Context, homeHistoryId: Long, lockHistoryId: Long) = enqueue(
+            context,
+            restartCountdown = true,
+            AutoWallpaperWorker.UNDO_HOME_KEY to homeHistoryId,
+            AutoWallpaperWorker.UNDO_LOCK_KEY to lockHistoryId,
+        )
+
+        private fun enqueue(context: Context, restartCountdown: Boolean, vararg input: Pair<String, Any>) {
             val request = OneTimeWorkRequestBuilder<AutoWallpaperWorker>()
                 .setConstraints(triggeredRotationConstraints(restartCountdown))
                 .setInputData(
@@ -211,6 +225,7 @@ class RotationTriggerService : Service() {
                         AutoWallpaperWorker.RECEIPT_WORK_NAME_KEY to WORK_NAME,
                         AutoWallpaperWorker.TRIGGERED_ROTATION_KEY to true,
                         AutoWallpaperWorker.RESTART_COUNTDOWN_KEY to restartCountdown,
+                        *input,
                     ),
                 )
                 .apply { if (restartCountdown) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }

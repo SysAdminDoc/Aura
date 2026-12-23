@@ -2,6 +2,7 @@ package com.freevibe.service
 
 import android.content.Context
 import com.freevibe.data.local.WallpaperHistoryDao
+import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.Wallpaper
 import com.freevibe.data.model.WallpaperHistoryEntity
 import com.freevibe.data.model.WallpaperTarget
@@ -36,6 +37,28 @@ class WallpaperHistoryManager @Inject constructor(
      */
     fun secondMostRecent(): Flow<WallpaperHistoryEntity?> =
         dao.getRecent(limit = 2).map { it.getOrNull(1) }
+
+    /** What history says each screen is showing. A screen it has nothing for is left out. */
+    suspend fun showing(): Map<WallpaperTarget, WallpaperHistoryEntity> {
+        val recent = dao.getRecentSnapshot(MAX_ENTRIES)
+        return listOf(WallpaperTarget.HOME, WallpaperTarget.LOCK).mapNotNull { screen ->
+            recent.firstOrNull { it.target == screen.name || it.target == WallpaperTarget.BOTH.name }
+                ?.let { screen to it }
+        }.toMap()
+    }
+
+    /** The wallpaper behind a history entry, or null once the entry is gone. */
+    suspend fun wallpaperFor(historyId: Long): Wallpaper? =
+        dao.getRecentSnapshot(MAX_ENTRIES).firstOrNull { it.historyId == historyId }?.let { entry ->
+            Wallpaper(
+                id = entry.wallpaperId,
+                source = runCatching { ContentSource.valueOf(entry.source) }.getOrDefault(ContentSource.WALLHAVEN),
+                thumbnailUrl = entry.thumbnailUrl,
+                fullUrl = entry.fullUrl,
+                width = entry.width,
+                height = entry.height,
+            )
+        }
 
     /** Record a wallpaper application */
     suspend fun record(wallpaper: Wallpaper, target: WallpaperTarget) {
@@ -113,4 +136,9 @@ class WallpaperHistoryManager @Inject constructor(
     }
 
     suspend fun clearAll() = dao.clearAll()
+
+    private companion object {
+        /** What the DAO's pruning keeps. */
+        const val MAX_ENTRIES = 100
+    }
 }

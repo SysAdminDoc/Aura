@@ -222,6 +222,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Undo and Next on the notification a rotation leaves. Only that notification reaches it. -->
+        <receiver
+            android:name=".service.RotationNotificationReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".service.RingtoneRestorationReceiver"
             android:exported="false">

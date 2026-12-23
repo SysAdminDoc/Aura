@@ -1,6 +1,14 @@
 package com.freevibe.ui.screens.settings
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -23,6 +31,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
@@ -52,10 +61,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.freevibe.R
 import com.freevibe.data.model.RedditFeedMediaType
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
 import com.freevibe.service.ExternalAutomationDiagnostics
+import com.freevibe.service.NotificationChannels
 import com.freevibe.service.OemBatteryGuidance
 import com.freevibe.service.WallpaperClockOverlayMode
 import com.freevibe.service.WallpaperClockOverlayPosition
@@ -259,6 +270,7 @@ internal fun WallpaperRotationSettingsSection(
         )
         val rotationActive = autoWpEnabled || schedulerEnabled || rotateOnUnlock || rotateOnScreenOff
         if (rotationActive) {
+            RotationChangeNotificationItem(context, onFeedback)
             val oemGuide = remember { OemBatteryGuidance.detect(context) }
             if (oemGuide != null) {
                 SettingsItem(
@@ -716,4 +728,36 @@ internal fun WallpaperRotationSettingsSection(
             },
         )
     }
+}
+
+/** Android owns this switch, so the row asks for the permission or opens the notification's own page. */
+@Composable
+private fun RotationChangeNotificationItem(context: Context, onFeedback: (String) -> Unit) {
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) onFeedback(context.getString(R.string.settings_wp_change_notification_blocked))
+    }
+    SettingsItem(
+        icon = Icons.Default.Notifications,
+        title = stringResource(R.string.settings_wp_change_notification_title),
+        subtitle = stringResource(R.string.settings_wp_change_notification_subtitle),
+        onClick = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                try {
+                    context.startActivity(
+                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationChannels.ROTATION_CHANGES),
+                    )
+                } catch (_: ActivityNotFoundException) {
+                    onFeedback(context.getString(R.string.settings_wp_change_notification_blocked))
+                }
+            }
+        },
+        searchAliases = setOf("undo", "next", "skip", "notification"),
+    )
 }

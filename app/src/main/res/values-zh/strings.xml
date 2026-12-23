@@ -22,6 +22,13 @@
     <string name="quick_settings_rotate_description">下一张壁纸。%1$s</string>
     <string name="rotation_waiting_offline">当前处于离线状态，还没有预先保存的壁纸。恢复联网后会自动更换。</string>
     <string name="rotation_waiting_for_wifi">已开启“仅 Wi-Fi”，连上 Wi-Fi 后才会加载下一张壁纸。</string>
+    <string name="rotation_changed_title">壁纸已更换</string>
+    <string name="rotation_changed_next">下一张</string>
+    <string name="rotation_changes_channel">壁纸更换</string>
+    <string name="rotation_changes_channel_description">每次自动更换后显示“撤销”和“下一张”。关闭后壁纸仍会照常轮换。</string>
+    <string name="rotation_undo_failed">无法恢复上一张壁纸。</string>
+    <string name="rotation_undo_offline">上一张壁纸没有保存在这台手机上。恢复联网后请再点一次“撤销”。</string>
+    <string name="rotation_undo_needs_wifi">上一张壁纸没有保存在这台手机上。连上 Wi-Fi 后请再点一次“撤销”。</string>
     <string name="common_cancel">取消</string>
     <string name="common_close">关闭</string>
     <string name="common_clear">清除</string>
@@ -1192,6 +1199,9 @@
     <string name="settings_folder_permission_repair">权限需要修复；请重新选择文件夹</string>
     <string name="settings_wp_clear_local_folder_title">清除本地轮换文件夹</string>
     <string name="settings_wp_clear_local_folder_subtitle">撤销 Aura 已保存的文件夹授权</string>
+    <string name="settings_wp_change_notification_title">通知中的“撤销”和“下一张”</string>
+    <string name="settings_wp_change_notification_subtitle">每次自动更换后显示一条静音通知。点按可开启或关闭。</string>
+    <string name="settings_wp_change_notification_blocked">Aura 的通知已关闭。可以在手机的应用设置中开启。</string>
     <string name="settings_wp_unlock_title">每次解锁时更换</string>
     <string name="settings_wp_unlock_subtitle">唤醒手机时轮换（激活期间会运行低优先级通知）</string>
     <string name="settings_wp_screen_off_title">屏幕关闭时预载</string>

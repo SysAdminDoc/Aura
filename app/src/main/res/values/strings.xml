@@ -24,6 +24,13 @@
     <string name="quick_settings_rotate_description">Next wallpaper. %1$s</string>
     <string name="rotation_waiting_offline">You\'re offline and no wallpaper is saved yet. It\'ll change when you\'re back online.</string>
     <string name="rotation_waiting_for_wifi">Wi-Fi only is on, so the next wallpaper will load once you\'re on Wi-Fi.</string>
+    <string name="rotation_changed_title">Wallpaper changed</string>
+    <string name="rotation_changed_next">Next</string>
+    <string name="rotation_changes_channel">Wallpaper changes</string>
+    <string name="rotation_changes_channel_description">Shows each automatic change with Undo and Next. Rotation keeps running when this is off.</string>
+    <string name="rotation_undo_failed">Couldn\'t bring the last wallpaper back.</string>
+    <string name="rotation_undo_offline">The last wallpaper isn\'t saved on this phone. Tap Undo again when you\'re back online.</string>
+    <string name="rotation_undo_needs_wifi">The last wallpaper isn\'t saved on this phone. Tap Undo again when you\'re on Wi-Fi.</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_close">Close</string>
     <string name="common_clear">Clear</string>
@@ -1341,6 +1348,9 @@
     <string name="settings_local_catalog_add_tags">Add tags</string>
     <string name="settings_local_catalog_tags">Tags: %1$s</string>
     <string name="settings_local_catalog_save_tags">Save tags</string>
+    <string name="settings_wp_change_notification_title">Undo and Next in a notification</string>
+    <string name="settings_wp_change_notification_subtitle">A silent notification after each automatic change. Tap to turn it on or off.</string>
+    <string name="settings_wp_change_notification_blocked">Notifications are off for Aura. You can turn them on in your phone\'s app settings.</string>
     <string name="settings_wp_unlock_title">Change on every unlock</string>
     <string name="settings_wp_unlock_subtitle">Rotate when you wake the phone (runs a low-priority notification while active)</string>
     <string name="settings_wp_screen_off_title">Pre-stage on screen off</string>

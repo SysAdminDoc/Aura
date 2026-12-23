@@ -18,6 +18,7 @@ import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.ContentType
 import com.freevibe.data.model.WALLPAPER_SOURCE_LOCAL_FOLDER
 import com.freevibe.data.model.Wallpaper
+import com.freevibe.data.model.WallpaperHistoryEntity
 import com.freevibe.data.model.WallpaperTarget
 import com.freevibe.data.model.stableKey
 import com.freevibe.data.model.webUrl
@@ -56,8 +57,14 @@ class AutoWallpaperWorker @AssistedInject constructor(
     private val downloadDao: DownloadDao,
 ) : CoroutineWorker(appContext, workerParams) {
 
+    /** The screens this run changed. */
+    private val changedScreens = mutableSetOf<WallpaperTarget>()
+
     /** True once this run changed a wallpaper; a disabled provider returns success without one. */
-    private var appliedWallpaper = false
+    private val appliedWallpaper get() = changedScreens.isNotEmpty()
+
+    /** What the screens showed when this run started, for the notification's Undo. */
+    private var showingBefore: Map<WallpaperTarget, WallpaperHistoryEntity> = emptyMap()
 
     /** Why this run stopped short of its source: nothing was saved ahead and no connection it may use. */
     private var networkHold: RotationNetworkAccess? = null
@@ -72,6 +79,11 @@ class AutoWallpaperWorker @AssistedInject constructor(
         val callerWorkName = inputData.getString(RECEIPT_WORK_NAME_KEY) ?: WORK_NAME
         val receiptWorkName = if (catchUp) CATCH_UP_WORK_NAME else callerWorkName
         return try {
+            val undoHome = inputData.getLong(UNDO_HOME_KEY, 0L)
+            val undoLock = inputData.getLong(UNDO_LOCK_KEY, 0L)
+            if (undoHome != 0L || undoLock != 0L) return undoRotation(undoHome, undoLock, receiptWorkName)
+
+            showingBefore = historyManager.showing()
             val schedulerEnabled = prefs.schedulerEnabled.first()
             val legacyEnabled = prefs.autoWallpaperEnabled.first()
             val triggeredRotation = inputData.getBoolean(TRIGGERED_ROTATION_KEY, false)
@@ -109,6 +121,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
                 // success prevents WorkManager from retrying the same empty pool.
                 Result.success()
             }
+            if (appliedWallpaper) RotationChangeNotification.show(applicationContext, changedScreens, showingBefore)
             val hold = networkHold
             if (hold != null) {
                 withContext(NonCancellable) { handOffHeldRotation(hold, receiptWorkName, triggeredRotation, catchUp) }
@@ -145,6 +158,48 @@ class AutoWallpaperWorker @AssistedInject constructor(
             )
             Result.failure()
         }
+    }
+
+    /**
+     * Puts back what the screens showed before the last rotation. Somebody tapped Undo for this, so
+     * every ending says so on screen, and one that failed leaves the notification for another tap.
+     */
+    private suspend fun undoRotation(homeHistoryId: Long, lockHistoryId: Long, receiptWorkName: String): Result {
+        val restores = if (homeHistoryId == lockHistoryId) {
+            listOf(homeHistoryId to WallpaperTarget.BOTH)
+        } else {
+            listOf(homeHistoryId to WallpaperTarget.HOME, lockHistoryId to WallpaperTarget.LOCK)
+                .filter { (historyId, _) -> historyId != 0L }
+        }
+        val problem = restores.firstNotNullOfOrNull { (historyId, target) -> restore(historyId, target) }
+        showMessage(problem ?: R.string.apply_feedback_reverted)
+        if (problem != null) {
+            receiptStore.recordFailure(
+                uniqueWorkName = receiptWorkName,
+                errorClass = "RotationUndoFailed",
+                deferralReason = "the wallpaper from before the last rotation could not be restored",
+            )
+            return Result.failure()
+        }
+        receiptStore.recordSuccess(receiptWorkName)
+        RotationChangeNotification.cancel(applicationContext)
+        withContext(NonCancellable) { restartCountdownAfterManualChange(applicationContext, prefs) }
+        return Result.success()
+    }
+
+    /** Null once the wallpaper is back, or the message that says why it isn't. */
+    private suspend fun restore(historyId: Long, target: WallpaperTarget): Int? {
+        val previous = historyManager.wallpaperFor(historyId) ?: return R.string.rotation_undo_failed
+        val local = onDevice(listOf(previous)).firstOrNull()
+        if (local == null && !isLocalMediaLocator(previous.fullUrl)) {
+            when (network.access(wifiOnly = prefs.autoWallpaperRequiresWiFiOnly.first())) {
+                RotationNetworkAccess.OFFLINE -> return R.string.rotation_undo_offline
+                RotationNetworkAccess.WAITING_FOR_WIFI -> return R.string.rotation_undo_needs_wifi
+                RotationNetworkAccess.ALLOWED -> Unit
+            }
+        }
+        applyAndRecord(local ?: previous, target)
+        return if (changedScreens.containsAll(target.screens())) null else R.string.rotation_undo_failed
     }
 
     /** Enhanced scheduler with separate home/lock, collections, day/night */
@@ -280,12 +335,22 @@ class AutoWallpaperWorker @AssistedInject constructor(
             "collection" -> collectionWallpapers()
             else -> return emptyList()
         }
-        val wanted = rotationExclusions.filter(chosen).candidates
-        if (wanted.isEmpty()) return emptyList()
+        val onDevice = onDevice(rotationExclusions.filter(chosen).candidates)
+        if (!prefs.avoidRecentRepeats.first()) return onDevice
+        // When all of these were shown already, the one shown longest ago goes first. The cycle isn't
+        // reset: the pictures that need a connection are still waiting for their turn in it.
+        val recentIds = prefs.getRecentRotationIds()
+        return excludeRecentWallpapers(onDevice, recentIds.toSet())
+            .ifEmpty { onDevice.sortedBy { recentIds.indexOf(it.stableKey()) }.take(1) }
+    }
+
+    /** The ones of [wallpapers] with a copy on this phone, each pointed at that copy. */
+    private suspend fun onDevice(wallpapers: List<Wallpaper>): List<Wallpaper> {
+        if (wallpapers.isEmpty()) return emptyList()
         val offlineCopies = favoritesRepo.getWallpapers().first().associate { it.stableKey() to it.offlinePath }
         val type = ContentType.WALLPAPER.name
         val downloads = downloadDao.getByType(type).first().associate { it.id to it.localPath }
-        val onDevice = wanted.mapNotNull { wallpaper ->
+        return wallpapers.mapNotNull { wallpaper ->
             val key = wallpaper.stableKey()
             listOfNotNull(
                 wallpaper.fullUrl,
@@ -296,12 +361,6 @@ class AutoWallpaperWorker @AssistedInject constructor(
                 .firstOrNull(::isReadableHere)
                 ?.let { local -> wallpaper.copy(fullUrl = local, remoteFullUrl = wallpaper.webUrl) }
         }
-        if (!prefs.avoidRecentRepeats.first()) return onDevice
-        // When all of these were shown already, the one shown longest ago goes first. The cycle isn't
-        // reset: the pictures that need a connection are still waiting for their turn in it.
-        val recentIds = prefs.getRecentRotationIds()
-        return excludeRecentWallpapers(onDevice, recentIds.toSet())
-            .ifEmpty { onDevice.sortedBy { recentIds.indexOf(it.stableKey()) }.take(1) }
     }
 
     private fun isReadableHere(locator: String): Boolean = isLocalMediaLocator(locator) &&
@@ -320,11 +379,9 @@ class AutoWallpaperWorker @AssistedInject constructor(
             prefetchMissed = true
             return false
         }
-        val appliedBefore = appliedWallpaper
-        appliedWallpaper = false
+        // The saved wallpaper is the first thing a run tries, so a change by now is this one.
         applyAndRecord(saved.wallpaper, target, locator = saved.file.absolutePath)
         val applied = appliedWallpaper
-        appliedWallpaper = appliedBefore || applied
         // Used or unusable, the file is done with. A picture that wouldn't decode falls back to a fetch.
         prefetch.discard(slot)
         if (applied) {
@@ -416,7 +473,15 @@ class AutoWallpaperWorker @AssistedInject constructor(
         // A catch-up that is held again stops here, and the next scheduled run starts over.
         if (catchUp) return
         val requested = inputData.getBoolean(RESTART_COUNTDOWN_KEY, false)
-        if (requested) showHoldMessage(hold)
+        if (requested) {
+            showMessage(
+                if (hold == RotationNetworkAccess.WAITING_FOR_WIFI) {
+                    R.string.rotation_waiting_for_wifi
+                } else {
+                    R.string.rotation_waiting_offline
+                },
+            )
+        }
         try {
             // Charging and idle are choices about the schedule. A trigger or a tap never waited on them.
             val scheduled = !triggeredRotation && !requested
@@ -435,12 +500,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
     }
 
     /** Posted to the main thread without waiting on it: a worker has no screen of its own to show this on. */
-    private fun showHoldMessage(hold: RotationNetworkAccess) {
-        val message = if (hold == RotationNetworkAccess.WAITING_FOR_WIFI) {
-            R.string.rotation_waiting_for_wifi
-        } else {
-            R.string.rotation_waiting_offline
-        }
+    private fun showMessage(message: Int) {
         Handler(Looper.getMainLooper()).post {
             Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
         }
@@ -604,7 +664,7 @@ class AutoWallpaperWorker @AssistedInject constructor(
             imageFlow = MediaIngestionImageFlow.AUTO_ROTATION,
         ).fold(
             onSuccess = {
-                appliedWallpaper = true
+                changedScreens += target.screens()
                 historyManager.record(wallpaper, target)
                 prefs.setLastNightVariantWallpaper(wallpaper.fullUrl, target.name, darkenPercent)
                 if (prefs.avoidRecentRepeats.first()) {
@@ -624,6 +684,9 @@ class AutoWallpaperWorker @AssistedInject constructor(
         const val TRIGGERED_ROTATION_KEY = "triggered_rotation"
         /** Set on one-shot rotations a person asked for (tile, automation, Run now). */
         const val RESTART_COUNTDOWN_KEY = "restart_countdown"
+        /** History ids of the wallpapers an Undo puts back on each screen. Set only on an Undo. */
+        const val UNDO_HOME_KEY = "undo_home"
+        const val UNDO_LOCK_KEY = "undo_lock"
 
         /**
          * The one-shot that makes up a rotation the connection held back. It carries the network
@@ -1005,7 +1068,10 @@ internal fun shuffleHistoryWindow(candidateCount: Int): Int = when {
     else -> (candidateCount / 10).coerceIn(1, 5)
 }
 
-private fun com.freevibe.data.model.WallpaperHistoryEntity.rotationKey(): String =
+private fun WallpaperTarget.screens(): Set<WallpaperTarget> =
+    if (this == WallpaperTarget.BOTH) setOf(WallpaperTarget.HOME, WallpaperTarget.LOCK) else setOf(this)
+
+private fun WallpaperHistoryEntity.rotationKey(): String =
     "WALLPAPER::${source.uppercase(Locale.ROOT)}::$wallpaperId"
 
 /**
