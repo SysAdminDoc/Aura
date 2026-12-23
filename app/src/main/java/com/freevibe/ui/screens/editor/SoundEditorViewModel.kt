@@ -15,28 +15,17 @@ import com.freevibe.data.model.SoundActionDecision
 import com.freevibe.data.model.mediaOptimizationKey
 import com.freevibe.data.model.soundLicenseCapabilities
 import com.freevibe.data.model.stableKey
-import com.freevibe.data.remote.RequestPurpose
-import com.freevibe.data.remote.purpose
+import com.freevibe.data.repository.EditedSoundCopy
+import com.freevibe.data.repository.SoundEditorFileRepository
 import com.freevibe.service.AudioExportFormat
 import com.freevibe.service.AudioFadeCurve
 import com.freevibe.service.AudioTrimmer
-import com.freevibe.service.MediaFamily
-import com.freevibe.service.MediaCopyStore
-import com.freevibe.service.MediaIngestionLimitExceeded
-import com.freevibe.service.ShareOutbox
 import com.freevibe.service.SoundApplier
 import com.freevibe.service.SoundUrlResolver
-import com.freevibe.service.copyStreamCapped
 import com.freevibe.service.downloadHistoryId
-import com.freevibe.service.isLocalMediaLocator
 import com.freevibe.service.isLosslessCutAllowed
 import com.freevibe.service.losslessCutExportFormat
-import com.freevibe.service.moveStagedFileIntoPlace
-import com.freevibe.service.normalizeMediaFileName
-import com.freevibe.service.requireSniffedMediaFile
-import com.freevibe.service.sha256File
 import com.freevibe.service.speedAdjustedDurationMs
-import com.freevibe.service.stageLocalMediaLocator
 import com.freevibe.util.UiTextException
 import com.freevibe.util.displayMessage
 import com.freevibe.util.uiText
@@ -48,10 +37,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.io.File
-import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.inject.Inject
@@ -144,17 +129,15 @@ data class SoundEditorState(
     }
 }
 
-private val FILE_SANITIZE_REGEX = Regex("[^a-zA-Z0-9._-]")
 private val NAME_SANITIZE_REGEX = Regex("[^a-zA-Z0-9]")
 
 @HiltViewModel
 class SoundEditorViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val okHttpClient: OkHttpClient,
+    private val editorFiles: SoundEditorFileRepository,
     private val soundApplier: SoundApplier,
     private val audioTrimmer: AudioTrimmer,
     private val soundUrlResolver: SoundUrlResolver,
-    private val mediaCopyStore: MediaCopyStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SoundEditorState())
@@ -203,19 +186,20 @@ class SoundEditorViewModel @Inject constructor(
         loadRemoteSound(sound.name) {
             val resolvedUrl = soundUrlResolver.resolve(sound)
                 ?: throw IllegalStateException(context.getString(com.freevibe.R.string.editor_sound_err_no_url))
-            downloadToCache(resolvedUrl, sound.name, soundKey)
+            editorFiles.fetchSound(resolvedUrl, buildRemoteAudioCacheFileName(sound.name, soundKey, resolvedUrl))
         }
         return true
     }
 
     fun loadFromUrl(url: String, name: String) {
-        loadedSoundKey = buildRemoteAudioCacheIdentity(url, name)
+        val cacheIdentity = buildRemoteAudioCacheIdentity(url, name)
+        loadedSoundKey = cacheIdentity
         loadedDownloadCandidateId = null
         loadedOriginalLocator = url
-        loadRemoteSound(name) { downloadToCache(url, name, buildRemoteAudioCacheIdentity(url, name)) }
+        loadRemoteSound(name) { editorFiles.fetchSound(url, buildRemoteAudioCacheFileName(name, cacheIdentity, url)) }
     }
 
-    private fun loadRemoteSound(name: String, loader: suspend () -> File) {
+    private fun loadRemoteSound(name: String, loader: suspend () -> String) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             stopPlayback()
@@ -246,9 +230,9 @@ class SoundEditorViewModel @Inject constructor(
                 )
             }
             try {
-                val file = withContext(Dispatchers.IO) { loader() }
-                val waveform = withContext(Dispatchers.Default) { extractWaveform(file.absolutePath) }
-                val timing = withContext(Dispatchers.IO) { getAudioTiming(file.absolutePath) }
+                val path = withContext(Dispatchers.IO) { loader() }
+                val waveform = withContext(Dispatchers.Default) { extractWaveform(path) }
+                val timing = withContext(Dispatchers.IO) { getAudioTiming(path) }
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -256,7 +240,7 @@ class SoundEditorViewModel @Inject constructor(
                         waveformUnavailable = waveform == null,
                         durationMs = timing.durationMs,
                         frameDurationMs = timing.frameDurationMs,
-                        localFilePath = file.absolutePath,
+                        localFilePath = path,
                         trimStartMs = 0,
                         trimEndMs = defaultRingtoneTrimEndMs(timing.durationMs),
                     )
@@ -311,12 +295,12 @@ class SoundEditorViewModel @Inject constructor(
                     success = null,
                 )
             }
-            var cachedFile: File? = null
+            var cachedPath: String? = null
             try {
-                val file = withContext(Dispatchers.IO) { copyUriToCache(uri).also { cachedFile = it } }
-                val name = file.nameWithoutExtension
-                val waveform = withContext(Dispatchers.Default) { extractWaveform(file.absolutePath) }
-                val timing = withContext(Dispatchers.IO) { getAudioTiming(file.absolutePath) }
+                val path = editorFiles.importSound(uri).also { cachedPath = it }
+                val name = path.substringAfterLast('/').substringBeforeLast('.')
+                val waveform = withContext(Dispatchers.Default) { extractWaveform(path) }
+                val timing = withContext(Dispatchers.IO) { getAudioTiming(path) }
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -325,7 +309,7 @@ class SoundEditorViewModel @Inject constructor(
                         waveformUnavailable = waveform == null,
                         durationMs = timing.durationMs,
                         frameDurationMs = timing.frameDurationMs,
-                        localFilePath = file.absolutePath,
+                        localFilePath = path,
                         trimStartMs = 0,
                         trimEndMs = defaultRingtoneTrimEndMs(timing.durationMs),
                     )
@@ -334,7 +318,7 @@ class SoundEditorViewModel @Inject constructor(
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 // A revoked or malformed local URI can fail after the bounded copy
                 // succeeds. Do not leave that unusable cache entry behind.
-                cachedFile?.delete()
+                cachedPath?.let(editorFiles::discard)
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -538,7 +522,7 @@ class SoundEditorViewModel @Inject constructor(
                 val applyResult = try {
                     soundApplier.applyFromLocalFile(prepared.path, s.fileName, type)
                 } finally {
-                    prepared.deleteAfterUse()
+                    editorFiles.deleteAfterUse(prepared)
                 }
                 applyResult
                     .onSuccess {
@@ -573,7 +557,7 @@ class SoundEditorViewModel @Inject constructor(
                     soundApplier.exportFromLocalFile(prepared.path, state.fileName)
                         .getOrThrow()
                 } finally {
-                    prepared.deleteAfterUse()
+                    editorFiles.deleteAfterUse(prepared)
                 }
                 _state.update {
                     it.copy(
@@ -604,85 +588,45 @@ class SoundEditorViewModel @Inject constructor(
     private suspend fun prepareEditedSoundCopy(
         state: SoundEditorState,
         inputPath: String,
-    ): PreparedEditedSoundCopy {
-        val (candidateOriginal, _) = mediaCopyStore.findOriginal(
-            loadedDownloadCandidateId,
-            loadedOriginalLocator,
-        )
-        val inputFile = File(inputPath)
-        val inputHash = sha256File(inputFile)
-        val savedOriginal = candidateOriginal?.takeIf { original ->
-            original.originalSha256.isNotBlank() &&
-                original.originalSha256.equals(inputHash, ignoreCase = true)
-        }
-        val sourceHash = savedOriginal?.originalSha256 ?: inputHash
-        val key = mediaOptimizationKey(
-            "edited-sound",
-            sourceHash,
-            state.trimStartMs,
-            state.trimEndMs,
-            state.fadeInMs,
-            state.fadeOutMs,
-            state.fadeCurve.name,
-            state.playbackSpeed,
-            state.effectiveExportFormat.name,
-            state.exportBitrateKbps,
-            state.losslessCut,
-        )
-        mediaCopyStore.reusableCopy(savedOriginal?.id, key)?.let {
-            return PreparedEditedSoundCopy(it.file.absolutePath, temporary = false)
-        }
-
-        val renderedPath = audioTrimmer.trim(
-            inputPath = inputPath,
-            startMs = state.trimStartMs,
-            endMs = state.trimEndMs,
-            outputFileName = state.fileName,
-            fadeInMs = state.fadeInMs,
-            fadeOutMs = state.fadeOutMs,
-            fadeCurve = state.fadeCurve,
-            playbackSpeed = state.playbackSpeed,
-            exportFormat = state.exportFormat,
-            bitrateKbps = state.exportBitrateKbps,
-            losslessCut = state.losslessCut,
-        ).getOrElse { error ->
-            Log.w(TAG, "Audio render failed: ${error.javaClass.simpleName}")
-            throw UiTextException(uiText(R.string.editor_sound_render_failed), "Audio render failed", error)
-        }
-        val rendered = File(renderedPath)
-        if (savedOriginal == null) return PreparedEditedSoundCopy(renderedPath, temporary = true)
-        return try {
-            PreparedEditedSoundCopy(
-                path = mediaCopyStore.prepareCopy(
-                    downloadId = savedOriginal.id,
-                    sourceIdentity = sourceHash,
-                    optimizationKey = key,
-                    reason = "Edited sound",
-                    extension = state.effectiveExportFormat.extension,
-                    expectedBytes = rendered.length(),
-                    maxBytes = MAX_AUDIO_EDITOR_COPY_BYTES,
-                ) { pending ->
-                    rendered.inputStream().use { input ->
-                        pending.outputStream().use { output ->
-                            copyStreamCapped(input, output, MAX_AUDIO_EDITOR_COPY_BYTES)
-                        }
-                    }
-                }.file.absolutePath,
-                temporary = false,
+    ): EditedSoundCopy = editorFiles.prepareEditedCopy(
+        inputPath = inputPath,
+        savedSoundId = loadedDownloadCandidateId,
+        originalLocator = loadedOriginalLocator,
+        extension = state.effectiveExportFormat.extension,
+        optimizationKey = { sourceHash ->
+            mediaOptimizationKey(
+                "edited-sound",
+                sourceHash,
+                state.trimStartMs,
+                state.trimEndMs,
+                state.fadeInMs,
+                state.fadeOutMs,
+                state.fadeCurve.name,
+                state.playbackSpeed,
+                state.effectiveExportFormat.name,
+                state.exportBitrateKbps,
+                state.losslessCut,
             )
-        } finally {
-            rendered.delete()
-        }
-    }
-
-    private data class PreparedEditedSoundCopy(
-        val path: String,
-        val temporary: Boolean,
-    ) {
-        fun deleteAfterUse() {
-            if (temporary) File(path).delete()
-        }
-    }
+        },
+        render = {
+            audioTrimmer.trim(
+                inputPath = inputPath,
+                startMs = state.trimStartMs,
+                endMs = state.trimEndMs,
+                outputFileName = state.fileName,
+                fadeInMs = state.fadeInMs,
+                fadeOutMs = state.fadeOutMs,
+                fadeCurve = state.fadeCurve,
+                playbackSpeed = state.playbackSpeed,
+                exportFormat = state.exportFormat,
+                bitrateKbps = state.exportBitrateKbps,
+                losslessCut = state.losslessCut,
+            ).getOrElse { error ->
+                Log.w(TAG, "Audio render failed: ${error.javaClass.simpleName}")
+                throw UiTextException(uiText(R.string.editor_sound_render_failed), "Audio render failed", error)
+            }
+        },
+    )
 
     private fun startPlayback() {
         val path = _state.value.localFilePath ?: return
@@ -775,93 +719,8 @@ class SoundEditorViewModel @Inject constructor(
         super.onCleared()
     }
 
-    private suspend fun downloadToCache(url: String, name: String, cacheIdentity: String): File = withContext(Dispatchers.IO) {
-        val cacheDir = File(context.cacheDir, "audio_edit")
-        cacheDir.mkdirs()
-        if (isLocalMediaLocator(url)) {
-            return@withContext try {
-                stageLocalSoundForEditing(
-                    context = context,
-                    locator = url,
-                    baseName = buildRemoteAudioCacheFileName(name, cacheIdentity, url),
-                    maxBytes = MAX_EDIT_DOWNLOAD_BYTES,
-                )
-            } catch (e: MediaIngestionLimitExceeded) {
-                throw Exception(context.getString(com.freevibe.R.string.editor_sound_over_limit, MAX_EDIT_DOWNLOAD_BYTES / (1024 * 1024)), e)
-            }
-        }
-        val file = File(cacheDir, buildRemoteAudioCacheFileName(name, cacheIdentity, url))
-        if (!file.exists()) {
-            val tmpFile = File(cacheDir, file.name + ".tmp")
-            try {
-                val request = Request.Builder().purpose(RequestPurpose.EDIT).url(url).build()
-                okHttpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw Exception(context.getString(com.freevibe.R.string.editor_sound_download_http, response.code))
-                    val body = response.body ?: throw Exception(context.getString(com.freevibe.R.string.editor_sound_empty_body))
-                    // Editing is for short clips — cap at 96 MB so a hostile/misresolved YT
-                    // URL can't fill cacheDir while the user waits on the editor.
-                    val advertised = body.contentLength()
-                    if (advertised in 1..Long.MAX_VALUE && advertised > MAX_EDIT_DOWNLOAD_BYTES) {
-                        throw Exception(context.getString(com.freevibe.R.string.editor_sound_too_large, advertised / (1024 * 1024)))
-                    }
-                    body.byteStream().use { input ->
-                        FileOutputStream(tmpFile).use { output ->
-                            try {
-                                copyStreamCapped(input, output, MAX_EDIT_DOWNLOAD_BYTES)
-                            } catch (e: MediaIngestionLimitExceeded) {
-                                throw Exception(context.getString(com.freevibe.R.string.editor_sound_over_limit, MAX_EDIT_DOWNLOAD_BYTES / (1024 * 1024)), e)
-                            }
-                        }
-                    }
-                }
-                if (tmpFile.length() > 0) {
-                    // A half-copied final file would be reused by the exists() check above.
-                    moveStagedFileIntoPlace(tmpFile, file)
-                } else {
-                    tmpFile.delete()
-                    throw Exception(context.getString(com.freevibe.R.string.editor_sound_download_empty))
-                }
-            } catch (e: Exception) {
-                tmpFile.delete()
-                throw e
-            }
-        }
-        file
-    }
-
     private companion object {
         private const val TAG = "SoundEditor"
-        /** Max size for an audio file downloaded into the editor's cache. */
-        private const val MAX_EDIT_DOWNLOAD_BYTES = 96L * 1024 * 1024
-    }
-
-    private suspend fun copyUriToCache(uri: Uri): File = withContext(Dispatchers.IO) {
-        val cacheDir = File(context.cacheDir, "audio_edit")
-        cacheDir.mkdirs()
-        val fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "local_audio"
-        val safeName = fileName.replace(FILE_SANITIZE_REGEX, "_")
-        val tempFile = File(cacheDir, ".${safeName}.${System.nanoTime()}.part")
-        try {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(tempFile).use { output ->
-                    try {
-                        copyStreamCapped(input, output, MAX_EDIT_DOWNLOAD_BYTES)
-                    } catch (e: MediaIngestionLimitExceeded) {
-                        throw Exception(context.getString(com.freevibe.R.string.editor_sound_over_limit, MAX_EDIT_DOWNLOAD_BYTES / (1024 * 1024)), e)
-                    }
-                }
-            } ?: throw IllegalStateException(context.getString(com.freevibe.R.string.editor_sound_cannot_read))
-            if (tempFile.length() <= 0L) throw IllegalStateException(context.getString(com.freevibe.R.string.editor_sound_file_empty))
-
-            val sniffed = requireSniffedMediaFile(tempFile, MediaFamily.AUDIO, "Sound")
-            val file = File(cacheDir, normalizeMediaFileName(safeName, sniffed))
-            moveStagedFileIntoPlace(tempFile, file)
-            ShareOutbox.deleteExternalMedia(context, uri)
-            file
-        } catch (error: Exception) {
-            tempFile.delete()
-            throw error
-        }
     }
 
     /** Returns null when the file's amplitudes can't be read, so the screen can say so. */
@@ -962,8 +821,6 @@ class SoundEditorViewModel @Inject constructor(
         }
     }
 }
-
-private const val MAX_AUDIO_EDITOR_COPY_BYTES = 64L * 1024L * 1024L
 
 internal fun buildRemoteAudioCacheIdentity(url: String, name: String): String = "$name::$url"
 
@@ -1069,34 +926,6 @@ internal fun soundEditorEditGateMessage(sound: Sound, editConfirmed: Boolean): S
         SoundActionDecision.ALLOWED -> null
         SoundActionDecision.CONFIRMATION_REQUIRED -> capability.reason.takeUnless { editConfirmed }
         SoundActionDecision.DISABLED -> capability.reason
-    }
-}
-
-/**
- * Copies a sound the app already holds, such as an Aura Original, into the editor's cache. The real
- * format names the copy, since a locator like `rawresource:///123` has no extension to go by.
- */
-internal fun stageLocalSoundForEditing(
-    context: Context,
-    locator: String,
-    baseName: String,
-    maxBytes: Long,
-): File {
-    val staged = stageLocalMediaLocator(
-        context = context,
-        locator = locator,
-        tempDirectoryName = "audio_edit",
-        prefix = "local_",
-        maxBytes = maxBytes,
-    )
-    try {
-        val sniffed = requireSniffedMediaFile(staged, MediaFamily.AUDIO, "Sound")
-        val file = File(staged.parentFile, normalizeMediaFileName(baseName, sniffed))
-        moveStagedFileIntoPlace(staged, file)
-        return file
-    } catch (error: Exception) {
-        staged.delete()
-        throw error
     }
 }
 

@@ -3,6 +3,7 @@ package com.freevibe.ui.screens.editor
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.freevibe.R
+import com.freevibe.data.repository.stageLocalSoundForEditing
 import com.freevibe.service.MediaIngestionLimitExceeded
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,9 +56,9 @@ class LocalSoundEditingTest {
 
     @Test
     fun `the editor sends local sounds through staging, not the web client`() {
-        val source = File("src/main/java/com/freevibe/ui/screens/editor/SoundEditorViewModel.kt").readText()
-        val download = source.substringAfter("fun downloadToCache(")
-        val localBranch = download.indexOf("isLocalMediaLocator(url)")
+        val source = File("src/main/java/com/freevibe/data/repository/SoundEditorFileRepository.kt").readText()
+        val download = source.substringAfter("fun fetchSound(")
+        val localBranch = download.indexOf("isLocalMediaLocator(locator)")
         val webRequest = download.indexOf("Request.Builder()")
 
         assertTrue(localBranch >= 0)

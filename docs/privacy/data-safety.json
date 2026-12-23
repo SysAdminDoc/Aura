@@ -558,7 +558,7 @@
         "app/src/main/java/com/freevibe/FreeVibeApp.kt",
         "app/src/main/java/com/freevibe/service/AudioPreviewCache.kt",
         "app/src/main/java/com/freevibe/service/AudioTrimmer.kt",
-        "app/src/main/java/com/freevibe/ui/screens/editor/SoundEditorViewModel.kt",
+        "app/src/main/java/com/freevibe/data/repository/SoundEditorFileRepository.kt",
         "app/src/main/java/com/freevibe/ui/screens/settings/SettingsViewModel.kt"
       ],
       "dataTypes": ["Photos or images", "Audio files", "Provider response media"],
