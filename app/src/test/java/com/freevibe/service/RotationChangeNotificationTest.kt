@@ -1,5 +1,6 @@
 package com.freevibe.service
 
+import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
@@ -48,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 
 /**
@@ -203,6 +205,24 @@ class RotationChangeNotificationTest {
 
         assertEquals("h2", history.showing()[WallpaperTarget.HOME]?.wallpaperId)
         assertNotNull("now there's something to go back to", action(R.string.common_undo))
+    }
+
+    @Test
+    @Config(sdk = [27], application = Application::class)
+    fun `a tapped rotation and its Undo both run before Android 12`() = runBlocking {
+        RotationTriggerService.enqueueRotation(context)
+        awaitFinished(RotationTriggerService.WORK_NAME)
+        assertEquals("h1", history.showing()[WallpaperTarget.HOME]?.wallpaperId)
+        val before = history.showing().getValue(WallpaperTarget.HOME).historyId
+
+        RotationTriggerService.enqueueRotation(context)
+        awaitFinished(RotationTriggerService.WORK_NAME)
+        assertEquals("h2", history.showing()[WallpaperTarget.HOME]?.wallpaperId)
+
+        RotationTriggerService.enqueueUndo(context, homeHistoryId = before, lockHistoryId = 0L)
+        awaitFinished(RotationTriggerService.WORK_NAME)
+        assertEquals("h1", history.showing()[WallpaperTarget.HOME]?.wallpaperId)
+        assertEquals(WorkInfo.State.SUCCEEDED, work(RotationTriggerService.WORK_NAME).last().state)
     }
 
     @Test

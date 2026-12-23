@@ -238,7 +238,13 @@ class RotationTriggerService : Service() {
                         *input,
                     ),
                 )
-                .apply { if (restartCountdown) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
+                .apply {
+                    // Before Android 12 expedited work has to run as a foreground service with a
+                    // notification of its own, and fails without one. Ordinary work starts at once there.
+                    if (restartCountdown && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                    }
+                }
                 .build()
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(WORK_NAME, triggeredRotationPolicy(restartCountdown), request)

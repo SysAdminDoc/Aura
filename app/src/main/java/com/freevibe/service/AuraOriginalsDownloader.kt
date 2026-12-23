@@ -1,6 +1,7 @@
 package com.freevibe.service
 
 import android.content.Context
+import android.os.Build
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -232,7 +233,12 @@ class AuraOriginalsDownloader @AssistedInject constructor(
             val request = OneTimeWorkRequestBuilder<AuraOriginalsDownloader>()
                 .setConstraints(constraints)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .apply {
+                    // Before Android 12 expedited work needs a foreground notification this worker doesn't have.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                    }
+                }
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 WORK_NAME,
