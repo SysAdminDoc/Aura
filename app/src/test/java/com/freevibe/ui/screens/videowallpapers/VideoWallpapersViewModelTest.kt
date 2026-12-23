@@ -2,6 +2,8 @@ package com.freevibe.ui.screens.videowallpapers
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Bundle
+import androidx.media3.common.PlaybackException
 import com.freevibe.data.legal.ProviderBuild
 import com.freevibe.data.legal.ProviderChannel
 import com.freevibe.data.local.PreferencesManager
@@ -35,6 +37,7 @@ import com.freevibe.service.videoClipWindow
 import com.freevibe.util.rethrowIfCancelled
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -380,6 +383,7 @@ class VideoWallpapersViewModelTest {
         favoritesRepo: FavoritesRepository = favoritesBackedBy(mutableListOf()),
         pixabayApi: PixabayApi = mockk(relaxed = true),
         prefs: PreferencesManager = mockk(relaxed = true),
+        videoPreviewCache: VideoPreviewCache = mockk(relaxed = true),
     ): VideoWallpapersViewModel {
         val context = mockk<Context>(relaxed = true)
         every { context.applicationContext } returns context
@@ -397,7 +401,7 @@ class VideoWallpapersViewModelTest {
             sourceMetrics = SourceMetrics(),
             ytDlpUpdateManager = mockk<YtDlpUpdateManager>(relaxed = true),
             ytDlpRequestFactory = mockk<YouTubeYtDlpRequestFactory>(relaxed = true),
-            videoPreviewCache = mockk<VideoPreviewCache>(relaxed = true),
+            videoPreviewCache = videoPreviewCache,
             av1CodecSupport = mockk<Av1CodecSupport>(relaxed = true),
             voteRepo = mockk<VoteRepository>(relaxed = true),
             reportRepo = mockk<CommunityReportRepository>(relaxed = true),
@@ -562,6 +566,72 @@ class VideoWallpapersViewModelTest {
 
         assertTrue(viewModel.streamFailedIds.value.isEmpty())
         assertEquals(stream, viewModel.getStreamUrl("yt_dQw4w9WgXcQ"))
+    }
+
+    private fun playbackError(code: Int): PlaybackException =
+        object : PlaybackException("stopped", null, code, mockk<Bundle>(), 0L) {}
+
+    @Test
+    fun `a YouTube clip cut off partway gets one new stream before the page gives up`() = runTest(dispatcher) {
+        val id = "yt_dQw4w9WgXcQ"
+        val first = "https://rr1---sn-abc.googlevideo.com/videoplayback?itag=18"
+        val second = "https://rr2---sn-abc.googlevideo.com/videoplayback?itag=22"
+        val youtubeRepo = mockk<YouTubeRepository>(relaxed = true) {
+            coEvery { getVideoStreamUrl("dQw4w9WgXcQ") } returnsMany listOf(first, second)
+        }
+        val previewCache = mockk<VideoPreviewCache>(relaxed = true)
+        val viewModel = savedVideoViewModel(youtubeRepo = youtubeRepo, videoPreviewCache = previewCache)
+        assumeTrue(canPreviewVideoInCurrentArtifact(youtubeFeedItem))
+        viewModel.resolveSavedVideo(savedYouTube)
+        advanceUntilIdle()
+        assertEquals(first, viewModel.getStreamUrl(id))
+
+        viewModel.onPreviewFailed(youtubeFeedItem, playbackError(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+        assertNull("a refused link isn't handed out again", viewModel.getStreamUrl(id))
+        advanceUntilIdle()
+
+        assertEquals(second, viewModel.getStreamUrl(id))
+        assertTrue(id in viewModel.resolvedIds.value)
+        assertTrue(viewModel.streamFailedIds.value.isEmpty())
+        coVerifyOrder {
+            previewCache.forget(id)
+            youtubeRepo.getVideoStreamUrl("dQw4w9WgXcQ")
+        }
+
+        viewModel.onPreviewFailed(youtubeFeedItem, playbackError(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+        advanceUntilIdle()
+
+        assertNull(viewModel.getStreamUrl(id))
+        assertEquals(setOf(id), viewModel.streamFailedIds.value)
+        assertEquals("the page says why", setOf(id), viewModel.streamRefusedIds.value)
+        coVerify(exactly = 2) { youtubeRepo.getVideoStreamUrl(any()) }
+
+        viewModel.search("rain")
+        assertTrue(viewModel.streamRefusedIds.value.isEmpty())
+        cancelFeedLoad(viewModel)
+    }
+
+    @Test
+    fun `only a refused YouTube link is replaced`() = runTest(dispatcher) {
+        val stream = "https://rr1---sn-abc.googlevideo.com/videoplayback?itag=18"
+        val youtubeRepo = mockk<YouTubeRepository>(relaxed = true) {
+            coEvery { getVideoStreamUrl(any()) } returns stream
+        }
+        val viewModel = savedVideoViewModel(youtubeRepo = youtubeRepo)
+        assumeTrue(canPreviewVideoInCurrentArtifact(youtubeFeedItem))
+        viewModel.resolveSavedVideo(savedYouTube)
+        advanceUntilIdle()
+
+        viewModel.onPreviewFailed(youtubeFeedItem, playbackError(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
+        viewModel.onPreviewFailed(
+            youtubeFeedItem.copy(id = "px_1", source = "Pexels"),
+            playbackError(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS),
+        )
+        advanceUntilIdle()
+
+        assertEquals(stream, viewModel.getStreamUrl("yt_dQw4w9WgXcQ"))
+        assertTrue(viewModel.streamRefusedIds.value.isEmpty())
+        coVerify(exactly = 1) { youtubeRepo.getVideoStreamUrl(any()) }
     }
 
     @Test

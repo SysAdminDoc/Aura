@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -235,7 +236,7 @@ class SoundsViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { tiktokRepo.playableMediaUrl(match { it.id == expired.id }, any()) }
-        verify { playbackManager.play(match { it.id == expired.id }, refreshed, any()) }
+        verify { playbackManager.play(match { it.id == expired.id }, refreshed, any(), any(), isNull()) }
     }
 
     @Test
@@ -882,6 +883,98 @@ class SoundsViewModelTest {
         assertEquals("https://example.com/fresh-focus.mp3", viewModel.selectedSound.value?.previewUrl)
     }
 
+    private class Played(val url: String, val startAtMs: Long, val refuse: (Long) -> Unit)
+
+    /** Keeps what it's asked to play, and lets a test refuse the link the way YouTube does. */
+    private fun refusablePlayer(played: MutableList<Played>): AudioPlaybackManager {
+        val current = MutableStateFlow<String?>(null)
+        return mockk<AudioPlaybackManager>(relaxed = true).also { player ->
+            every { player.currentSoundId } returns current
+            every { player.currentPosition } returns MutableStateFlow(0L)
+            every { player.duration } returns MutableStateFlow(0L)
+            every { player.isPlaying } returns MutableStateFlow(false)
+            every { player.play(any(), any(), any(), any(), any()) } answers {
+                current.value = firstArg<Sound>().stableKey()
+                played += Played(arg(1), arg(3), checkNotNull(arg<((Long) -> Unit)?>(4)))
+            }
+            every { player.stop() } answers { current.value = null }
+        }
+    }
+
+    @Test
+    fun `a youtube preview cut off partway carries on from there with another link, once`() = runTest(dispatcher) {
+        assumeYouTubeAvailable()
+        val youtubeRepo = mockk<YouTubeRepository>()
+        stubCommonDependencies(youtubeRepo)
+        coEvery { youtubeRepo.getAudioPreviewUrl("focus12345", linkRefused = false) } returns "https://example.com/first.webm"
+        coEvery { youtubeRepo.getAudioPreviewUrl("focus12345", linkRefused = true) } returns "https://example.com/second.m4a"
+        val previewCache = mockk<AudioPreviewCache>()
+        coEvery { previewCache.prebuffer(any()) } returns true
+        coEvery { previewCache.forget(any()) } returns Unit
+        val played = mutableListOf<Played>()
+        val viewModel = createViewModel(
+            youtubeRepo = youtubeRepo,
+            audioPlaybackManagerOverride = refusablePlayer(played),
+            audioPreviewCacheOverride = previewCache,
+        )
+        advanceUntilIdle()
+        val sound = testSound("yt_focus12345", ContentSource.YOUTUBE, "Focus Loop")
+
+        // runCurrent, since the progress loop ticks for as long as a sound is current.
+        viewModel.togglePlayback(sound)
+        runCurrent()
+        played.single().refuse(42_000L)
+        assertEquals("it shows as loading meanwhile", sound.stableKey(), viewModel.state.value.resolvingId)
+        runCurrent()
+
+        assertEquals(listOf("https://example.com/first.webm", "https://example.com/second.m4a"), played.map { it.url })
+        assertEquals(listOf(0L, 42_000L), played.map { it.startAtMs })
+        assertEquals(null, viewModel.state.value.error)
+        coVerify(exactly = 1) { previewCache.forget(match { it.id == sound.id }) }
+
+        played.last().refuse(43_000L)
+        runCurrent()
+
+        assertEquals("Try updating the YouTube extractor", viewModel.state.value.error)
+        assertEquals(null, viewModel.state.value.resolvingId)
+        assertEquals(null, viewModel.state.value.playingId)
+        assertEquals(2, played.size)
+        coVerify(exactly = 1) { youtubeRepo.getAudioPreviewUrl("focus12345", linkRefused = true) }
+    }
+
+    @Test
+    fun `a youtube preview stopped while its new link is found stays stopped`() = runTest(dispatcher) {
+        assumeYouTubeAvailable()
+        val youtubeRepo = mockk<YouTubeRepository>()
+        stubCommonDependencies(youtubeRepo)
+        val newLink = CompletableDeferred<String?>()
+        coEvery { youtubeRepo.getAudioPreviewUrl("focus12345", linkRefused = false) } returns "https://example.com/first.webm"
+        coEvery { youtubeRepo.getAudioPreviewUrl("focus12345", linkRefused = true) } coAnswers { newLink.await() }
+        val previewCache = mockk<AudioPreviewCache>()
+        coEvery { previewCache.prebuffer(any()) } returns true
+        coEvery { previewCache.forget(any()) } returns Unit
+        val played = mutableListOf<Played>()
+        val viewModel = createViewModel(
+            youtubeRepo = youtubeRepo,
+            audioPlaybackManagerOverride = refusablePlayer(played),
+            audioPreviewCacheOverride = previewCache,
+        )
+        advanceUntilIdle()
+        val sound = testSound("yt_focus12345", ContentSource.YOUTUBE, "Focus Loop")
+        viewModel.togglePlayback(sound)
+        runCurrent()
+        played.single().refuse(42_000L)
+        runCurrent()
+
+        viewModel.togglePlayback(sound)
+        newLink.complete("https://example.com/second.m4a")
+        advanceUntilIdle()
+
+        assertEquals(1, played.size)
+        assertEquals(null, viewModel.state.value.playingId)
+        assertEquals(null, viewModel.state.value.error)
+    }
+
     @Test
     fun `cached youtube playback shows loading state until audio starts`() = runTest(dispatcher) {
         assumeYouTubeAvailable()
@@ -1435,6 +1528,7 @@ class SoundsViewModelTest {
         every { context.getString(R.string.feedback_report_submitted) } returns "Report submitted"
         every { context.getString(R.string.sound_error_resolve_stream) } returns
             "Couldn't get a playable audio link"
+        every { context.getString(R.string.youtube_stream_refused) } returns "Try updating the YouTube extractor"
         every { context.getString(R.string.feedback_creator_blocked) } returns "Creator blocked"
         every { context.getString(R.string.feedback_upload_deleted) } returns "Upload deleted"
         every { context.getString(R.string.feedback_delete_failed, "Offline") } returns "Delete failed: Offline"

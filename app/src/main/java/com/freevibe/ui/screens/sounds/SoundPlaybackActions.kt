@@ -42,6 +42,8 @@ internal class SoundPlaybackActions(
     private val scope: CoroutineScope,
     /** Stream resolve for YouTube, fresh signed link for an expired TikTok clip. */
     private val resolveRemotePreview: suspend (Sound) -> String?,
+    /** Another link for a YouTube sound whose last one was refused. */
+    private val replaceRefusedPreview: suspend (Sound) -> String?,
     private val shouldRefreshRemotePreview: (Sound) -> Boolean,
     private val youtubeDisabledMessage: () -> String,
     private val persistFeed: (SoundsUiState) -> Unit = {},
@@ -191,7 +193,36 @@ internal class SoundPlaybackActions(
         return refreshedSound
     }
 
-    private fun startPlayback(sound: Sound) {
+    /**
+     * YouTube can stop serving a sound partway. It carries on from there with another link once.
+     * When that one is refused too, only a newer extractor helps, so the message says that.
+     */
+    private fun carryOnWithAnotherLink(sound: Sound, playedMs: Long) {
+        val soundKey = sound.stableKey()
+        state.update { it.copy(resolvingId = soundKey) }
+        scope.launch {
+            // What was kept may be in another format than the next link's.
+            audioPreviewCache.forget(sound)
+            val url = replaceRefusedPreview(sound)
+            if (state.value.resolvingId != soundKey) return@launch
+            if (url == null) {
+                showLinkRefused()
+            } else {
+                startPlayback(cacheResolvedPreview(sound, url), playedMs) { showLinkRefused() }
+            }
+        }
+    }
+
+    private fun showLinkRefused() {
+        stopPlayback()
+        state.update { it.copy(error = context.getString(com.freevibe.R.string.youtube_stream_refused)) }
+    }
+
+    private fun startPlayback(
+        sound: Sound,
+        startAtMs: Long = 0L,
+        onLinkRefused: (Long) -> Unit = { playedMs -> carryOnWithAnotherLink(sound, playedMs) },
+    ) {
         if (sound.source == ContentSource.YOUTUBE && !youtubeProviderEnabled.value) {
             state.update { it.copy(error = youtubeDisabledMessage()) }
             return
@@ -201,7 +232,13 @@ internal class SoundPlaybackActions(
         if (sound.source == ContentSource.YOUTUBE) {
             state.update { it.copy(resolvingId = soundKey) }
         }
-        audioPlaybackManager.play(sound, sound.previewUrl, previewVolume.value)
+        audioPlaybackManager.play(
+            sound = sound,
+            url = sound.previewUrl,
+            volume = previewVolume.value,
+            startAtMs = startAtMs,
+            onLinkRefused = onLinkRefused.takeIf { sound.source == ContentSource.YOUTUBE },
+        )
         progressJob?.cancel()
         progressJob = scope.launch {
             while (audioPlaybackManager.currentSoundId.value == soundKey) {

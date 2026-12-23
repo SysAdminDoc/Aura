@@ -25,6 +25,7 @@ import com.freevibe.service.AudioTrimmer
 import com.freevibe.service.LoudnessChange
 import com.freevibe.service.SoundApplier
 import com.freevibe.service.SoundUrlResolver
+import com.freevibe.service.fetch
 import com.freevibe.service.SoundVibration
 import com.freevibe.service.SoundVibrations
 import com.freevibe.service.VibrationSupport
@@ -34,6 +35,7 @@ import com.freevibe.service.losslessCutExportFormat
 import com.freevibe.service.speedAdjustedDurationMs
 import com.freevibe.util.UiTextException
 import com.freevibe.util.displayMessage
+import com.freevibe.util.rethrowIfCancelled
 import com.freevibe.util.uiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -223,7 +225,10 @@ class SoundEditorViewModel @Inject constructor(
         loadRemoteSound(sound.name) {
             val resolvedUrl = soundUrlResolver.resolve(sound)
                 ?: throw IllegalStateException(context.getString(com.freevibe.R.string.editor_sound_err_no_url))
-            editorFiles.fetchSound(resolvedUrl, buildRemoteAudioCacheFileName(sound.name, soundKey, resolvedUrl))
+            soundUrlResolver.fetch(context, sound, resolvedUrl) { address ->
+                runCatching { editorFiles.fetchSound(address, buildRemoteAudioCacheFileName(sound.name, soundKey, address)) }
+                    .onFailure { it.rethrowIfCancelled() }
+            }.getOrThrow()
         }
         return true
     }

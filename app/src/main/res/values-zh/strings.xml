@@ -258,6 +258,7 @@
     <string name="settings_ytdlp_update_toast_failed">YouTube 提取器更新失败：%1$s</string>
     <string name="settings_ytdlp_update_unknown_error">未知错误</string>
     <string name="ytdlp_video_url_update_hint">无法获取视频 URL。请尝试在设置中更新 YouTube 提取器。</string>
+    <string name="youtube_stream_refused">YouTube 中途停止了发送。请尝试在设置中更新 YouTube 提取器。</string>
 
     <!-- AI generation screen -->
     <string name="common_back">返回</string>

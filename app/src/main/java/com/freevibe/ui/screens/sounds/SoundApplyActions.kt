@@ -17,6 +17,7 @@ import com.freevibe.service.DownloadManager
 import com.freevibe.service.SoundApplier
 import com.freevibe.service.SoundUrlResolver
 import com.freevibe.service.downloadHistoryId
+import com.freevibe.service.fetch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -61,12 +62,14 @@ internal class SoundApplyActions(
                     state.update { it.copy(isApplying = false, error = context.getString(com.freevibe.R.string.sound_error_resolve_audio)) }
                     return@launch
                 }
-            soundApplier.downloadAndApply(
-                url = url,
-                fileName = sound.name,
-                type = type,
-                savedOriginalId = downloadHistoryId("SOUND", sound.stableKey()),
-            )
+            soundUrlResolver.fetch(context, sound, url) { address ->
+                soundApplier.downloadAndApply(
+                    url = address,
+                    fileName = sound.name,
+                    type = type,
+                    savedOriginalId = downloadHistoryId("SOUND", sound.stableKey()),
+                )
+            }
                 .onSuccess {
                     val setAsLabel = context.getString(
                         when (type) {

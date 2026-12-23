@@ -297,12 +297,16 @@ class YouTubeRepository @Inject constructor(
         }
     }
 
-    /** Resolve a lightweight preview with NewPipe first; yt-dlp remains a fallback. */
-    suspend fun getAudioPreviewUrl(videoId: String): String? = withContext(Dispatchers.IO) {
+    /**
+     * Resolve a lightweight preview with NewPipe first; yt-dlp remains a fallback. After YouTube has
+     * refused a link, [linkRefused] gets another one, from yt-dlp first since NewPipe's was the one refused.
+     */
+    suspend fun getAudioPreviewUrl(videoId: String, linkRefused: Boolean = false): String? = withContext(Dispatchers.IO) {
         if (!isProviderEnabled()) {
             sourceMetrics.recordDisabled(sourceName)
             return@withContext null
         }
+        if (linkRefused) streamCache.remove(videoId)
         streamCache[videoId]?.let { cached ->
             if (System.currentTimeMillis() - cached.cachedAt <= STREAM_TTL_MS) return@withContext cached.url
             streamCache.remove(videoId)
@@ -318,13 +322,7 @@ class YouTubeRepository @Inject constructor(
                     sourceMetrics.measure(sourceName) {
                         val startedAt = android.os.SystemClock.elapsedRealtime()
                         val pageUrl = "https://www.youtube.com/watch?v=$videoId"
-                        val result = executeYouTubeFailover(
-                            primaryEngine = YouTubeExtractionEngine.NEWPIPE,
-                            fallbackEngine = YouTubeExtractionEngine.YT_DLP,
-                            primary = { resolveNewPipeAudio(pageUrl, preferLowBitrate = true) },
-                            fallback = { resolveYtDlpAudio(pageUrl, format = "worstaudio") },
-                            isUsable = String::isNotBlank,
-                        )
+                        val result = resolveAudio(pageUrl, preferLowBitrate = true, ytDlpFirst = linkRefused)
                         reportExtractionResult(result)
                         val streamUrl = result.value ?: throw YouTubeExtractionUnavailableException(
                             primaryError = result.primaryError,
@@ -353,8 +351,8 @@ class YouTubeRepository @Inject constructor(
         }
     }
 
-    /** High quality URL for download/apply — NewPipe first, yt-dlp fallback. */
-    suspend fun getAudioStreamUrl(videoId: String): String? = withContext(Dispatchers.IO) {
+    /** High quality URL for download/apply, resolved in the same order as [getAudioPreviewUrl]. */
+    suspend fun getAudioStreamUrl(videoId: String, linkRefused: Boolean = false): String? = withContext(Dispatchers.IO) {
         if (!isProviderEnabled()) {
             sourceMetrics.recordDisabled(sourceName)
             return@withContext null
@@ -362,13 +360,7 @@ class YouTubeRepository @Inject constructor(
         try {
             sourceMetrics.measure(sourceName) {
                 val pageUrl = "https://www.youtube.com/watch?v=$videoId"
-                val result = executeYouTubeFailover(
-                    primaryEngine = YouTubeExtractionEngine.NEWPIPE,
-                    fallbackEngine = YouTubeExtractionEngine.YT_DLP,
-                    primary = { resolveNewPipeAudio(pageUrl, preferLowBitrate = false) },
-                    fallback = { resolveYtDlpAudio(pageUrl, format = "bestaudio") },
-                    isUsable = String::isNotBlank,
-                )
+                val result = resolveAudio(pageUrl, preferLowBitrate = false, ytDlpFirst = linkRefused)
                 reportExtractionResult(result)
                 result.value ?: throw YouTubeExtractionUnavailableException(
                     primaryError = result.primaryError,
@@ -461,6 +453,24 @@ class YouTubeRepository @Inject constructor(
         .filter { it.duration in minDuration.toDouble()..maxDuration.toDouble() }
         .filter { sound -> blocked.none { it.containsMatchIn(sound.name) } }
         .filter { !it.name.contains("#") }
+
+    private suspend fun resolveAudio(
+        pageUrl: String,
+        preferLowBitrate: Boolean,
+        ytDlpFirst: Boolean,
+    ): YouTubeFailoverResult<String> {
+        val newPipe: suspend () -> String? = { resolveNewPipeAudio(pageUrl, preferLowBitrate) }
+        val ytDlp: suspend () -> String? = {
+            resolveYtDlpAudio(pageUrl, format = if (preferLowBitrate) "worstaudio" else "bestaudio")
+        }
+        return executeYouTubeFailover(
+            primaryEngine = if (ytDlpFirst) YouTubeExtractionEngine.YT_DLP else YouTubeExtractionEngine.NEWPIPE,
+            fallbackEngine = if (ytDlpFirst) YouTubeExtractionEngine.NEWPIPE else YouTubeExtractionEngine.YT_DLP,
+            primary = if (ytDlpFirst) ytDlp else newPipe,
+            fallback = if (ytDlpFirst) newPipe else ytDlp,
+            isUsable = String::isNotBlank,
+        )
+    }
 
     private fun resolveNewPipeAudio(pageUrl: String, preferLowBitrate: Boolean): String? {
         val service = NewPipe.getService(ServiceList.YouTube.serviceId)

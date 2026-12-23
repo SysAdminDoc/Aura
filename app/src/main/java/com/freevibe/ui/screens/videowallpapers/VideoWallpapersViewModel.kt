@@ -5,6 +5,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.PlaybackException
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.CommunityReportReason
 import com.freevibe.data.model.FavoriteEntity
@@ -105,6 +106,10 @@ class VideoWallpapersViewModel @Inject constructor(
     /** Videos whose stream couldn't be found, so the preview says so instead of spinning. */
     private val _streamFailedIds = MutableStateFlow<Set<String>>(emptySet())
     val streamFailedIds = _streamFailedIds.asStateFlow()
+
+    /** Videos whose YouTube link was refused while playing. Each gets one more; after that the page suggests an extractor update. */
+    private val _streamRefusedIds = MutableStateFlow<Set<String>>(emptySet())
+    val streamRefusedIds = _streamRefusedIds.asStateFlow()
 
     /** IDs of the videos saved under Favorites, so a card and the full-screen preview show which are. */
     val favoriteVideoIds = favoritesRepo.getVideos()
@@ -210,6 +215,7 @@ class VideoWallpapersViewModel @Inject constructor(
         previewResolveInFlight.clear()
         _resolvedIds.value = emptySet()
         _streamFailedIds.value = emptySet()
+        _streamRefusedIds.value = emptySet()
         load()
     }
 
@@ -239,6 +245,7 @@ class VideoWallpapersViewModel @Inject constructor(
         previewResolveInFlight.clear()
         _resolvedIds.value = emptySet()
         _streamFailedIds.value = emptySet()
+        _streamRefusedIds.value = emptySet()
         load()
     }
 
@@ -275,6 +282,24 @@ class VideoWallpapersViewModel @Inject constructor(
             } finally {
                 previewResolveInFlight.remove(item.id)
             }
+        }
+    }
+
+    /** YouTube can stop serving a clip partway. The first time, the page gets another link by itself. */
+    fun onPreviewFailed(item: VideoWallpaperItem, error: PlaybackException) {
+        if (item.source != "YouTube" || error.errorCode != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) return
+        val hadAnother = item.id in _streamRefusedIds.value
+        _streamRefusedIds.update { it + item.id }
+        streamUrls.remove(item.id)
+        _resolvedIds.update { it - item.id }
+        if (hadAnother) {
+            _streamFailedIds.update { it + item.id }
+            return
+        }
+        viewModelScope.launch {
+            // What was kept may be in another format than the next link's.
+            videoPreviewCache.forget(item.id)
+            ensureStreamResolved(item)
         }
     }
 

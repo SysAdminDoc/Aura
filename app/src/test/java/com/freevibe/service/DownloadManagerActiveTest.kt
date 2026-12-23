@@ -64,6 +64,7 @@ class DownloadManagerActiveTest {
             downloadTrash = mockk(relaxed = true),
             mediaCopyStore = mockk(relaxed = true),
             resumeLedger = DownloadResumeLedger(context, Moshi.Builder().build()),
+            youtubeRepo = mockk(),
         )
         val source = File(context.filesDir, "source_wallpaper.png")
         source.writeBytes(Base64.getDecoder().decode(ONE_PIXEL_PNG))

@@ -127,7 +127,7 @@ internal fun rememberVideoPreviewPlayer(
     players: VideoPreviewPlayers,
     item: MediaItem,
     onBuffering: (Boolean) -> Unit = {},
-    onFailed: () -> Unit = {},
+    onFailed: (PlaybackException) -> Unit = {},
 ): ExoPlayer? = key(players, item) {
     val currentOnBuffering by rememberUpdatedState(onBuffering)
     val currentOnFailed by rememberUpdatedState(onFailed)
@@ -139,7 +139,7 @@ internal fun rememberVideoPreviewPlayer(
                     currentOnBuffering(playbackState == Player.STATE_IDLE || playbackState == Player.STATE_BUFFERING)
                 }
 
-                override fun onPlayerError(error: PlaybackException) = currentOnFailed()
+                override fun onPlayerError(error: PlaybackException) = currentOnFailed(error)
             },
         )
     }

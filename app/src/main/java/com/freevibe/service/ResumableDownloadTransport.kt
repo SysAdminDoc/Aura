@@ -160,7 +160,7 @@ internal class ResumableDownloadTransport(
                     response.code in RESTART_STATUS_CODES -> null
                     else -> {
                         if (response.code in GONE_STATUS_CODES) ledger.discard(saved.id)
-                        throw IllegalStateException("Download failed: HTTP ${response.code}")
+                        throw HttpStatusException(response.code)
                     }
                 }
             }
@@ -183,7 +183,7 @@ internal class ResumableDownloadTransport(
         onProgress: (Long, Long) -> Unit,
     ): File {
         if (!response.isSuccessful) {
-            throw IllegalStateException("Download failed: HTTP ${response.code}")
+            throw HttpStatusException(response.code)
         }
         val expected = (response.body?.contentLength() ?: -1L).coerceAtLeast(0L)
         // Reject an oversized download up front when the server advertises a size.

@@ -267,6 +267,7 @@
     <string name="settings_ytdlp_update_toast_failed">YouTube extractor update failed: %1$s</string>
     <string name="settings_ytdlp_update_unknown_error">unknown error</string>
     <string name="ytdlp_video_url_update_hint">Could not get video URL. Try updating the YouTube extractor in Settings.</string>
+    <string name="youtube_stream_refused">YouTube stopped sending this partway through. Try updating the YouTube extractor in Settings.</string>
 
     <!-- AI generation screen -->
     <string name="common_back">Back</string>

@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.freevibe.R
 import com.freevibe.data.local.DownloadDao
 import com.freevibe.data.model.ContentType
+import com.freevibe.data.repository.YouTubeRepository
 import com.squareup.moshi.Moshi
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -37,8 +38,10 @@ class DownloadManagerResumeTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val downloadDao = mockk<DownloadDao>(relaxed = true)
+    private val youtubeRepo = mockk<YouTubeRepository>()
     private val http = ScriptedHttp()
     private val png: ByteArray = Base64.getDecoder().decode(ONE_PIXEL_PNG)
+    private val ogg = "OggS".toByteArray() + ByteArray(60)
     private val stagingDir get() = File(context.cacheDir, "downloads")
     private lateinit var media: DownloadManagerActiveTest.FakeMediaProvider
     private lateinit var ledger: DownloadResumeLedger
@@ -62,6 +65,7 @@ class DownloadManagerResumeTest {
             downloadTrash = mockk(relaxed = true),
             mediaCopyStore = mockk(relaxed = true),
             resumeLedger = ledger,
+            youtubeRepo = youtubeRepo,
         )
         runBlocking { created.startupRestore.join() }
         return created
@@ -189,7 +193,6 @@ class DownloadManagerResumeTest {
 
     @Test
     fun `a restored sound is finished as the kind of sound it was`() = runBlocking {
-        val ogg = "OggS".toByteArray() + ByteArray(60)
         dropPartway(ogg)
         assertTrue(manager.downloadSound("s1", URL, "s1.ogg", ContentType.ALARM).isFailure)
         assertEquals("the folder it was headed for is kept", "ALARM", ledger.find(SOUND_ID)!!.retry!!.soundType)
@@ -205,6 +208,65 @@ class DownloadManagerResumeTest {
         val saved = media.rows.keys.single().toString()
         assertTrue(saved, saved.startsWith(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI.toString()))
         assertArrayEquals(ogg, media.rows.values.single().readBytes())
+    }
+
+    private suspend fun DownloadManager.downloadYouTubeSound() =
+        downloadSound(YOUTUBE_SOUND, OLD_LINK, "focus.ogg", ContentType.RINGTONE, source = "YOUTUBE")
+
+    @Test
+    fun `a YouTube link that's refused is replaced once and the sound still saves`() = runBlocking {
+        coEvery { youtubeRepo.getAudioStreamUrl("dQw4w9WgXcQ", linkRefused = true) } returns NEW_LINK
+        http.enqueue { it.answer(403) }
+        http.enqueue { it.answer(200, ogg, STRONG_ETAG) }
+
+        assertTrue(manager.downloadYouTubeSound().isSuccess)
+
+        assertEquals(listOf(OLD_LINK, NEW_LINK), http.requests.map { it.url.toString() })
+        assertArrayEquals(ogg, media.rows.values.single().readBytes())
+        assertTrue(manager.activeDownloads.value.getValue(YOUTUBE_ID).isComplete)
+        coVerify(exactly = 1) { youtubeRepo.getAudioStreamUrl(any(), any()) }
+    }
+
+    @Test
+    fun `Retry after a restart replaces a YouTube link that ran out in the meantime`() = runBlocking {
+        dropPartway(ogg)
+        assertTrue(manager.downloadYouTubeSound().isFailure)
+        coVerify(exactly = 0) { youtubeRepo.getAudioStreamUrl(any(), any()) }
+
+        val restarted = restartedManager()
+        coEvery { youtubeRepo.getAudioStreamUrl("dQw4w9WgXcQ", linkRefused = true) } returns NEW_LINK
+        http.enqueue { it.answer(403) }
+        http.enqueue { it.answer(200, ogg, STRONG_ETAG) }
+
+        assertTrue(restarted.retryDownload(YOUTUBE_ID).isSuccess)
+
+        assertEquals("another link can be another recording format, so it starts over", null, http.requests.last().header("Range"))
+        assertEquals(NEW_LINK, http.requests.last().url.toString())
+        assertArrayEquals(ogg, media.rows.values.single().readBytes())
+    }
+
+    @Test
+    fun `a YouTube sound refused twice says to update the extractor`() = runBlocking {
+        coEvery { youtubeRepo.getAudioStreamUrl(any(), any()) } returns NEW_LINK
+        repeat(2) { http.enqueue { it.answer(403) } }
+
+        val failure = manager.downloadYouTubeSound().exceptionOrNull()
+
+        val hint = context.getString(R.string.youtube_stream_refused)
+        assertEquals(hint, failure?.message)
+        assertEquals(hint, manager.activeDownloads.value.getValue(YOUTUBE_ID).error)
+        assertEquals(2, http.requests.size)
+        assertEquals(0, media.rows.size)
+    }
+
+    @Test
+    fun `other sources keep their own answer to a refusal`() = runBlocking {
+        http.enqueue { it.answer(403) }
+
+        assertTrue(manager.downloadSound("s1", URL, "s1.ogg", ContentType.ALARM, source = "FREESOUND").isFailure)
+
+        assertEquals(context.getString(R.string.download_failed_http, 403), manager.activeDownloads.value.getValue(SOUND_ID).error)
+        coVerify(exactly = 0) { youtubeRepo.getAudioStreamUrl(any(), any()) }
     }
 
     @Test
@@ -256,6 +318,10 @@ class DownloadManagerResumeTest {
     private companion object {
         const val ID = "wallpaper:w1"
         const val SOUND_ID = "sound:s1"
+        const val YOUTUBE_SOUND = "SOUND::YOUTUBE::yt_dQw4w9WgXcQ"
+        const val YOUTUBE_ID = "sound:$YOUTUBE_SOUND"
+        const val OLD_LINK = "https://rr1.example.test/videoplayback?expire=1&itag=140"
+        const val NEW_LINK = "https://rr2.example.test/videoplayback?expire=2&itag=251"
         const val URL = "https://example.test/w1.png"
         const val PAGE_URL = "https://example.test/page/w1"
         const val KEPT = 30

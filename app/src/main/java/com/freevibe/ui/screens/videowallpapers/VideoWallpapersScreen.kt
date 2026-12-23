@@ -49,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.ui.compose.material3.buttons.PlayPauseButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImageContent
@@ -308,6 +309,7 @@ fun VideoWallpapersScreen(
     val gallerySelectionResult by viewModel.gallerySelectionResult.collectAsStateWithLifecycle()
     val resolvedIds by viewModel.resolvedIds.collectAsStateWithLifecycle()
     val streamFailedIds by viewModel.streamFailedIds.collectAsStateWithLifecycle()
+    val streamRefusedIds by viewModel.streamRefusedIds.collectAsStateWithLifecycle()
     val favoriteVideoIds by viewModel.favoriteVideoIds.collectAsStateWithLifecycle()
     val savedVideoPresentation by viewModel.videoWallpaperPresentation.collectAsStateWithLifecycle()
     val savedVideoCanvasMode by viewModel.videoFitCanvasMode.collectAsStateWithLifecycle()
@@ -746,6 +748,7 @@ fun VideoWallpapersScreen(
                                         shouldPreview = immersiveVideoIndex < 0 && item.id == activePreviewId,
                                         isApplying = state.isApplying == item.id,
                                         isDownloading = item.id in state.downloadingIds,
+                                        onPreviewFailed = { viewModel.onPreviewFailed(item, it) },
                                         onDownload = { requestDownload(item) },
                                         onShare = { shareSource(item) },
                                         onReport = { reportItem = item },
@@ -856,6 +859,8 @@ fun VideoWallpapersScreen(
             favoriteIds = favoriteVideoIds,
             onToggleFavorite = toggleFavorite,
             unavailableIds = streamFailedIds,
+            refusedIds = streamRefusedIds,
+            onPreviewFailed = viewModel::onPreviewFailed,
         )
     }
 
@@ -1184,6 +1189,7 @@ fun SavedVideoPreview(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val resolvedIds by viewModel.resolvedIds.collectAsStateWithLifecycle()
     val streamFailedIds by viewModel.streamFailedIds.collectAsStateWithLifecycle()
+    val streamRefusedIds by viewModel.streamRefusedIds.collectAsStateWithLifecycle()
     val favoriteVideoIds by viewModel.favoriteVideoIds.collectAsStateWithLifecycle()
     val savedVideoPresentation by viewModel.videoWallpaperPresentation.collectAsStateWithLifecycle()
     val savedVideoCanvasMode by viewModel.videoFitCanvasMode.collectAsStateWithLifecycle()
@@ -1250,6 +1256,8 @@ fun SavedVideoPreview(
         favoriteIds = favoriteVideoIds,
         onToggleFavorite = toggleFavorite,
         unavailableIds = streamFailedIds,
+        refusedIds = streamRefusedIds,
+        onPreviewFailed = viewModel::onPreviewFailed,
         // The player lets go of its decoder while the terms are read and the video is prepared.
         playbackPaused = confirmItem != null || state.isApplying != null,
     )
@@ -1398,6 +1406,8 @@ private fun VideoImmersivePager(
     favoriteIds: Set<String> = emptySet(),
     onToggleFavorite: ((VideoWallpaperItem) -> Unit)? = null,
     unavailableIds: Set<String> = emptySet(),
+    refusedIds: Set<String> = emptySet(),
+    onPreviewFailed: (VideoWallpaperItem, PlaybackException) -> Unit = { _, _ -> },
     playbackPaused: Boolean = false,
 ) {
     Dialog(
@@ -1441,6 +1451,8 @@ private fun VideoImmersivePager(
                     reportsEnabled = reportsEnabled,
                     onApply = { onApply(item) },
                     streamUnavailable = item.id in unavailableIds,
+                    streamRefused = item.id in refusedIds,
+                    onPreviewFailed = { onPreviewFailed(item, it) },
                     isFavorite = item.id in favoriteIds,
                     onToggleFavorite = if (onToggleFavorite != null && item.canBeVideoFavorite()) {
                         { onToggleFavorite(item) }
@@ -1490,6 +1502,8 @@ private fun ImmersiveVideoPage(
     reportsEnabled: Boolean,
     onApply: () -> Unit,
     streamUnavailable: Boolean = false,
+    streamRefused: Boolean = false,
+    onPreviewFailed: (PlaybackException) -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
 ) {
@@ -1505,7 +1519,10 @@ private fun ImmersiveVideoPage(
             players = players,
             item = previewItem,
             onBuffering = { isBuffering = it },
-            onFailed = { playbackFailed = true },
+            onFailed = {
+                playbackFailed = true
+                onPreviewFailed(it)
+            },
         )
     } else {
         null
@@ -1554,7 +1571,7 @@ private fun ImmersiveVideoPage(
 
         if (isActive && streamUrl == null && streamUnavailable) {
             // The stream couldn't be found, so say so instead of spinning for good.
-            VideoPreviewUnavailableIndicator(Modifier.align(Alignment.Center))
+            VideoPreviewUnavailableIndicator(Modifier.align(Alignment.Center), refused = streamRefused)
         } else if (isActive && streamUrl == null) {
             VideoPreviewLoadingIndicator(Modifier.align(Alignment.Center))
         } else if (isActive && playbackFailed) {
@@ -1609,7 +1626,8 @@ private fun ImmersiveVideoPage(
                 )
                 Button(
                     onClick = onApply,
-                    enabled = streamUrl != null && item.canUseVideoAction(VideoWallpaperAction.APPLY),
+                    // Applying looks for its own link, so a refused preview doesn't stop it.
+                    enabled = (streamUrl != null || streamRefused) && item.canUseVideoAction(VideoWallpaperAction.APPLY),
                     shape = AuraShapes.Medium,
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
@@ -1658,7 +1676,7 @@ private fun VideoPreviewLoadingIndicator(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun VideoPreviewUnavailableIndicator(modifier: Modifier = Modifier) {
+private fun VideoPreviewUnavailableIndicator(modifier: Modifier = Modifier, refused: Boolean = false) {
     Surface(
         modifier = modifier,
         color = Color.Black.copy(alpha = 0.62f),
@@ -1671,7 +1689,7 @@ private fun VideoPreviewUnavailableIndicator(modifier: Modifier = Modifier) {
         ) {
             Icon(Icons.Default.BrokenImage, contentDescription = null, tint = Color.White)
             Text(
-                text = stringResource(R.string.video_wp_preview_unavailable),
+                text = stringResource(if (refused) R.string.youtube_stream_refused else R.string.video_wp_preview_unavailable),
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White,
             )
@@ -1693,6 +1711,7 @@ internal fun VideoCard(
     onUpvote: () -> Unit = {},
     onDownvote: () -> Unit = {},
     isDownloading: Boolean = false,
+    onPreviewFailed: (PlaybackException) -> Unit = {},
     onDownload: () -> Unit = {},
     onShare: () -> Unit = {},
     onReport: () -> Unit = {},
@@ -1751,7 +1770,7 @@ internal fun VideoCard(
                 )
             } else if (previewItem != null && shouldPreview) {
                 VideoPreviewSurface(
-                    player = rememberVideoPreviewPlayer(players, previewItem),
+                    player = rememberVideoPreviewPlayer(players, previewItem, onFailed = onPreviewFailed),
                     showBuffering = androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING,
                     modifier = Modifier
                         .fillMaxWidth()

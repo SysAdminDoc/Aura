@@ -19,7 +19,8 @@ class SoundUrlResolver @Inject constructor(
     private val youtubeRepo: YouTubeRepository,
     private val tiktokAudioExtractor: TikTokAudioExtractor,
 ) {
-    suspend fun resolve(sound: Sound): String? = withContext(Dispatchers.IO) {
+    /** Where [sound]'s file is. [linkRefused] asks for another link after YouTube has refused the last one. */
+    suspend fun resolve(sound: Sound, linkRefused: Boolean = false): String? = withContext(Dispatchers.IO) {
         val directCandidates = listOf(sound.downloadUrl, sound.previewUrl)
             .map(String::trim)
             .filter(String::isNotBlank)
@@ -39,7 +40,7 @@ class SoundUrlResolver @Inject constructor(
         }
 
         sound.youtubeVideoId()?.let { videoId ->
-            youtubeRepo.getAudioStreamUrl(videoId)?.let { return@withContext it }
+            youtubeRepo.getAudioStreamUrl(videoId, linkRefused)?.let { return@withContext it }
             directCandidates.firstOrNull { candidate -> canFetch(candidate) }?.let { return@withContext it }
             return@withContext directCandidates.firstOrNull()
         }

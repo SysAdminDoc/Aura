@@ -22,10 +22,12 @@ import com.freevibe.BuildConfig
 import com.freevibe.MainActivity
 import com.freevibe.R
 import com.freevibe.data.local.DownloadDao
+import com.freevibe.data.model.ContentSource
 import com.freevibe.data.model.ContentType
 import com.freevibe.data.model.DownloadEntity
 import com.freevibe.data.model.SOURCE_AVAILABILITY_UNAVAILABLE
 import com.freevibe.data.model.sourceUnavailableReasonForFailure
+import com.freevibe.data.repository.YouTubeRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -79,6 +81,7 @@ class DownloadManager @Inject constructor(
     private val downloadTrash: DownloadTrash,
     private val mediaCopyStore: MediaCopyStore,
     private val resumeLedger: DownloadResumeLedger,
+    private val youtubeRepo: YouTubeRepository,
 ) {
     private val _activeDownloads = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
     val activeDownloads: StateFlow<Map<String, DownloadProgress>> = _activeDownloads.asStateFlow()
@@ -228,22 +231,37 @@ class DownloadManager @Inject constructor(
                 tempFile.delete()
             }
         } else {
-            Result.success(
-                downloadRemoteFile(
-                    contentId = contentId,
-                    historyId = historyId,
-                    url = url,
-                    fileName = fileName,
-                    relativePath = relativePath,
-                    collection = collection,
-                    contentType = contentType,
-                    contentSource = contentSource,
-                    provenanceUrl = provenanceUrl,
-                    maxBytes = maxBytes,
-                    expectedMediaFamily = expectedMediaFamily,
-                    retry = retry,
-                ),
-            )
+            val download: suspend (String) -> Result<Uri> = { address ->
+                try {
+                    Result.success(
+                        downloadRemoteFile(
+                            contentId = contentId,
+                            historyId = historyId,
+                            url = address,
+                            fileName = fileName,
+                            relativePath = relativePath,
+                            collection = collection,
+                            contentType = contentType,
+                            contentSource = contentSource,
+                            provenanceUrl = provenanceUrl,
+                            maxBytes = maxBytes,
+                            expectedMediaFamily = expectedMediaFamily,
+                            retry = retry,
+                        ),
+                    )
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    Result.failure(e)
+                }
+            }
+            // Here rather than in the caller, so a Retry hours later replaces a link that has run out too.
+            val videoId = youTubeVideoId(contentSource, contentId)
+            val outcome = if (videoId == null) {
+                download(url)
+            } else {
+                fetchYouTubeStream(context, url, { youtubeRepo.getAudioStreamUrl(videoId, linkRefused = true) }, download)
+            }
+            Result.success(outcome.getOrThrow())
         }
     } catch (e: Exception) {
         if (e is CancellationException) throw e
@@ -927,6 +945,12 @@ class DownloadManager @Inject constructor(
     }
 }
 
+/** The video behind a YouTube sound's download, whose content ID ends in `yt_` and the video's own ID. */
+private fun youTubeVideoId(contentSource: String, contentId: String): String? = contentId
+    .takeIf { contentSource == ContentSource.YOUTUBE.name }
+    ?.substringAfterLast("yt_", missingDelimiterValue = "")
+    ?.takeIf(String::isNotBlank)
+
 internal fun downloadHistoryId(type: String, id: String): String =
     "${type.lowercase(java.util.Locale.ROOT)}:$id"
 
@@ -948,6 +972,7 @@ internal fun downloadFailureReason(context: Context, error: Throwable): String {
     // A plain Int, zero for none: lint can't see through a null check to the %d this fills.
     val httpStatus: Int = HTTP_STATUS_REGEX.find(message)?.groupValues?.get(1)?.toInt() ?: 0
     return when {
+        error is YouTubeStreamRefusedException -> message
         causes.any { it is UnknownHostException || it is ConnectException || it is NoRouteToHostException } ->
             context.getString(R.string.download_failed_offline)
         causes.any { it is SocketTimeoutException } -> context.getString(R.string.download_failed_timeout)

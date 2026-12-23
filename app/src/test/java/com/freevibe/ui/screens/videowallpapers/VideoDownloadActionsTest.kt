@@ -10,10 +10,12 @@ import com.freevibe.data.model.MediaTechnicalMetadata
 import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.service.Av1CodecSupport
+import com.freevibe.service.ScriptedHttp
 import com.freevibe.service.SourceMetrics
 import com.freevibe.service.VIDEO_WALLPAPER_SCALE_MODE_ZOOM
 import com.freevibe.service.VideoWallpaperStorage
 import com.freevibe.service.YouTubeYtDlpRequestFactory
+import com.freevibe.service.answer
 import com.freevibe.service.readMediaTechnicalMetadata
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import io.mockk.coEvery
@@ -33,9 +35,11 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +59,7 @@ class VideoDownloadActionsTest {
     private val state = MutableStateFlow(VideoWallpapersState())
     private val request = YoutubeDLRequest("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
     private val storage = mockk<VideoWallpaperStorage>()
+    private val remembered = mutableListOf<Pair<String, String>>()
     private val youtube = VideoWallpaperItem(
         id = "yt_dQw4w9WgXcQ",
         title = "Neon rain loop",
@@ -77,23 +82,24 @@ class VideoDownloadActionsTest {
         Dispatchers.resetMain()
     }
 
-    private fun actions(hardwareAv1: Boolean) = VideoDownloadActions(
+    private fun actions(
+        hardwareAv1: Boolean,
+        youtubeRepo: YouTubeRepository = mockk(),
+        client: OkHttpClient = mockk { every { newCall(any()) } answers { throw IOException("offline") } },
+    ) = VideoDownloadActions(
         context = context,
-        youtubeRepo = mockk<YouTubeRepository>(),
+        youtubeRepo = youtubeRepo,
         prefs = mockk<PreferencesManager> { every { youtubeProviderEnabled } returns flowOf(true) },
-        videoRemote = VideoRemoteRepository(
-            context,
-            mockk { every { newCall(any()) } answers { throw IOException("offline") } },
-        ),
+        videoRemote = VideoRemoteRepository(context, client),
         videoWallpaperStorage = storage,
         sourceMetrics = SourceMetrics(),
         ytDlpUpdateManager = mockk(relaxed = true),
         ytDlpRequestFactory = mockk<YouTubeYtDlpRequestFactory> { coEvery { create(any()) } returns request },
         av1CodecSupport = mockk<Av1CodecSupport> { every { hasHardwareAv1Decode } returns hardwareAv1 },
         state = state,
-        streamUrls = mutableMapOf(youtube.id to "https://rr1---sn-abc.googlevideo.com/videoplayback"),
+        streamUrls = mutableMapOf(youtube.id to FIRST_LINK),
         scope = CoroutineScope(dispatcher),
-        rememberStreamUrl = { _, _ -> },
+        rememberStreamUrl = { item, url -> remembered += item.id to url },
     )
 
     /** Runs the fetch the way storage does, into a file of its own. */
@@ -163,7 +169,46 @@ class VideoDownloadActionsTest {
         coVerify(exactly = 1) { storage.preparePresentation(any(), any(), any()) }
     }
 
+    @Test
+    fun `a stream YouTube refuses is fetched again from a new link`() = runTest(dispatcher) {
+        storageRunsTheFetch()
+        coEvery { storage.preparePresentation(any(), any(), any()) } returns Result.failure(IOException("got this far"))
+        val youtubeRepo = mockk<YouTubeRepository> { coEvery { getVideoStreamUrl("dQw4w9WgXcQ") } returns SECOND_LINK }
+        val http = ScriptedHttp()
+        http.enqueue { it.answer(403) }
+        http.enqueue { it.answer(200, "video".toByteArray()) }
+
+        // yt-dlp has no Python here, so this is the fallback that saves the preview's stream.
+        actions(hardwareAv1 = true, youtubeRepo, http.client())
+            .applyOriginal(youtube, VIDEO_WALLPAPER_SCALE_MODE_ZOOM, FitCanvasStyle())
+
+        assertEquals(listOf(FIRST_LINK, SECOND_LINK), http.requests.map { it.url.toString() })
+        assertEquals("video", File(context.cacheDir, "fetch.mp4").readText())
+        assertEquals("the preview uses the new link too", listOf(youtube.id to SECOND_LINK), remembered)
+        coVerify(exactly = 1) { storage.preparePresentation(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a stream YouTube refuses twice says to update the extractor`() = runTest(dispatcher) {
+        storageRunsTheFetch()
+        val youtubeRepo = mockk<YouTubeRepository> { coEvery { getVideoStreamUrl(any()) } returns SECOND_LINK }
+        val http = ScriptedHttp()
+        repeat(2) { http.enqueue { it.answer(403) } }
+
+        actions(hardwareAv1 = true, youtubeRepo, http.client())
+            .applyOriginal(youtube, VIDEO_WALLPAPER_SCALE_MODE_ZOOM, FitCanvasStyle())
+
+        assertTrue(
+            ShadowToast.getTextOfLatestToast(),
+            ShadowToast.getTextOfLatestToast().contains(context.getString(R.string.youtube_stream_refused)),
+        )
+        assertEquals(2, http.requests.size)
+        assertNull(state.value.isApplying)
+    }
+
     private companion object {
+        const val FIRST_LINK = "https://rr1---sn-abc.googlevideo.com/videoplayback"
+        const val SECOND_LINK = "https://rr2---sn-abc.googlevideo.com/videoplayback"
         const val READ_METADATA = "com.freevibe.service.MediaCopyStoreKt"
     }
 }

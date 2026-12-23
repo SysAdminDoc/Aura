@@ -44,8 +44,9 @@ class ContactRingtoneSoundRestorer @Inject constructor(
         // A source Aura no longer applies sounds from isn't applied through a restore either.
         if (!sound.soundLicenseCapabilities().canUse(SoundAction.APPLY)) return null
         val url = soundUrlResolver.resolve(sound)?.takeIf { it.isNotBlank() } ?: return null
-        val saved = soundApplier.downloadOnly(url, sound.name, ContentType.RINGTONE, maxBytes = downloadAllowance)
-            .getOrNull() ?: return null
+        val saved = soundUrlResolver.fetch(context, sound, url) {
+            soundApplier.downloadOnly(it, sound.name, ContentType.RINGTONE, maxBytes = downloadAllowance)
+        }.getOrNull() ?: return null
         return ResolvedContactRingtone(saved.toString(), savedNow = true, bytes = sizeOf(saved))
     }
 

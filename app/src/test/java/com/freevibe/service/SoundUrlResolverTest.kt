@@ -61,6 +61,29 @@ class SoundUrlResolverTest {
     }
 
     @Test
+    fun `a refused YouTube link is resolved again as a refused one`() = runTest(dispatcher) {
+        val youtubeRepo = mockk<YouTubeRepository>()
+        coEvery { youtubeRepo.getAudioStreamUrl("focus12345", linkRefused = false) } returns "https://example.com/first.webm"
+        coEvery { youtubeRepo.getAudioStreamUrl("focus12345", linkRefused = true) } returns "https://example.com/second.m4a"
+        val resolver = SoundUrlResolver(
+            okHttpClient = mockk<OkHttpClient>(relaxed = true),
+            youtubeRepo = youtubeRepo,
+            tiktokAudioExtractor = mockk(relaxed = true),
+        )
+        val sound = Sound(
+            id = "yt_focus12345",
+            source = ContentSource.YOUTUBE,
+            name = "Focus Loop",
+            previewUrl = "",
+            downloadUrl = "",
+            sourcePageUrl = "https://www.youtube.com/watch?v=focus12345",
+        )
+
+        assertEquals("https://example.com/first.webm", resolver.resolve(sound))
+        assertEquals("https://example.com/second.m4a", resolver.resolve(sound, linkRefused = true))
+    }
+
+    @Test
     fun `resolve returns packaged sound locator without an HTTP probe`() = runTest(dispatcher) {
         val resolver = SoundUrlResolver(
             okHttpClient = mockk(relaxed = true),

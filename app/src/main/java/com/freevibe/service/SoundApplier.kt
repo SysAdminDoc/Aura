@@ -329,7 +329,7 @@ class SoundApplier @Inject constructor(
         val request = Request.Builder().purpose(RequestPurpose.APPLY).url(url).build()
         return okHttpClient.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) {
-                throw IllegalStateException("Download failed: HTTP ${resp.code}")
+                throw HttpStatusException(resp.code)
             }
             val body = resp.body ?: throw IllegalStateException("Empty response body")
             // Bound the download — ringtones/notifications/alarms are short clips. A hostile
@@ -367,7 +367,7 @@ class SoundApplier @Inject constructor(
         val request = Request.Builder().purpose(RequestPurpose.APPLY).url(locator).build()
         return okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw IllegalStateException("Download failed: HTTP ${response.code}")
+                throw HttpStatusException(response.code)
             }
             val body = response.body ?: throw IllegalStateException("Empty response body")
             if (advertisedLengthExceeds(body.contentLength(), MAX_APPLY_BYTES)) {

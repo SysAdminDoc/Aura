@@ -5,6 +5,7 @@ import android.net.Uri
 import com.freevibe.R
 import com.freevibe.data.remote.RequestPurpose
 import com.freevibe.data.remote.purpose
+import com.freevibe.service.HttpStatusException
 import com.freevibe.service.MediaCopyStore
 import com.freevibe.service.MediaFamily
 import com.freevibe.service.MediaIngestionLimitExceeded
@@ -151,7 +152,7 @@ class SoundEditorFileRepository @Inject constructor(
 
     private fun saveBody(response: Response, destination: File) {
         if (!response.isSuccessful) {
-            throw Exception(context.getString(R.string.editor_sound_download_http, response.code))
+            throw HttpStatusException(response.code, context.getString(R.string.editor_sound_download_http, response.code))
         }
         val body = response.body ?: throw Exception(context.getString(R.string.editor_sound_empty_body))
         // Editing is for short clips, so a hostile or misresolved address can't fill the cache

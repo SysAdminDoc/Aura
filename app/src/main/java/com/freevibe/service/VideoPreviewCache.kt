@@ -116,6 +116,9 @@ class VideoPreviewCache @Inject constructor(
         }
     }
 
+    /** Drops what was kept under [cacheKey], whose next link may carry it in another format. */
+    suspend fun forget(cacheKey: String) = withContext(Dispatchers.IO) { cache.removeResource(cacheKey) }
+
     private companion object {
         const val PREBUFFER_BYTES = 768L * 1024L
         const val MAX_CACHE_BYTES = 192L * 1024L * 1024L

@@ -4,6 +4,7 @@ import android.content.Context
 import com.freevibe.R
 import com.freevibe.data.remote.RequestPurpose
 import com.freevibe.data.remote.purpose
+import com.freevibe.service.HttpStatusException
 import com.freevibe.service.MAX_VIDEO_WALLPAPER_BYTES
 import com.freevibe.service.advertisedLengthExceeds
 import com.freevibe.service.cancelCallWithCoroutine
@@ -31,7 +32,9 @@ class VideoRemoteRepository @Inject constructor(
         val call = okHttpClient.newCall(Request.Builder().purpose(RequestPurpose.DOWNLOAD).url(url).build())
         cancelCallWithCoroutine(call) {
             call.execute().use { resp ->
-                if (!resp.isSuccessful) throw Exception(context.getString(R.string.download_failed_http, resp.code))
+                if (!resp.isSuccessful) {
+                    throw HttpStatusException(resp.code, context.getString(R.string.download_failed_http, resp.code))
+                }
                 val body = resp.body ?: throw Exception(context.getString(R.string.video_wp_err_empty_body))
                 if (advertisedLengthExceeds(body.contentLength(), MAX_VIDEO_WALLPAPER_BYTES)) {
                     throw Exception(context.getString(R.string.video_wp_err_too_large))

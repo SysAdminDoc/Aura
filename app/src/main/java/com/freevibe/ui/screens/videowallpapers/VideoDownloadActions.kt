@@ -12,10 +12,13 @@ import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.service.SourceMetrics
 import com.freevibe.service.VideoWallpaperStorage
+import com.freevibe.service.YouTubeStreamRefusedException
 import com.freevibe.service.YouTubeYtDlpRequestFactory
 import com.freevibe.service.YtDlpUpdateManager
 import com.freevibe.service.applyYtDlpDownloadBounds
+import com.freevibe.service.fetchYouTubeStream
 import com.freevibe.util.displayMessage
+import com.freevibe.util.rethrowIfCancelled
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -182,7 +185,7 @@ internal class VideoDownloadActions(
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     ytDlpUpdateManager.recordExtractionFailure(e)
                     if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoWP", "yt-dlp download failed: ${e.message}, using stream URL")
-                    videoRemote.downloadVideo(videoUrl, cacheFile)
+                    downloadYouTubeStream(item, videoUrl, cacheFile)
                 }
             } else {
                 // Pexels / direct URL: simple download
@@ -191,6 +194,15 @@ internal class VideoDownloadActions(
             if (com.freevibe.BuildConfig.DEBUG) Log.d("VideoWP", "Downloaded: ${cacheFile.length() / 1024}KB")
         }.getOrElse { throw it }
         return file
+    }
+
+    private suspend fun downloadYouTubeStream(item: VideoWallpaperItem, videoUrl: String, destination: java.io.File) {
+        val anotherLink: suspend () -> String? = {
+            youtubeRepo.getVideoStreamUrl(item.videoId)?.also { rememberStreamUrl(item, it) }
+        }
+        fetchYouTubeStream(context, videoUrl, anotherLink) { url ->
+            runCatching { videoRemote.downloadVideo(url, destination) }.onFailure { it.rethrowIfCancelled() }
+        }.getOrElse { throw if (it is YouTubeStreamRefusedException) VideoFetchStopped(it.message.orEmpty()) else it }
     }
 
     /**

@@ -71,6 +71,9 @@ class AudioPreviewCache @Inject constructor(
         }
     }
 
+    /** Drops what was kept of [sound], whose next link may carry it in another format. */
+    suspend fun forget(sound: Sound) = withContext(Dispatchers.IO) { cache.removeResource(sound.stableKey()) }
+
     companion object {
         private const val PREBUFFER_BYTES = 192L * 1024L
         private const val MAX_CACHE_BYTES = 48L * 1024L * 1024L

@@ -49,6 +49,7 @@ import com.freevibe.service.ContactRingtoneService
 import com.freevibe.service.contactEditorUri
 import com.freevibe.service.SoundApplier
 import com.freevibe.service.SoundUrlResolver
+import com.freevibe.service.fetch
 import com.freevibe.ui.theme.AuraShapes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -206,7 +207,7 @@ class ContactPickerViewModel @Inject constructor(
                 _state.update { it.copy(isApplying = false, applyingContactId = null, error = context.getString(R.string.contact_picker_no_file)) }
                 return@launch
             }
-            soundApplier.downloadOnly(dlUrl, sound.name, ContentType.RINGTONE)
+            soundUrlResolver.fetch(context, sound, dlUrl) { soundApplier.downloadOnly(it, sound.name, ContentType.RINGTONE) }
                 .onSuccess { uri ->
                     val readBackUri = _state.value.selectedContactUri.takeIf { contact?.id == contactId }
                     contactService.setContactRingtone(contactId, uri, readBackUri)

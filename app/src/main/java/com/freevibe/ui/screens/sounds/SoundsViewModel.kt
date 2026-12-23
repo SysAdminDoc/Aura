@@ -152,6 +152,9 @@ class SoundsViewModel @Inject constructor(
         playbackProgress = _playbackProgress,
         scope = viewModelScope,
         resolveRemotePreview = ::resolveRemotePreview,
+        replaceRefusedPreview = { sound ->
+            sound.youtubeVideoId()?.let { youtubeRepo.getAudioPreviewUrl(it, linkRefused = true) }
+        },
         shouldRefreshRemotePreview = ::shouldRefreshRemotePreview,
         youtubeDisabledMessage = { youtubeDisabledMessage(context) },
         persistFeed = { snapshot ->

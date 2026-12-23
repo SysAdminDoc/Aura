@@ -31,6 +31,7 @@ class AudioPlaybackManager @Inject constructor(
     @Volatile private var stopped = false
     @Volatile private var connectionGeneration = 0
     @Volatile private var playbackRequestedAtMs = 0L
+    private var onLinkRefused: ((playedMs: Long) -> Unit)? = null
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -69,11 +70,18 @@ class AudioPlaybackManager @Inject constructor(
             // Expired stream URL / network drop: without this the UI keeps showing
             // an indefinite "playing"/resolving state for the failed sound. Skip if a
             // newer play() has already re-prepared the player (stale queued event).
-            if (controller?.playerError != null) {
-                _isPlaying.value = false
-                _currentSoundId.value = null
-                _currentPosition.value = 0L
+            val failed = controller?.takeIf { it.playerError != null } ?: return
+            val refused = onLinkRefused.takeIf {
+                error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
             }
+            onLinkRefused = null
+            _isPlaying.value = false
+            if (refused != null) {
+                refused(failed.currentPosition)
+                return
+            }
+            _currentSoundId.value = null
+            _currentPosition.value = 0L
         }
     }
 
@@ -114,9 +122,20 @@ class AudioPlaybackManager @Inject constructor(
         }
     }
 
+    /**
+     * Plays [url] from [startAtMs]. [onLinkRefused] hears how far it had played if the server stops
+     * serving the link. The sound stays the current one until it answers with [play] or [stop].
+     */
     @OptIn(markerClass = [UnstableApi::class])
-    fun play(sound: Sound, url: String, volume: Float = 1f) {
+    fun play(
+        sound: Sound,
+        url: String,
+        volume: Float = 1f,
+        startAtMs: Long = 0L,
+        onLinkRefused: ((playedMs: Long) -> Unit)? = null,
+    ) {
         stopped = false
+        this.onLinkRefused = onLinkRefused
         playbackRequestedAtMs = SystemClock.elapsedRealtime()
         // Set synchronously: on the first play the controller connects asynchronously,
         // and callers keying progress loops on currentSoundId would otherwise see null
@@ -136,7 +155,7 @@ class AudioPlaybackManager @Inject constructor(
                 .build()
             mc.stop()
             mc.clearMediaItems()
-            mc.setMediaItem(mediaItem)
+            mc.setMediaItem(mediaItem, startAtMs)
             mc.prepare()
             mc.volume = volume
             mc.play()
@@ -156,6 +175,7 @@ class AudioPlaybackManager @Inject constructor(
 
     fun stop() {
         stopped = true
+        onLinkRefused = null
         controller?.apply {
             stop()
             clearMediaItems()
@@ -187,6 +207,7 @@ class AudioPlaybackManager @Inject constructor(
 
     fun release() {
         stopped = true
+        onLinkRefused = null
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controller = null
