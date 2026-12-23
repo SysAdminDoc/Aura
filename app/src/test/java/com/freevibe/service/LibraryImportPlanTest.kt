@@ -31,7 +31,6 @@ import com.freevibe.data.model.providerNetworkPolicies
 import com.freevibe.data.model.rotationIdentity
 import com.freevibe.data.model.toRotationExclusion
 import com.freevibe.data.model.toVideoWallpaperItem
-import com.freevibe.data.model.upsert
 import com.freevibe.data.repository.CollectionRepository
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
