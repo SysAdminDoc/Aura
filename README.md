@@ -74,7 +74,7 @@ The [privacy policy](https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/
 | **Sound Shuffle Pools** | Build named mixes from your downloads, local files, or Aura Originals. Each pool rotates the ringtone, notification sound, alarm, or any mix of them on its own schedule. Missing files can be relinked, and every change lands in a history you can undo. [How pools work](docs/sound-shuffle-pools.md). |
 | **Per-contact ringtones** | Give a contact their own ringtone, with Do Not Disturb guidance and a VIP-only silent default. |
 | **Sounds on this phone** | Browse and preview the ringtones, notification sounds and alarms already on your phone, see which one is set, and go back to the sound you had before Aura changed it. |
-| **Auto rotation** | Change the wallpaper on a schedule, by time of day, or with the system's light and dark theme. You can [leave any wallpaper out of rotation](docs/rotation-exclusions.md) without hiding it. |
+| **Auto rotation** | Change the wallpaper on a schedule, by time of day, or with the system's light and dark theme. A silent notification offers Undo and Next after each change, and you can turn it off without stopping rotation. You can [leave any wallpaper out of rotation](docs/rotation-exclusions.md) without hiding it. |
 | **Widget and tile** | A home screen shuffle widget and a "Next wallpaper" Quick Settings tile. |
 | **Library** | Favorites, collections you can share as a link, QR code or file, and downloads that keep the original bytes. [Saved originals](docs/media-copy-lifecycle.md) and [relinking](docs/local-media-relink.md) have their own notes. |
 | **Backups and theme packs** | Portable JSON backups of your library and settings (no media, no private paths), plus zip theme packs that share a whole look. |
@@ -83,7 +83,9 @@ The [privacy policy](https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/
 
 ## Automation
 
-Tasker, MacroDroid, adb and Termux can send `com.freevibe.action.ROTATE_NOW` or `com.freevibe.action.SHUFFLE_NOW` once you allow it in Settings > Wallpaper rotation > External automation. Aura takes at most one broadcast every 30 seconds and shows the last one in Settings > Diagnostics. A broadcast only queues the normal rotation, so charging, Wi-Fi and battery rules can still hold it back.
+Tasker, MacroDroid, adb and Termux can send `com.freevibe.action.ROTATE_NOW` or `com.freevibe.action.SHUFFLE_NOW` once you allow it in Settings > Wallpapers > External automation. Aura takes at most one broadcast every 30 seconds and lists the recent ones in Settings > Diagnostics. A broadcast only queues the normal rotation, so charging, Wi-Fi and battery rules can still hold it back.
+
+A third action, `com.freevibe.action.AUTOMATION`, can pick a wallpaper from one of your collections, choose the home screen, the lock screen or both, and pause or resume rotation. The [automation guide](docs/external-automation.md) lists every command and answer code.
 
 ## Content sources
 
