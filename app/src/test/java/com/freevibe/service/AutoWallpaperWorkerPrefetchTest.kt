@@ -460,7 +460,8 @@ class AutoWallpaperWorkerPrefetchTest {
 
     @Test
     fun `patterns rotate with no connection, no source and nothing saved ahead`() = runBlocking {
-        val drawn = wallpaper("pattern-1").copy(source = ContentSource.PROCEDURAL, fullUrl = localPicture("pattern-1"))
+        val picture = localPicture("pattern-1")
+        val drawn = wallpaper("pattern-1").copy(source = ContentSource.PROCEDURAL, thumbnailUrl = picture, fullUrl = picture)
         coEvery { patterns.next() } returns drawn
         prefs.setSchedulerSource(WALLPAPER_SOURCE_PATTERNS)
         networkState = RotationNetworkState(connected = false, metered = true)
