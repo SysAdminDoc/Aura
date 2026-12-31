@@ -53,6 +53,7 @@ All notable changes to Aura will be documented in this file.
 - **Restored sound profiles ask when a sound is missing**: a profile brought back on another phone could play a completely different sound. Aura now looks for the same sound by name. If it isn't on this phone, the profile leaves that sound alone, and Edit sound profiles shows which one to pick again.
 - **Theme packs bring their profile sounds along**: a sound profile in an imported theme pack switched on at its hours but changed nothing. Its sounds are now added to your phone's ringtones, notifications and alarms, so they play. Importing the same pack twice doesn't add them twice.
 - **A theme pack's ringtone, notification sound and alarm come along**: Aura remembered them as files your phone couldn't play, so they were gone after a restart. They're now found by name on your phone or added to its sounds, and each keeps its vibration pattern.
+- **A failed crop leaves your video wallpaper alone**: cropping a video threw away your last cropped video before the new crop was ready, even when it was the wallpaper you were using. If the crop then failed, the wallpaper was left pointing at a file that was gone. The old file now stays until the new one is finished.
 
 ## v6.47.0 (2026-12-06)
 

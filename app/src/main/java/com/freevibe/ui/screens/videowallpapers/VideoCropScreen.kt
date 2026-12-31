@@ -46,6 +46,8 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.media3.common.C
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.math.roundToLong
 
 private val sharedHttpClient by lazy {
@@ -781,9 +783,6 @@ private suspend fun cropVideoConstrained(
 
         if (com.freevibe.BuildConfig.DEBUG) Log.d("VideoCrop", "Constrained crop: ${videoWidth}x${videoHeight} -> ${cropW}x${cropH} at ($cropX,$cropY)")
 
-        // Delete existing output to avoid stale files
-        if (outputFile.exists()) outputFile.delete()
-
         var cropSucceeded = false
         val tempOutput = File(context.cacheDir, "crop_output.mp4")
         try {
@@ -798,8 +797,7 @@ private suspend fun cropVideoConstrained(
                 loopEndMs = loopEndMs,
                 output = tempOutput,
             )
-            if (tempOutput.exists() && tempOutput.length() > 1024) {
-                tempOutput.copyTo(outputFile, overwrite = true)
+            if (promoteCropOutput(tempOutput, outputFile)) {
                 cropSucceeded = true
                 if (com.freevibe.BuildConfig.DEBUG) Log.d("VideoCrop", "Crop success: ${outputFile.length() / 1024}KB")
             } else if (com.freevibe.BuildConfig.DEBUG) {
@@ -826,6 +824,31 @@ private suspend fun cropVideoConstrained(
     }
 }
 
+/**
+ * Puts a finished crop in place of [output], which may be the video a live wallpaper is playing.
+ * A missing or tiny export leaves [output] alone, and the swap is a rename so the engine never
+ * opens a half-copied file.
+ */
+internal fun promoteCropOutput(temp: File, output: File): Boolean {
+    if (!temp.exists() || temp.length() <= MIN_CROP_OUTPUT_BYTES) return false
+    val staged = File(output.parentFile, "${output.name}.part")
+    return try {
+        temp.copyTo(staged, overwrite = true)
+        Files.move(
+            staged.toPath(),
+            output.toPath(),
+            StandardCopyOption.REPLACE_EXISTING,
+            StandardCopyOption.ATOMIC_MOVE,
+        )
+        true
+    } catch (e: java.io.IOException) {
+        if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoCrop", "Couldn't put the crop in place: ${e.message}")
+        staged.delete()
+        false
+    }
+}
+
+private const val MIN_CROP_OUTPUT_BYTES = 1024L
 private const val MIN_VIDEO_LOOP_MS = 2_000L
 private const val MAX_TIMELINE_FRAMES = 6
 private const val MAX_VIDEO_INPUT_BYTES = 256L * 1024 * 1024
