@@ -8,7 +8,7 @@
 ![Version](https://img.shields.io/badge/version-6.47.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Android%208.0+-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.1.0-7F52FF?logo=kotlin&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)
 
 <p align="center">
@@ -123,7 +123,7 @@ This table is checked against the [provider capability manifest](docs/providers/
 
 ## Build from source
 
-You'll need JDK 21 and Android SDK 37. Always use the Gradle wrapper, which pins the Gradle 9.8.2 that AGP 9.5.0 needs.
+You'll need JDK 21 and Android SDK 37. Always use the Gradle wrapper. It pins Gradle 9.8.2, and AGP 9.5.0 won't run on anything older than 9.6.0.
 
 ```bash
 git clone https://github.com/SysAdminDoc/Aura.git
