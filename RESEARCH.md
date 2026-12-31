@@ -87,7 +87,7 @@ No pull requests are open. The fork [Chloemlla/Aura](https://github.com/Chloemll
 - The root `package-lock.json` has 30 (1 critical, 21 high), mostly `tar` below 8 through firebase-tools 15.34.2. firebase-tools 16.0.1 is out.
 - Gradle 9.8.2 and jackson 2.18.9 are covered by the ROADMAP P1 ([GHSA-cxp5-3px4-pw24](https://github.com/advisories/GHSA-cxp5-3px4-pw24) is fixed in 2.18.11, and jackson-core [GHSA-p6pp-m3f8-5c89](https://github.com/advisories/GHSA-p6pp-m3f8-5c89) also reaches 2.18.9). jsoup 1.22.2 comes through NewPipeExtractor 0.26.5.
 - Kotlin 2.4.21's Gradle plugin is fully supported only up to Gradle 9.7.0 and AGP 9.3.1 ([Kotlin docs](https://kotlinlang.org/docs/gradle-configure-project.html)). Aura runs AGP 9.5.0 on Gradle 9.8.2, outside the tested range, and 2.5.0 doesn't cover it either. AGP 9.5 needs Gradle 9.6.0 or later ([AGP 9.5 notes](https://developer.android.com/build/releases/agp-9-5-0-release-notes)).
-- Firebase BoM 35.3.0 (2026-12-09) has a Storage fix for "truncated uploads that were reported as successful" ([release notes](https://firebase.google.com/support/release-notes/android)). Aura uploads through `putFile` and `putBytes` (`data/repository/UploadRepository.kt:150`, `data/repository/WallpaperUploadRepository.kt:147`). Uploads aren't live, since the project has no Storage bucket.
+- Aura is on Firebase BoM 34.17.0. Version 35.3.0 (2026-12-09) has a Storage fix for "truncated uploads that were reported as successful" ([release notes](https://firebase.google.com/support/release-notes/android)). Aura uploads through `putFile` and `putBytes` (`data/repository/UploadRepository.kt:150`, `data/repository/WallpaperUploadRepository.kt:147`). Uploads aren't live, since the project has no Storage bucket.
 
 **Platform changes**
 - Android 17 QPR2 (SDK 37.2, 2026-12-03) reports Memory Limiter kills as `REASON_MEMORY_LIMITER`, where 37.0 and 37.1 used `REASON_OTHER` with "MemoryLimiter:AnonSwap" in the description ([Android blog](https://developer.android.com/blog/posts/android-17-qpr-2-is-live-in-aosp)). `service/AndroidMemoryLimiter.kt` matches the description only, on purpose. **Needs live validation** to see whether 37.2 keeps the text.
@@ -112,7 +112,7 @@ No pull requests are open. The fork [Chloemlla/Aura](https://github.com/Chloemll
 
 **Test gaps**
 - No test pins the yt-dlp options Aura passes, so the output name change would go unnoticed.
-- Backup rules are checked by a contract test, not by a real backup and restore. AGP 9.5's experimental backup test can do the second on a device.
+- Backup rules are checked by a contract test, not by a real backup and restore. AGP 9.5.0's experimental backup test can do the second on a device.
 
 **Documentation gaps**: the README's Kotlin badge said 2.1.0 while the build uses 2.4.21, and it said AGP 9.5.0 "needs" Gradle 9.8.2, which is only the version pinned. Both were corrected in `264271d3`.
 
