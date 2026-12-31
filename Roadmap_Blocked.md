@@ -95,6 +95,7 @@ Re-tested 2026-11-30 with the signed-in Firebase CLI: Identity Toolkit still ans
   - Acceptance: a vote from a phone raises its `/vote_counts` row; a real community sound upload finalizes; a collection link made on one phone imports on the other; the prune job shows a successful run in the Functions log.
   - Moved from ROADMAP.md 2026-10-13: needs Blaze billing with a card on the owner's account.
   - After the bucket exists: list its objects and run `tools/community_storage_orphan_report.py` against a fresh export. Until then there's nothing to report.
+  - Note 2026-12-31: before uploads go live, move the `full` flavor to Firebase BoM 35.3.0 or later. The pin is at `app/build.gradle.kts:427` (34.17.0), not in the version catalog, and the resolved Storage should read 23.0.1 with the `foss` graphs still free of Firebase. Its Storage 23.0.1 fixes "truncated uploads that were reported as successful", and Aura uploads with `putFile` and `putBytes` (`data/repository/UploadRepository.kt:150`, `data/repository/WallpaperUploadRepository.kt:147`). BoM 35.0.0 raised minSdk to 24, under Aura's 26 (https://firebase.google.com/support/release-notes/android).
 
 - **NX-7 — Favorites sync via Firestore + Google sign-in**
   - Waits on Firebase Authentication (first item) with the Google provider turned on. The toolchain upgrade it also waited on has landed.
@@ -178,6 +179,21 @@ Re-tested 2026-11-30 with the signed-in Firebase CLI: Identity Toolkit still ans
 
 ---
 
+## Blocker: Waiting on an Upstream Release
+
+- **P3 — Define a plugin source ABI that Muzei sources can use (NX-5)**
+  - Why: carried over from the Next tier. The 2026-12-22 note scoped it to reading other apps' Muzei sources, with "Publish the current wallpaper to Muzei" (ROADMAP P2, #54) covering the other direction.
+  - Blocker: a Muzei source plugin can't be read by any app but Muzei, because `MuzeiArtProvider` is guarded by a signature permission. Muzei's current artwork is readable while Muzei is the active wallpaper, but that's one picture, not its sources (https://github.com/muzei/muzei/blob/main/muzei-api/src/main/java/com/google/android/apps/muzei/api/provider/MuzeiArtProvider.kt). Muzei #900 (2026-12-29) asks for Muzei to serve images to other live wallpapers (https://github.com/muzei/muzei/issues/900).
+  - Resume when: Muzei ships a way for other apps to read its sources, or the owner decides Aura should define its own plugin format instead.
+  - Complexity: L. Moved from ROADMAP.md 2026-12-31.
+
+- **P3 — Move to Media3 1.12 once it's stable**
+  - Why: the Videos tab opens the next clip early with Media3's preload manager now, and 1.12 fixes a leak in it. It also cuts sample buffer memory by about 6 percent on 4 KiB page phones and about 20 percent on 16 KiB page phones (https://github.com/androidx/media/releases/tag/1.12.0-beta01).
+  - Blocker: Google Maven has 1.12.0-rc02 (2026-12-21) as the newest build and no stable 1.12.0 yet (https://github.com/androidx/media/releases/tag/1.12.0-rc02).
+  - Touches: `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `docs/legal/dependency-notices.lock.json`, `VideoPreviewPlayers.kt`.
+  - Acceptance: the stable 1.12 is in, the video preview tests pass, and ten minutes of scrolling the Videos tab on a phone shows no memory growth.
+  - Complexity: S. Moved from ROADMAP.md 2026-12-31; it goes back when 1.12.0 is published.
+
 ## Roadmap file hygiene
 
 `ROADMAP.md` is actionable only. Blocked work stays in this file, and duplicate
@@ -194,3 +210,4 @@ blocked-roadmap variants are normalized to this exact filename:
 | Native Chinese reader | A native speaker reviews the Chinese screens |
 | Firebase Console | Owner signs in to the Firebase console, turns on Authentication, moves the project to Blaze, registers App Check, grants Custom Claims |
 | Human judgment | Owner picks the CC0 sounds and decides on Spotlight and `READ_CONTACTS` |
+| Upstream release | Muzei opens its sources to other apps; Media3 publishes 1.12.0 |

@@ -37,10 +37,10 @@ Actionable work only. Historical and completed roadmap material is archived in C
   Complexity: S
 
 - [ ] P3 — Record the ML Kit dependency risk and decide a fallback
-  Why: parallax wallpapers, smart crop, and depth portraits rest on a Play-services beta artifact published 2023-11-06 and never promoted to stable. If it is withdrawn or crashes, three advertised features stop working in the `full` flavor — and they are already absent from `foss`, which the README feature table does not mention, in the very artifact IzzyOnDroid would ship.
+  Why: parallax wallpapers, smart crop, and depth portraits rest on a Play-services beta artifact published 2023-11-06 and never promoted to stable. If it is withdrawn or crashes, three advertised features stop working in the `full` flavor — and they are already absent from `foss`, which the README feature table does not mention.
   Evidence: `app/build.gradle.kts:345-349` pins the `play-services-mlkit-subject-segmentation` beta as `fullImplementation` with a comment noting no bundled artifact exists; `SmartCropDetector.kt`, `DepthPortraitComposer.kt`, `ParallaxWallpaperService.kt`; `app/src/foss/java/com/google/mlkit/vision/segmentation/subject/SubjectSegmentation.kt` is a stub; README's feature table does not distinguish the flavors.
-  Touches: `docs/distribution/` (a dependency-risk record), README feature table, `tools/fdroid_preflight.py`, `SmartCropDetector.kt`, `DepthPortraitComposer.kt`, `ParallaxWallpaperService.kt`.
-  Acceptance: a record names the artifact, its 2023 publish date, the three features that depend on it, and the chosen response if it is withdrawn or crashes; all three features degrade visibly rather than silently when segmentation is unavailable, and tests cover those paths; the README states which features the FOSS build omits; the preflight asserts the README statement matches the `foss` source set.
+  Touches: `docs/distribution/` (a dependency-risk record), README feature table, `SmartCropDetector.kt`, `DepthPortraitComposer.kt`, `ParallaxWallpaperService.kt`.
+  Acceptance: a record names the artifact, its 2023 publish date, the three features that depend on it, and the chosen response if it is withdrawn or crashes; all three features degrade visibly rather than silently when segmentation is unavailable, and tests cover those paths; the README states which features the FOSS build omits.
   Complexity: S
 
   Note 2026-08-23: upstream issue googlesamples/mlkit#1017 reports an uncatchable API 36 SIGSEGV in the exact beta1 artifact. Before choosing a fallback, run the full release build through `SmartCropDetector`, `DepthPortraitComposer`, and `ParallaxWallpaperService` on API 36; if reproduced, prevent inference on affected devices until a patched artifact or tested replacement is available. Confidence: Needs live validation in Aura.
@@ -53,6 +53,7 @@ Actionable work only. Historical and completed roadmap material is archived in C
   Acceptance: `docs/distribution/channel-strategy.md` records which lists were submitted to and when, with links; GitHub topics are set. Topics and external PRs are GitHub writes, so each one waits for Matt's go-ahead.
   Complexity: S
   Note 2026-12-22: topics are set. Recommend: submit to `pcqpcq/open-source-android-apps` first, because its only bar is a public source link. Obtainium's catalog asks for 100 stars, and Aura has 64.
+  Note 2026-12-31: Aura has 67 stars. `offa/android-foss` asks for six months of development, which Aura passed in August, and already lists CallShield from the same owner. `pcqpcq/open-source-android-apps` still doesn't list Aura in its personalization category (https://github.com/offa/android-foss/blob/master/CONTRIBUTING.md; https://github.com/pcqpcq/open-source-android-apps/blob/master/categories/personalization.md).
 
 ## Research-Driven Additions — 2026-09-04
 
@@ -157,6 +158,7 @@ Remainders of items closed in the 2026-09-30 drain whose full acceptance did not
   Acceptance: each remaining advisory is fixed or recorded with a reason in the gate.
   Complexity: S
   Note 2026-12-22: firebase-tools 16.0.0 clears the `tar` findings and needs Java 25 for the emulators (https://github.com/firebase/firebase-tools/releases/tag/v16.0.0).
+  Note 2026-12-31: GitHub counted 30 open alerts on the root `package-lock.json` (1 critical, 21 high), mostly `tar` below 8 through firebase-tools. firebase-tools 16.0.1 is out. The critical one is websocket-driver, which the lock refresh in the Gradle 9.9.4 item clears. firebase-tools is developer tooling and never reaches the APK, which is why this stays P3.
 
 - [ ] P3 — Finish the debug-build StrictMode and LeakCanary pass
   Why: debug builds run StrictMode and LeakCanary, and the violations they log on a real device haven't been listed.
@@ -190,6 +192,7 @@ These sat in `Roadmap_Blocked.md` behind the toolchain upgrade or a missing test
   Acceptance: a video that fails without a PO token searches and plays with the provider set, and the degraded state shows when the provider is down.
   Complexity: M
   Note 2026-12-27: yt-dlp 2026.12.12 is in the app now. It passed 15 of 20 test requests without a token, but YouTube is starting to require one from that client too (https://github.com/TeamNewPipe/NewPipe/issues/13824), so this item still matters. NewPipeExtractor 0.27 keeps PO tokens for the web client only (https://github.com/TeamNewPipe/NewPipeExtractor/releases/tag/v0.27.0).
+  Note 2026-12-31: bgutil 2.0.0 binds its server to localhost unless told otherwise, so a provider the phone can reach needs an explicit bind address. Aura bundles plugin 1.3.1 (`YouTubeYtDlpRequestFactory.kt:158`), so test it against a 2.x server or move both (https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/tag/2.0.0).
 
 - [ ] P1 — Finish turning license terms into action limits
   Why: a picture that bars derivatives can't open in the editor now, and credit and license stay with it in history, the cache and collections. Sharing and edited copies still ignore the license.
@@ -197,6 +200,7 @@ These sat in `Roadmap_Blocked.md` behind the toolchain upgrade or a missing test
   Acceptance: an item whose license bars redistribution can't be shared as a file; an edited copy of a CC BY-SA picture carries the author, the license and a "changed" note when it's saved or shared; every blocked action says why, in the app's language (the policy's reasons are English text in code).
   Complexity: M
   Note 2026-12-22: Commons brings CC BY-SA pictures into the default feed, so edited copies need the same license and credit when shared.
+  Note 2026-12-31: the fork at https://github.com/Chloemlla/Aura did the localized reasons in commit 684b31981bbb74265887ef0f1a18e6a2e3e2b187 (2026-09-02, "gate wallpaper actions on the license policy with localized reasons"). It's MIT, so compare it before writing new code and credit it if any of it is used.
 
 ### P2
 
@@ -258,11 +262,6 @@ These sat in `Roadmap_Blocked.md` behind the toolchain upgrade or a missing test
   Complexity: M
   Note 2026-12-22: do it with NX-13, on the same Navigation 3 move.
 
-- [ ] P3 — Define a plugin source ABI that Muzei sources can use (NX-5)
-  Why: carried over from the Next tier. It waited on the toolchain upgrade.
-  Complexity: L
-  Note 2026-12-22: "Publish the current wallpaper to Muzei" covers the opposite direction for #54. Do that first and keep this one for reading other apps' Muzei sources.
-
 - [ ] P3 — Tag OkHttp calls for source diagnostics
   Why: `SourceMetrics` exists, but each repository still works out for itself which request belongs to which purpose. This waited on an OkHttp upgrade, and 5.5.1 is in.
   Touches: the repository request builders, the metrics interceptor.
@@ -298,9 +297,10 @@ Sources and measurements are in `RESEARCH.md`.
 - [ ] P1 — Move to Gradle 9.9.4 and close the open build and library advisories
   Why: Gradle 9.8.2 falls under nine advisories fixed by 9.9.4, and the jackson pin described as a security floor is below the fixed version.
   Evidence: https://github.com/gradle/gradle/releases/tag/v9.9.4; https://github.com/gradle/gradle/security/advisories/GHSA-3cfg-jpcr-gfp3; https://github.com/advisories/GHSA-cxp5-3px4-pw24 (fixed in 2.18.11); https://github.com/advisories/GHSA-vr58-973w-rrxh (fixed in 7.6.6); `settings.gradle.kts:26`; `app/build.gradle.kts:287-288`; `functions/package.json:18`.
-  Touches: `gradle/wrapper/`, `app/build.gradle.kts`, `functions/package.json` and its lock file, `settings.gradle.kts`, `gradle/verification-metadata.xml`, `docs/legal/dependency-notices.lock.json`.
-  Acceptance: the wrapper runs 9.9.4 with its published checksum; the resolved graph shows jackson-core and jackson-databind at 2.18.11 or later and protobufjs at 7.6.6; JitPack is limited to the NewPipe groups with `includeGroup`; both flavors build and the touched tests pass.
+  Touches: `gradle/wrapper/`, `app/build.gradle.kts`, `functions/package.json` and its lock file, the root `package-lock.json`, `settings.gradle.kts`, `gradle/verification-metadata.xml`, `docs/legal/dependency-notices.lock.json`.
+  Acceptance: the wrapper runs 9.9.4 with its published checksum; the resolved graph shows jackson-core and jackson-databind at 2.18.11 or later and protobufjs at 7.6.6; JitPack is limited to the NewPipe groups with `includeGroup`; neither lock file holds websocket-driver below 0.8.3, and `npm audit --prefix functions` reports no high or critical finding; both flavors build and the touched tests pass.
   Complexity: S
+  Note 2026-12-31: Kotlin 2.4.21 is fully supported only up to Gradle 9.7.0 and AGP 9.3.1, and 2.5.0 only to Gradle 9.8.1 and AGP 9.4.1, so Aura already builds outside the tested range and a Gradle warning about it isn't a regression (https://kotlinlang.org/docs/gradle-configure-project.html). GitHub lists nine open websocket-driver alerts, the critical GHSA-v36f-rjg3-3v46 among them, all fixed by 0.8.3. The Firebase chain pins faye-websocket 0.11.4, which accepts `websocket-driver >=0.5.1`, so refreshing the two lock files clears them with no firebase-admin major. The root lock file and the audit check are now in Touches and Acceptance.
 
 - [ ] P1 — Settle Pexels and Pixabay against their terms
   Why: Pexels says wallpaper apps aren't allowed even with a personal key, and Pixabay's terms of 2026-10-20 bar standalone wallpaper distribution. Aura still offers both.
@@ -320,6 +320,7 @@ Sources and measurements are in `RESEARCH.md`.
   Touches: a `MuzeiArtProvider` from `muzei-api`, `WallpaperHistoryManager.kt`, `AndroidManifest.xml`, a setting that's off by default, `docs/`, tests.
   Acceptance: on a phone, a Kustom widget using `$si(wpcolor1)$` is checked against each of Aura's three live wallpapers and the result recorded; with Muzei installed and Aura picked as its source, Muzei's artwork changes within a minute of an Aura apply, and a Kustom widget in Kolorette's setup follows it; nothing is shared while the setting is off.
   Complexity: M
+  Note 2026-12-31: Kustom also reads variables that apps send with `org.kustom.action.SEND_VAR` (https://docs.kustom.rocks/docs/developers/send_variables_broadcast/), which "Tell automation apps when Aura changes the wallpaper" would add. KLWP 3.83 (2026-12-29) fixed wallpaper colors reading as transparent on Samsung One UI, so do the `wpcolor1` check on a Samsung with 3.83 or later (https://docs.kustom.rocks/docs/downloads/changelog-klwp/). Kolorette's route only works while Muzei is the active wallpaper, since other apps read Muzei's current artwork through it (https://github.com/muzei/muzei/blob/main/muzei-api/src/main/java/com/google/android/apps/muzei/api/MuzeiContract.kt). A normal Aura apply sets the system wallpaper and would replace Muzei (`WallpaperApplier.kt:900-903`), so with Aura picked as Muzei's source an apply has to go to Muzei instead. Check that on a phone before promising the one-minute update.
 
 - [ ] P2 — Make onboarding's style picks and promises true
   Why: styles search Wallhaven now that it's on by default, but the Commons pictures in Popular still ignore them, and onboarding never says which sources are on.
@@ -341,6 +342,7 @@ Sources and measurements are in `RESEARCH.md`.
   Touches: `RingtoneRestorationReceiver.kt`, an existing daily worker, `SoundApplier.kt`, the notification channel, string resources, tests.
   Acceptance: when the system ringtone, notification or alarm sound is no longer the one Aura set and is the phone's stock default, a daily check offers one tap to put it back; a sound the user picked elsewhere is never replaced or flagged; a sound whose file is gone is reported by name; the check can be switched off.
   Complexity: M
+  Note 2026-12-31: SDK 37.1 adds `MediaStore.queryDeletedFiles`, which may tell a deleted sound file apart from one Aura can't read. Check what it returns before relying on it (https://developer.android.com/sdk/api_diff/37.1/changes/android.provider.MediaStore).
 
 - [ ] P2 — Bundle Android's own ringtones as a classics pack
   Why: the only offline sounds are 25 Aura Originals, and Android's own tones are Apache-2.0, so they can ship inside the app.
@@ -348,6 +350,7 @@ Sources and measurements are in `RESEARCH.md`.
   Touches: `app/src/main/res/raw/`, `assets/aura_originals_manifest.json` or a sibling manifest, the Sounds screen, `NOTICE`, `docs/legal/`, tests. Settles the open curation question in `Roadmap_Blocked.md` N-5.
   Acceptance: a "Classics" group plays, trims and applies with no network; every file's license is checked against its own folder and credited in-app and in `NOTICE`; the arm64 APK grows by less than 8 MB.
   Complexity: S
+  Note 2026-12-31: people still ask where to find phone makers' own notification sounds (https://old.reddit.com/comments/1s9lktl/).
 
 - [ ] P2 — Run screenshot tests on the real screens
   Why: all 21 screenshot tests draw hand-assembled fixtures, so a broken screen still passes, and the fixtures ship in the app.
@@ -362,13 +365,15 @@ Sources and measurements are in `RESEARCH.md`.
   Touches: `app/build.gradle.kts`, `YouTubeRepository.kt`, the PO token provider code that calls the removed ANDROID and IOS methods, core library desugaring, `gradle/verification-metadata.xml`, tests.
   Acceptance: the resolved graph shows jsoup 1.23.2 or later; search and a 30 second sound preview work on Android 8 and Android 17; the PO token setting still works for the web client or its removed parts are gone from settings.
   Complexity: M
+  Note 2026-12-31: NewPipeExtractor PR #1568, merged 2026-12-31, removes `StreamInfo.getAudioStreams()`, which `resolveNewPipeAudio` calls (`data/repository/YouTubeRepository.kt:477`). Stay on 0.27.x for this item, and move that call to the replacement API before taking the release after 0.27.3 (https://github.com/TeamNewPipe/NewPipeExtractor/pull/1568).
 
 - [ ] P2 — Test the live services against Android 18's memory limits
   Why: Android 18 applies soft memory limits to apps running media or special-use services with nothing on screen, which is how Aura's rotation trigger and sound preview run.
   Evidence: https://developer.android.com/about/versions/18/features-and-changes; `AndroidManifest.xml:179,193`.
-  Touches: an Android 18 beta emulator, `RotationTriggerService.kt`, `AudioPlaybackService.kt`, every `ACTION_SEND` intent, `FreeVibeApp.kt` StrictMode setup.
+  Touches: an Android 18 beta emulator, `RotationTriggerService.kt`, `AudioPlaybackService.kt`, every `ACTION_SEND` intent, `FreeVibeApp.kt` StrictMode setup and its process callbacks.
   Acceptance: with `adb shell am memory-limiter manual <pid> 120MB`, rotation and background preview keep running for 30 minutes or the measured peak is recorded with a fix; every share intent sets `FLAG_GRANT_READ_URI_PERMISSION`; debug builds turn on `detectImplicitUriPermissionGrant()`.
-  Complexity: S
+  Complexity: M
+  Note 2026-12-31: Android 18 doesn't send `TRIM_MEMORY_UI_HIDDEN` while a foreground service keeps the process alive. Aura registers no `onTrimMemory` or `ComponentCallbacks2` of its own, so nothing trims its image caches when the screen goes off with the rotation trigger running. Add a cache release on `ON_STOP` as part of this item, which makes it M (https://developer.android.com/about/versions/18/features-and-changes).
 
 - [ ] P2 — Move contact ringtones to the 2027 contacts access
   Why: apps that target the next Android version can't write contacts directly, so per-contact ringtones would throw.
@@ -413,6 +418,7 @@ Sources and measurements are in `RESEARCH.md`.
   Touches: one new client, `ProviderCapability.kt`, `ProviderDisclosure.kt`, `ProviderNetworkPolicy.kt`, `docs/security/network-endpoints.json`, `CategoriesScreen.kt`, tests.
   Acceptance: a "Museum art" category pages through CC0 works from the Cleveland Museum of Art with title, artist, year and museum credit; works smaller than 1080 pixels on the short side are skipped.
   Complexity: M
+  Note 2026-12-31: The Met's Open Access API is keyless and asks for no more than 80 requests a second. Its old `v1/search` was retired on 2026-10-01, and `v1.1/search` reaches only the first 10,000 results and ignores `isPublicDomain` (a landscape search returns 34,776 with or without it), so check the flag on each object (https://metmuseum.github.io/; https://collectionapi.metmuseum.org/public/collection/v1.1/search?isPublicDomain=true&hasImages=true&q=landscape). The Library of Congress is keyless too, but blocks for an hour past 20 requests a minute (https://www.loc.gov/apis/json-and-yaml/working-within-limits/). The Rijksmuseum marks some works CC BY 4.0 rather than public domain, so read each work's rights (https://data.rijksmuseum.nl/policy/).
 
 - [ ] P3 — Tell Galaxy owners why their notification sound didn't change
   Why: One UI hides per-app notification sounds behind an advanced switch, so a sound Aura set can seem ignored.
@@ -437,19 +443,13 @@ Sources and measurements are in `RESEARCH.md`.
   Acceptance: a contributor can translate a string without cloning the repo; a synced language builds with no duplicate or missing-placeholder errors; the README lists languages above 80 percent.
   Complexity: S
 
-- [ ] P3 — Explain the 2027 install changes in the README
-  Why: phones will ask for a one-time 24 hour step before installing apps from unverified developers, and Aura is installed from GitHub.
-  Evidence: https://support.google.com/android/answer/17588095; https://developer.android.com/developer-verification/guides/faq; `docs/distribution/developer-verification.md`.
-  Touches: `README.md` install section, `docs/distribution/developer-verification.md`.
-  Acceptance: the install section says in three sentences or fewer what the step is, when it starts, and that it's done once per phone; the doc carries the dates from Google's pages.
-  Complexity: S
-
 - [ ] P3 — Take the routine library updates in one batch
   Why: small fixes have piled up since the last refresh and none of them needs code changes.
   Evidence: https://github.com/androidx/media/releases/tag/1.11.2; https://github.com/coil-kt/coil/releases/tag/3.7.0; https://developer.android.com/jetpack/androidx/releases/paging; https://github.com/google/ksp/releases/tag/2.3.16
   Touches: `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `docs/legal/dependency-notices.lock.json`.
   Acceptance: Media3 1.11.2, activity 1.13.1, Paging 3.5.3, Coil 3.7.0 and KSP 2.3.16 are in; both flavors build and the touched tests pass. Leave Material 3 1.5, Hilt 2.61, Kotlin 2.5 and Media3 1.12 for their own changes.
   Complexity: S
+  Note 2026-12-31: AGP 9.5.3, Lifecycle 2.11.1 and Robolectric 4.18.1 also fit this batch. Compose BOM 2026.12.00 maps Material 3 1.5.0, so it goes with the Material 3 change. DataStore 1.3.0 is a minor release and Roborazzi 1.85.0 is well past the 1.77.0 in use and may move screenshot baselines, so give each its own change.
 
 ## Drain Leftovers — 2026-12-27
 
@@ -476,6 +476,7 @@ What's left of the December batch, plus problems found while building it.
   Touches: both rules files, `BackupRulesContractTest`.
   Acceptance: each file is excluded from cloud backup and device transfer or has a written reason to travel, and the test fails when a new preference file is in neither list.
   Complexity: S
+  Note 2026-12-31: AGP 9.5 adds an experimental backup and restore test (`android.experimental.enableBackupTest`) that backs up and restores on a connected device and checks the data, which could prove these exclusions on a phone (https://developer.android.com/build/releases/agp-9-5-0-release-notes).
 
 - [ ] P2 — Hold the theme switch's wallpaper to Wi-Fi only
   Why: when the phone changes between light and dark, Aura applies the night variant again and can download the full picture on mobile data, even with Wi-Fi only on.
@@ -519,9 +520,82 @@ What's left of the December batch, plus problems found while building it.
   Acceptance: no blocked item asks for a Reddit registration.
   Complexity: S
 
-- [ ] P3 — Move to Media3 1.12 once it's stable
-  Why: the Videos tab opens the next clip early with Media3's preload manager now, and 1.12 fixes a leak in it.
-  Evidence: https://github.com/androidx/media/releases/tag/1.12.0-rc02
-  Touches: `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `docs/legal/dependency-notices.lock.json`, `VideoPreviewPlayers.kt`.
-  Acceptance: the stable 1.12 is in, the video preview tests pass, and ten minutes of scrolling the Videos tab on a phone shows no memory growth.
+## Research-Driven Additions — 2026-12-31
+
+From the research pass of 2026-12-31.
+
+### P1
+
+- [ ] P1 — Give yt-dlp's video download a file name that ends in `.%(ext)s`
+  Why: yt-dlp now warns on output templates that don't end in `.%(ext)s` or an allowed fixed extension, says such templates skip its security checks, and may add the extension itself in a later release. Aura's YouTube video download hands yt-dlp a name ending in `.mp4.pending`, and `pending` isn't an allowed extension, so a later yt-dlp would write beside the path Aura reads. Aura also records the extractor run as a success before its own file check, so a corrupt download can confirm a bad extractor update and throw away the rollback copy.
+  Evidence: https://github.com/yt-dlp/yt-dlp/pull/18277 (merged 2026-12-17); https://github.com/yt-dlp/yt-dlp/blob/master/README.md ("will bypass important security checks and lead to inconsistent behavior"); `ui/screens/videowallpapers/VideoDownloadActions.kt:179-183`; `service/VideoWallpaperStorage.kt:307,314`; `service/YtDlpUpdateManager.kt:201-208` (`recordExtractionSuccess()` calls `cleanupRollback()`).
+  Touches: `VideoDownloadActions.kt`, `VideoWallpaperStorage.kt`, `YtDlpUpdateManager.kt`, tests.
+  Acceptance: the `-o` template ends in `.%(ext)s` and the finished file is moved onto the path `prepareDownloadedVideo` expects, with stray siblings removed on every exit; extraction success is recorded only after `validatePreparedMotionFile` accepts the file; a missing, empty or corrupt output counts as an extraction failure, keeps the rollback copy and falls back to the stream download once; a unit test pins the template; with a yt-dlp nightly built after 2026-12-17, a YouTube video download logs no deprecation warning.
   Complexity: S
+
+### P2
+
+- [ ] P2 — Offer short Commons sound effects as notification sounds
+  Why: the only licensed sounds in Aura are the bundled Aura Originals. The online sources that are on (YouTube and TikTok) carry no license per sound. Commons has hundreds of short, licensed effects, and people asking where to get tones complain that the usual ones are "long and boring" or want stock-phone sounds.
+  Evidence: of the first 100 files in `Category:Audio files by Gravity Sound` (966 files), all 100 were CC BY 4.0, the median was 2.1 seconds and 64 ran under 10 seconds (https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=Category:Audio_files_by_Gravity_Sound&gcmtype=file&gcmlimit=100&prop=imageinfo&iiprop=size|extmetadata&iiextmetadatafilter=LicenseShortName&format=json&formatversion=2); `Category:Audio files of sound effects` holds 231 more with mixed CC licenses; Commons audio search answered `cirrussearch-too-busy-error` while category listing worked; https://old.reddit.com/comments/1q234vl/; https://old.reddit.com/comments/1s9lktl/. `ProviderCapability.kt:243` lists Commons for wallpapers only. `BundledContentProvider.kt:16,33-35` holds the CC0 Originals. A sound that's applied but not saved keeps only its URI (`SoundApplier.kt:249`), and `LibraryExporter.kt:44-59` has no record of an applied sound's credit.
+  Touches: `CommonsRepository.kt`, `WikimediaCommonsApi.kt`, `ProviderCapability.kt`, `ProviderDisclosure.kt`, `SoundLicensePolicy.kt`, `SoundBrowseViewModel.kt`, `SoundsScreen.kt`, `SoundApplyActions.kt`, `SoundEditorViewModel.kt`, `SoundApplier.kt`, `LibraryExporter.kt`, strings in every locale, tests. The hosts are already in `docs/security/network-endpoints.json`.
+  Acceptance: a notification sounds section lists Commons files under 10 seconds from those two categories, by category listing only, with author and license on each card; GPL, unknown and non-commercial licenses are skipped; a CC BY or BY-SA sound applied without saving it, directly and after a trim, keeps its author, source page, license and a "changed" mark for the trim through an export and a restore; preview, trim and set as notification work with YouTube and TikTok off; a busy or failed Commons answer shows a retry, not an empty list.
+  Complexity: L
+
+- [ ] P2 — Give each cropped video its own file so home and lock can play different ones
+  Why: WallForge 0.1.3 (2026-12-31) sets a separate video for each screen on Android 14 and later. Aura's engine keeps the file the system described for its surface on Android 16 and later, but every crop writes to the same `live_wallpaper.mp4`, so a second cropped video replaces the first on both screens.
+  Evidence: https://github.com/feiniaonn/WallForge/releases/tag/v0.1.3; `service/VideoWallpaperService.kt:181-202`; `ui/screens/videowallpapers/VideoCropScreen.kt:750`; `service/VideoWallpaperStorage.kt:202` stores the path; `VideoWallpaperEngineTest.kt:891` already covers a described path on its own.
+  Touches: `VideoCropScreen.kt`, `VideoWallpaperStorage.kt`, the cleanup that removes video files no surface or playlist uses, README, tests, a phone on Android 16 or later.
+  Acceptance: each crop gets its own file, and a file stays while any screen, playlist or history entry still points at it; on a phone, cropped video A on the lock screen and cropped video B on the home screen both keep playing after a reboot and after a third video is picked in Aura; the same holds for uncropped videos and for a picker that's cancelled; the README says which Android versions support it.
+  Complexity: M
+
+### P3
+
+- [ ] P3 — Add ESA/Webb and ESA/Hubble pictures to Space
+  Why: both publish a picture of the week under CC BY 4.0 with no key. Aura's Space category is a search for "space galaxy nebula" across Commons and Wallhaven, with no astronomy source behind it.
+  Evidence: https://esahubble.org/copyright/; https://esawebb.org/copyright/; https://esawebb.org/images/potw/feed/ (its enclosure is a 219,397 byte "screen" JPEG with no credit); https://esahubble.org/images/potw/feed/ answered with a stale weekly feed to a research User-Agent and a current one to a browser's; `ui/screens/categories/CategoriesScreen.kt:38`; `data/repository/WallpaperRepository.kt:413-426` routes searches to Commons, Wallhaven, Pexels and Pixabay only.
+  Touches: one new client, `ContentSource` in `Models.kt`, `WallpaperRepository.kt`, `ProviderCapability.kt`, `ProviderDisclosure.kt`, `ProviderNetworkPolicy.kt`, `docs/security/network-endpoints.json`, `CategoriesScreen.kt`, Diagnostics, tests.
+  Acceptance: Space shows the latest ESA/Webb and ESA/Hubble pictures with the credit line from each image page, unchanged; pictures under 1080 pixels on the short side are skipped; a feed older than 30 days counts as failing in Diagnostics; only pictures are offered (ESA's music isn't under CC BY, and its videos are out of scope).
+  Complexity: M
+
+- [ ] P3 — Count Memory Limiter kills by the exit reason Android 17 QPR2 adds
+  Why: from SDK 37.2 the platform reports these kills as `REASON_MEMORY_LIMITER`. Earlier versions put "MemoryLimiter:AnonSwap" in the description, and that text is all Aura matches, so the diagnostics count could drop to zero on QPR2 phones without anyone noticing.
+  Evidence: https://developer.android.com/blog/posts/android-17-qpr-2-is-live-in-aosp; `service/AndroidMemoryLimiter.kt:14-31`.
+  Touches: `AndroidMemoryLimiter.kt`, the diagnostics code that calls it, tests.
+  Acceptance: an exit with reason 17, or with the marker in its description, counts once; a unit test covers both and an exit with neither; on a QPR2 phone or emulator a forced memory-limiter kill shows in Settings > Diagnostics. Needs live validation for the last part.
+  Complexity: S
+
+- [ ] P3 — Mark what's on each screen now in Wallpaper History
+  Why: people in three peer apps ask which wallpaper is showing and where it came from. Aura's history lists every apply with its date and screen, and `WallpaperHistoryManager.showing()` already works out the newest entry per screen for rotation, but the History screen doesn't show it, and nothing checks that Android still has that wallpaper.
+  Evidence: https://github.com/Anthonyy232/Paperize/issues/244 (10 comments); https://github.com/Hamza417/Peristyle/issues/343; https://github.com/muzei/muzei/issues/669 (11 reactions); `service/WallpaperHistoryManager.kt:41-46`; `ui/screens/settings/WallpaperHistoryScreen.kt:146-250`; `WallpaperManager.getWallpaperId(which)` (https://developer.android.com/reference/android/app/WallpaperManager#getWallpaperId(int)).
+  Touches: `WallpaperHistoryScreen.kt`, `WallpaperHistoryManager.kt`, `WallpaperApplier.kt` (to store Android's wallpaper ID per screen after each apply), `FreeVibeWidget.kt` (its Shuffle applies without going through history), strings in `values/` and `values-zh/`, tests.
+  Acceptance: the entry `showing()` picks for home and for lock carries "On home now" and "On lock now" (or one "On both now"); a later apply, rotation and widget Shuffle included, moves the label; when another app has set that screen since (its wallpaper ID moved), no label shows; card dates follow the phone's 12 or 24 hour setting (line 154 uses a fixed `MMM d, h:mm a`).
+  Complexity: M
+
+- [ ] P3 — Tell automation apps when Aura changes the wallpaper
+  Why: Tasker, MacroDroid and Kustom can tell Aura to rotate, but Aura never says what it applied, so a widget can't show the artist and a task can't react to a change. Kustom reads variables other apps send with `org.kustom.action.SEND_VAR`, and Tasker's plugin library has event conditions for this.
+  Evidence: https://docs.kustom.rocks/docs/developers/send_variables_broadcast/; https://tasker.joaoapps.com/pluginslibrary.html; `service/TaskerActionReceiver.kt` only receives; README "Automation"; `Wallpaper` has an uploader and source page but no title (`data/model/Models.kt:42-66`).
+  Touches: `WallpaperApplyCoordinator.kt`, `WallpaperApplier.kt`, `AutoWallpaperWorker.kt`, `FreeVibeWidget.kt`, the Undo path in `RotationChangeNotification.kt`, a setting beside External automation, `docs/external-automation.md`, README, tests.
+  Acceptance: off by default, and the setting says other apps will see what's applied; when on, each successful apply sends exactly one `com.freevibe.event.WALLPAPER_CHANGED` with screen, source, credit and a title (the source's title, else the uploader and source name), plus a Kustom broadcast readable as `$br(aura, title)$`; no local file path is ever sent; nothing is sent while it's off.
+  Complexity: M
+
+- [ ] P3 — Put an Update action on the "update the YouTube extractor" messages
+  Why: yt-dlp shipped YouTube fixes on 2026-11-23, 2026-12-05 and 2026-12-12, and Aura's error messages tell people to go find the update row in Settings themselves.
+  Evidence: https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23; https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.06; https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12; `ytdlp_video_url_update_hint`, `youtube_stream_refused` and `sounds_youtube_unavailable_message` in `strings.xml`. Two of them are plain toasts (`ui/screens/videowallpapers/VideoDownloadActions.kt:74-76,120-132`), one is screen state (`ui/screens/sounds/SoundPlaybackActions.kt:218`), and the consent dialog lives inside `SettingsSoundSection.kt:79`.
+  Touches: `VideoDownloadActions.kt`, `SoundPlaybackActions.kt`, the screens that show their errors, `SettingsSoundSection.kt` (pull the consent dialog out so another screen can open it), strings in every locale, tests including `VideoDownloadActionsTest.kt`.
+  Acceptance: each of the three messages shows as a snackbar with an Update action that opens the consent dialog; the consent still has to be given each time; the action is hidden while YouTube features are off or an update is already running.
+  Complexity: M
+
+- [ ] P3 — Hold the parallax wallpaper still when Remove animations is on
+  Why: the weather wallpaper already calms down when Android's Remove animations setting is on, but the parallax wallpaper keeps tilting with the phone, and motion that follows the device is a common trigger for people who turn that setting on.
+  Evidence: `service/WeatherWallpaperService.kt:272-281` reads `Settings.Global.ANIMATOR_DURATION_SCALE` and its own `reduce_animations` switch; `service/ParallaxWallpaperService.kt` reads neither.
+  Touches: `ParallaxWallpaperService.kt`, tests.
+  Acceptance: with Remove animations on, the parallax wallpaper shows its picture with no tilt or drift; turning the setting off brings the tilt back without reapplying; video wallpapers keep playing as chosen.
+  Complexity: S
+
+- [ ] P3 — Take the larger library updates one change each
+  Why: the routine batch leaves several updates "for their own changes", and none of them has an item, so they never get done.
+  Evidence: Kotlin 2.5.0 (2026-12-02, https://github.com/JetBrains/kotlin/releases/tag/v2.5.0); Hilt 2.61 (https://github.com/google/dagger/releases/tag/dagger-2.61); Compose BOM 2026.12.00, which maps Material 3 1.5.0; DataStore 1.3.0; Roborazzi 1.85.0 (2026-12-30). `gradle/libs.versions.toml` pins Kotlin 2.4.21, Hilt 2.60.1, the 2026.09.00 BOM, DataStore 1.2.1 and Roborazzi 1.77.0.
+  Touches: `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `docs/legal/dependency-notices.lock.json`, the screenshot baselines for Material 3 and Roborazzi.
+  Acceptance: each update lands as its own commit with both flavors building and the touched tests passing; the Material 3 and Roborazzi changes re-record only baselines a person has looked at; Kotlin 2.5 goes with a matching KSP, and a Gradle warning about the tested AGP range is noted, not treated as a failure.
+  Complexity: M
