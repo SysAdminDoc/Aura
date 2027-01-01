@@ -16,7 +16,7 @@ Top opportunities, in order:
 4. Move to Gradle 9.9.4 and refresh the lock files, which clears all nine websocket-driver alerts, the critical one included. **Verified**.
 5. Read more than the first page of YouTube sound results (#55). Half written on `refs/wip/aura-drain-sound`. **Verified**.
 6. Retire Pexels and Pixabay, whose terms bar wallpaper apps. **Verified** terms. Done on `main` 2026-12-31, not released.
-7. Offer short Commons sound effects as notification sounds. **Verified**.
+7. Offer short Commons sound effects as notification sounds, on by default. **Verified**.
 8. Publish the current wallpaper to Muzei, with Kustom's variable broadcast as a second route (#54). **Needs live validation**.
 9. Finish the license action limits. A fork already wrote the localized reasons. **Verified**.
 10. Count Memory Limiter kills by the exit reason Android 17 QPR2 added. **Verified** in docs, **Needs live validation**.
@@ -126,6 +126,7 @@ No pull requests are open. The fork [Chloemlla/Aura](https://github.com/Chloemll
 
 ## Rejected Ideas
 
+- **More creators for the TikTok ringtone lead**: decided 2026-12-31 to keep it at one account (`data/repository/TikTokSoundRepository.kt:39`), since each added creator is a rights question no API answers. The lead goes if that account stops posting.
 - **WallYou's shared source library**: GPL-3.0, and Aura is MIT ([WallYou](https://github.com/you-apps/WallYou)).
 - **Smithsonian Open Access as a default source**: it needs a key, and the demo key allows 10 requests ([search](https://api.si.edu/openaccess/api/v1.0/search?q=landscape)).
 - **NASA's media library for sounds**: 140 audio items, mostly podcasts and launch feeds, with no license field ([search](https://images-api.nasa.gov/search?media_type=audio&page_size=100)). NASA's ringtone page links to SoundCloud, which needs a key.
@@ -236,6 +237,4 @@ No pull requests are open. The fork [Chloemlla/Aura](https://github.com/Chloemll
 
 ## Open Questions
 
-2. **Should Commons sound effects be on by default?** Recommend: yes, because the source is keyless, every file states its license and it would be Aura's only licensed online sound source. Risk: Commons search is often too busy, so the section must browse categories only. Fallback: ship it off with a switch in Settings > Services.
-3. **Should the TikTok ringtone lead stay at one creator?** It reads one account and gets about 12 clips (`data/repository/TikTokSoundRepository.kt:39`). Recommend: leave it, because each added creator is a rights question no API answers. Fallback: drop the lead if that account stops posting.
-4. **Is a ringtone with a haptic track worth building?** Android plays an `ANDROID_HAPTIC` channel in an OGG ringtone on phones that support it. Recommend: test one file on a Galaxy and a Pixel before filing an item, because support depends on the phone. **Needs live validation**.
+1. **Is a ringtone with a haptic track worth building?** Android plays an `ANDROID_HAPTIC` channel in an OGG ringtone on phones that support it. Recommend: test one file on a Galaxy and a Pixel before filing an item, because support depends on the phone. **Needs live validation**.

@@ -532,6 +532,7 @@ From the research pass of 2026-12-31.
   Touches: `CommonsRepository.kt`, `WikimediaCommonsApi.kt`, `ProviderCapability.kt`, `ProviderDisclosure.kt`, `SoundLicensePolicy.kt`, `SoundBrowseViewModel.kt`, `SoundsScreen.kt`, `SoundApplyActions.kt`, `SoundEditorViewModel.kt`, `SoundApplier.kt`, `LibraryExporter.kt`, strings in every locale, tests. The hosts are already in `docs/security/network-endpoints.json`.
   Acceptance: a notification sounds section lists Commons files under 10 seconds from those two categories, by category listing only, with author and license on each card; GPL, unknown and non-commercial licenses are skipped; a CC BY or BY-SA sound applied without saving it, directly and after a trim, keeps its author, source page, license and a "changed" mark for the trim through an export and a restore; preview, trim and set as notification work with YouTube and TikTok off; a busy or failed Commons answer shows a retry, not an empty list.
   Complexity: L
+  Decided 2026-12-31: the section is on by default, since Commons needs no key and every file states its license. It browses categories only, because Commons search is often too busy to answer.
 
 - [ ] P2 — Give each cropped video its own file so home and lock can play different ones
   Why: WallForge 0.1.3 (2026-12-31) sets a separate video for each screen on Android 14 and later. Aura's engine keeps the file the system described for its surface on Android 16 and later, but every crop writes to the same `live_wallpaper.mp4`, so a second cropped video replaces the first on both screens.
