@@ -9,12 +9,15 @@ import org.junit.Test
 
 class VideoWallpaperQualityTest {
 
+    // YouTube is the only live video source left, and FOSS builds don't ship it.
+    private val youtubeShips = isProviderAvailableInCurrentArtifact(ContentSource.YOUTUBE)
+
     @Test
     fun `quality floor drops weak off-fit videos when stronger set exists`() {
         val strongCandidates = listOf(
             video(
-                id = "px_one",
-                source = "Pexels",
+                id = "yt_one",
+                source = "YouTube",
                 title = "Abstract loop",
                 duration = 12,
                 popularity = 12_000,
@@ -22,8 +25,8 @@ class VideoWallpaperQualityTest {
                 videoHeight = 1920,
             ),
             video(
-                id = "pb_two",
-                source = "Pixabay",
+                id = "yt_two",
+                source = "YouTube",
                 title = "Ambient particles",
                 duration = 10,
                 popularity = 8_500,
@@ -31,8 +34,8 @@ class VideoWallpaperQualityTest {
                 videoHeight = 1920,
             ),
             video(
-                id = "pb_three",
-                source = "Pixabay",
+                id = "yt_three",
+                source = "YouTube",
                 title = "Rain loop",
                 duration = 9,
                 popularity = 7_000,
@@ -65,8 +68,7 @@ class VideoWallpaperQualityTest {
             orientation = OrientationFilter.PORTRAIT,
         )
 
-        val expectedSize = if (isProviderAvailableInCurrentArtifact(ContentSource.YOUTUBE)) 4 else 3
-        assertEquals(expectedSize, ranked.size)
+        assertEquals(if (youtubeShips) 4 else 0, ranked.size)
         assertTrue(ranked.none { it.id == "yt_weak" })
     }
 
@@ -74,7 +76,7 @@ class VideoWallpaperQualityTest {
     fun `phone fit filter respects landscape orientation`() {
         val portrait = video(
             id = "portrait_one",
-            source = "Pexels",
+            source = "YouTube",
             title = "Portrait loop",
             duration = 12,
             popularity = 5_000,
@@ -83,7 +85,7 @@ class VideoWallpaperQualityTest {
         )
         val landscape = video(
             id = "landscape_one",
-            source = "Pixabay",
+            source = "YouTube",
             title = "Landscape loop",
             duration = 12,
             popularity = 5_500,
@@ -97,27 +99,22 @@ class VideoWallpaperQualityTest {
             orientation = OrientationFilter.LANDSCAPE,
         )
 
-        assertEquals(listOf("landscape_one"), ranked.map { it.id })
+        assertEquals(if (youtubeShips) listOf("landscape_one") else emptyList<String>(), ranked.map { it.id })
         assertFalse(ranked.any { it.id == "portrait_one" })
     }
 
     @Test
-    fun `sources take turns while quality stays ordered within each`() {
+    fun `quality stays ordered within a source`() {
         val ranked = rankVideoWallpapers(
             items = listOf(
-                video("px_2", "Pexels", "Neon loop", 11, 15_000, 1080, 1920),
-                video("px_1", "Pexels", "Abstract loop", 12, 40_000, 1080, 1920),
-                video("pb_2", "Pixabay", "Rain loop", 10, 15_000, 1080, 1920),
-                video("pb_1", "Pixabay", "Ambient loop", 12, 40_000, 1080, 1920),
+                video("yt_2", "YouTube", "Neon loop", 11, 15_000, 1080, 1920),
                 video("yt_1", "YouTube", "Galaxy loop", 12, 40_000, 1080, 1920),
             ),
             filter = VideoFocusFilter.BEST,
             orientation = OrientationFilter.PORTRAIT,
         )
 
-        val keyed = listOf("px_1", "pb_1", "px_2", "pb_2")
-        val expected = if (isProviderAvailableInCurrentArtifact(ContentSource.YOUTUBE)) listOf("yt_1") + keyed else keyed
-        assertEquals(expected, ranked.map { it.id })
+        assertEquals(if (youtubeShips) listOf("yt_1", "yt_2") else emptyList<String>(), ranked.map { it.id })
     }
 
     @Test
@@ -126,15 +123,16 @@ class VideoWallpaperQualityTest {
             items = listOf(
                 video("legacy", "Klipy", "Old loop", 12, 50_000, 1080, 1920),
                 video("retired", "Reddit", "Cinemagraph loop", 12, 50_000, 1080, 1920),
-                video("current", "Pexels", "Current loop", 12, 5_000, 1080, 1920),
+                video("px_saved", "Pexels", "Saved loop", 12, 50_000, 1080, 1920),
+                video("pbv_saved", "Pixabay", "Saved loop", 12, 50_000, 1080, 1920),
+                video("current", "YouTube", "Current loop", 12, 5_000, 1080, 1920),
             ),
             filter = VideoFocusFilter.BEST,
             orientation = OrientationFilter.PORTRAIT,
         )
 
-        assertEquals(listOf("current"), ranked.map { it.id })
+        assertEquals(if (youtubeShips) listOf("current") else emptyList<String>(), ranked.map { it.id })
     }
-
     private fun video(
         id: String,
         source: String,

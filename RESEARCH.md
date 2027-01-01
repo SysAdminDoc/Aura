@@ -15,7 +15,7 @@ Top opportunities, in order:
 3. Stay on NewPipeExtractor 0.27.x until the audio stream call moves to its replacement. **Verified**.
 4. Move to Gradle 9.9.4 and refresh the lock files, which clears all nine websocket-driver alerts, the critical one included. **Verified**.
 5. Read more than the first page of YouTube sound results (#55). Half written on `refs/wip/aura-drain-sound`. **Verified**.
-6. Settle Pexels and Pixabay, whose terms bar wallpaper apps. **Verified** terms, owner decision.
+6. Retire Pexels and Pixabay, whose terms bar wallpaper apps. **Verified** terms. Done on `main` 2026-12-31, not released.
 7. Offer short Commons sound effects as notification sounds. **Verified**.
 8. Publish the current wallpaper to Muzei, with Kustom's variable broadcast as a second route (#54). **Needs live validation**.
 9. Finish the license action limits. A fork already wrote the localized reasons. **Verified**.
@@ -38,7 +38,7 @@ Top opportunities, in order:
 
 **Platforms and distribution**: Android 8.0 and later, target 37, `full` and `foss` flavors, GitHub releases with per-ABI APKs and a `SHA256SUMS` file. v6.47.0 (2026-12-06) had 722 downloads of the arm64 APK by 2026-12-31. The repo has 67 stars and 6 forks.
 
-**Integrations and data flows**: keyless catalogs (Commons, Wallhaven, Bing, NASA, Lemmy, user-added https servers), user-key catalogs (Pexels, Pixabay), YouTube through NewPipeExtractor and yt-dlp, TikTok embeds, Firebase for community uploads (not live), Open-Meteo for weather. Outbound hosts are listed in `docs/security/network-endpoints.json`. Library data stays on the phone.
+**Integrations and data flows**: keyless catalogs (Commons, Wallhaven, Bing, NASA, Lemmy, user-added https servers), YouTube through NewPipeExtractor and yt-dlp, TikTok embeds, Firebase for community uploads (not live), Open-Meteo for weather. Pexels and Pixabay are retired, and what people saved from them still loads from their media hosts. Outbound hosts are listed in `docs/security/network-endpoints.json`. Library data stays on the phone.
 
 ## Competitive Landscape
 
@@ -236,7 +236,6 @@ No pull requests are open. The fork [Chloemlla/Aura](https://github.com/Chloemll
 
 ## Open Questions
 
-1. **Should Pexels and Pixabay be retired?** Recommend: yes, because Pexels says wallpaper apps aren't allowed even with a personal key and Pixabay's 2026-10-20 terms bar wallpaper distribution. The change is half written on `refs/wip/aura-drain-next`. Risk: people who added a key lose a source. Fallback: keep Pixabay for existing key holders and ask it for written permission.
 2. **Should Commons sound effects be on by default?** Recommend: yes, because the source is keyless, every file states its license and it would be Aura's only licensed online sound source. Risk: Commons search is often too busy, so the section must browse categories only. Fallback: ship it off with a switch in Settings > Services.
 3. **Should the TikTok ringtone lead stay at one creator?** It reads one account and gets about 12 clips (`data/repository/TikTokSoundRepository.kt:39`). Recommend: leave it, because each added creator is a rights question no API answers. Fallback: drop the lead if that account stops posting.
 4. **Is a ringtone with a haptic track worth building?** Android plays an `ANDROID_HAPTIC` channel in an OGG ringtone on phones that support it. Recommend: test one file on a Galaxy and a Pixel before filing an item, because support depends on the phone. **Needs live validation**.

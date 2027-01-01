@@ -65,7 +65,7 @@ class ProviderTruthCheckTest(unittest.TestCase):
 
         self.assertEqual("ok", result["status"])
         self.assertEqual(25, result["providerCount"])
-        self.assertEqual(9, result["legacyProviderCount"])
+        self.assertEqual(11, result["legacyProviderCount"])
         self.assertEqual(4, result["publicSurfaceCount"])
         self.assertEqual(25, result["runtimeSurfaceCount"])
 

@@ -2,12 +2,12 @@ package com.freevibe.ui.screens.videowallpapers
 
 import android.content.Context
 import android.util.Log
+import com.freevibe.data.legal.ProviderMediaType
+import com.freevibe.data.legal.ProviderSetup
 import com.freevibe.data.legal.searchReach
-import com.freevibe.data.local.PixabayVideoCacheStore
+import com.freevibe.data.local.VideoFeedCacheStore
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.model.ContentSource
-import com.freevibe.data.remote.pexels.PexelsApi
-import com.freevibe.data.remote.pixabay.PixabayApi
 import com.freevibe.data.repository.YouTubeRepository
 import com.freevibe.data.repository.createLegacyCompatibleYouTubeSearchHandler
 import com.freevibe.service.SourceMetrics
@@ -30,26 +30,20 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
-private const val PIXABAY_VIDEO_RATE_LIMITED_UNTIL_KEY = "pixabay_video_rate_limited_until_ms"
 private const val YOUTUBE_VIDEO_METADATA_PROBE_LIMIT = 30
 private const val MAX_CACHED_VIDEO_FEED_ITEMS = 120
 
 internal class VideoFeedActions(
     private val context: Context,
     private val youtubeRepo: YouTubeRepository,
-    private val pexelsApi: PexelsApi,
-    private val pixabayApi: PixabayApi,
     private val prefs: PreferencesManager,
     private val sourceMetrics: SourceMetrics,
     private val state: MutableStateFlow<VideoWallpapersState>,
-    private val resolvedIds: MutableStateFlow<Set<String>>,
     private val streamUrls: MutableMap<String, String>,
     private val ensureStreamResolved: (VideoWallpaperItem) -> Unit,
     private val rememberStreamUrl: (VideoWallpaperItem, String) -> Unit,
 ) {
-    private val pixabayVideoCache = PixabayVideoCacheStore(context)
-    @Volatile
-    private var pixabayVideoRateLimitedUntilMs: Long = 0L
+    private val feedCache = VideoFeedCacheStore(context)
 
     private val junkPatterns = listOf(
         "top \\d+", "\\d+ best", "how to", "tutorial", "review", "setup",
@@ -108,13 +102,6 @@ internal class VideoFeedActions(
         "minimal ambient motion wallpaper loop",
     )
 
-    private val pexelsQueries = listOf(
-        "mobile wallpaper", "phone wallpaper", "abstract background",
-        "nature loop", "neon lights", "space", "ocean waves",
-        "rain window", "city night", "forest waterfall", "ink motion",
-        "smoke", "particles", "underwater", "aurora",
-    )
-
     /**
      * One load of the feed: the body the ViewModel runs inside its load job. [scope] is that job's scope,
      * so the stream pre-resolves launched at the end belong to the job the way they did before the split.
@@ -133,14 +120,14 @@ internal class VideoFeedActions(
     val s = state.value
     val searchQ = s.searchQuery.ifBlank { null }
     if (!loadMore && !s.isRefreshing && s.items.isEmpty()) {
-        readPixabayVideoCache(
+        readFeedCache(
             cacheKey = videoFeedCacheKey(s.searchQuery, s.orientation, s.focusFilter),
             freshOnly = true,
         )?.let { cachedFeed ->
             val warmFeed = cachedFeed.copy(
                 items = rankVideoWallpapers(cachedFeed.items, s.focusFilter, s.orientation),
             ).let(::filterVideoMetadataForCurrentArtifact)
-            rememberPixabayVideoMetadata(warmFeed)
+            rememberStreamUrls(warmFeed)
             state.update { current ->
                 current.copy(items = warmFeed.items, isLoading = false)
             }
@@ -154,62 +141,11 @@ internal class VideoFeedActions(
     val attemptedSources = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     val failedSources = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     val youtubeEnabled = prefs.youtubeProviderEnabled.first()
-    val pexelsEnabled = prefs.pexelsProviderEnabled.first()
-    val pixabayEnabled = prefs.pixabayProviderEnabled.first()
-    // Same rule Universal Search uses: Pexels alone can't fill the feed, and keyless
-    // providers are skipped, so say so instead of showing an empty feed with no reason.
-    val videoReach = com.freevibe.data.legal.ProviderSetup(
-        enabled = mapOf(
-            com.freevibe.data.model.ContentSource.YOUTUBE to youtubeEnabled,
-            com.freevibe.data.model.ContentSource.PEXELS to pexelsEnabled,
-            com.freevibe.data.model.ContentSource.PIXABAY to pixabayEnabled,
-        ),
-        keyed = buildSet {
-            if (prefs.pexelsApiKey.first().isNotBlank()) add(com.freevibe.data.model.ContentSource.PEXELS)
-            if (prefs.pixabayApiKey.first().isNotBlank()) add(com.freevibe.data.model.ContentSource.PIXABAY)
-        },
-    ).searchReach(com.freevibe.data.legal.ProviderMediaType.VIDEO)
+    // Same rule Universal Search uses, so a feed with nothing to ask says so instead of just being empty.
+    val videoReach = ProviderSetup(enabled = mapOf(ContentSource.YOUTUBE to youtubeEnabled))
+        .searchReach(ProviderMediaType.VIDEO)
 
     kotlinx.coroutines.supervisorScope {
-        // 1. Pexels
-        val pexelsJob = async(Dispatchers.IO) {
-            if (!pexelsEnabled) {
-                sourceMetrics.recordDisabled("pexels")
-                return@async emptyList<VideoWallpaperItem>()
-            }
-            try {
-                val key = prefs.pexelsApiKey.first()
-                if (key.isBlank()) return@async emptyList()
-                attemptedSources += "Pexels"
-                val query = resolvePexelsVideoQuery(
-                    page = s.pexelsPage,
-                    searchQuery = searchQ,
-                    fallbackQueries = pexelsQueries,
-                )
-                val orientation = resolvePexelsOrientationParam(s.orientation)
-                val response = pexelsApi.searchVideos(apiKey = key, query = query, orientation = orientation, perPage = 30, page = s.pexelsPage)
-                response.videos.filter { it.duration in 5..120 }.mapNotNull { video ->
-                    val file = video.videoFiles
-                        .filter { it.fileType == "video/mp4" || it.link.endsWith(".mp4") }
-                        .sortedByDescending { it.height ?: 0 }
-                        .firstOrNull { (it.height ?: 0) <= 1920 }
-                        ?: video.videoFiles.firstOrNull { it.link.endsWith(".mp4") }
-                    file?.let {
-                        val item = VideoWallpaperItem(id = "px_${video.id}", title = context.getString(com.freevibe.R.string.video_wp_by_creator, video.user.name), thumbnailUrl = video.image, source = "Pexels", duration = video.duration.toLong(), uploaderName = video.user.name, videoWidth = video.width, videoHeight = video.height, contentSource = com.freevibe.data.model.ContentSource.PEXELS, license = "Pexels License", sourcePageUrl = video.url)
-                        rememberStreamUrl(item, it.link)
-                        resolvedIds.update { it + item.id }
-                        item
-                    }
-                }
-            } catch (e: Throwable) {
-                e.rethrowIfCancelled()
-                failedSources += "Pexels"
-                if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoWP", "Pexels: ${e.message}")
-                emptyList()
-            }
-        }
-
-        // 2. YouTube
         val ytJob = async(Dispatchers.IO) {
             if (!youtubeEnabled) {
                 sourceMetrics.recordDisabled("youtube")
@@ -272,40 +208,10 @@ internal class VideoFeedActions(
             }
         }
 
-        // 3. Pixabay Videos (animated loops + short videos)
-        val pixabayJob = async(Dispatchers.IO) {
-            if (!pixabayEnabled) {
-                sourceMetrics.recordDisabled("pixabay")
-                return@async emptyList<VideoWallpaperItem>()
-            }
-            try {
-                val pbKey = prefs.pixabayApiKey.first()
-                if (pbKey.isBlank()) return@async emptyList<VideoWallpaperItem>()
-                attemptedSources += "Pixabay"
-                val spec = resolvePixabayVideoFetchSpec(searchQuery = searchQ, page = s.pixabayPage)
-                val result = loadPixabayVideoMetadata(apiKey = pbKey, spec = spec)
-                if (result == null) {
-                    failedSources += "Pixabay"
-                    emptyList()
-                } else {
-                    rememberPixabayVideoMetadata(result)
-                    result.items
-                }
-            } catch (e: Throwable) {
-                e.rethrowIfCancelled()
-                failedSources += "Pixabay"
-                if (com.freevibe.BuildConfig.DEBUG) Log.e("VideoWP", "Pixabay: ${e.message}")
-                emptyList()
-            }
-        }
-
-        newItems.addAll(pexelsJob.await())
-        newItems.addAll(pixabayJob.await())
         newItems.addAll(ytJob.await())
     }
 
-    val enhancementSafeItems = keepPexelsVideosAsEnhancement(newItems)
-    val orientedItems = videosForOrientation(enhancementSafeItems, s.orientation, searching = !searchQ.isNullOrBlank())
+    val orientedItems = videosForOrientation(newItems, s.orientation, searching = !searchQ.isNullOrBlank())
 
     // Deduplicate against existing items, then rank by fit / loop / battery heuristics.
     val existingIds = if (loadMore) s.items.map { it.id }.toSet() else emptySet()
@@ -349,8 +255,6 @@ internal class VideoFeedActions(
             },
             degradedSources = sourceFailures,
             hasMore = loadProgress.hasMore,
-            pexelsPage = if ("Pexels" !in sourceFailureSet && "Pexels" in attemptedSources) it.pexelsPage + 1 else it.pexelsPage,
-            pixabayPage = if ("Pixabay" !in sourceFailureSet && "Pixabay" in attemptedSources) it.pixabayPage + 1 else it.pixabayPage,
             ytQueryIndex = if ("YouTube" !in sourceFailureSet && "YouTube" in attemptedSources) it.ytQueryIndex + 1 else it.ytQueryIndex,
             emptyLoadCount = loadProgress.emptyLoadCount,
         )
@@ -381,49 +285,14 @@ internal class VideoFeedActions(
     }
     }
 
-    private suspend fun loadPixabayVideoMetadata(
-        apiKey: String,
-        spec: PixabayVideoFetchSpec,
-    ): PixabayVideoMetadataResult? {
-        val cacheKey = pixabayVideoCacheKey(spec)
-        readPixabayVideoCache(cacheKey, freshOnly = true)?.let { return it }
-        if (System.currentTimeMillis() < activePixabayVideoRateLimitUntilMs()) {
-            return readPixabayVideoCache(cacheKey, freshOnly = false)
-        }
-        return try {
-            val response = sourceMetrics.measure("pixabay") {
-                pixabayApi.searchVideos(
-                    apiKey = apiKey,
-                    query = spec.query,
-                    videoType = spec.videoType,
-                    page = spec.page,
-                    perPage = spec.perPage,
-                )
-            }
-            mapPixabayVideosToMetadata(
-                response.hits,
-                context.getString(com.freevibe.R.string.video_wp_pixabay_fallback_title),
-            )
-                .also { result ->
-                    if (result.items.isNotEmpty()) writePixabayVideoCache(cacheKey, result)
-                }
-        } catch (e: Throwable) {
-            e.rethrowIfCancelled()
-            pixabayVideoRateLimitBackoffMillis(e)?.let { backoff ->
-                updatePixabayVideoRateLimit(backoff)
-            }
-            readPixabayVideoCache(cacheKey, freshOnly = false) ?: throw e
-        }
-    }
-
-    private suspend fun readPixabayVideoCache(
+    private suspend fun readFeedCache(
         cacheKey: String,
         freshOnly: Boolean,
-    ): PixabayVideoMetadataResult? {
-        val raw = pixabayVideoCache.readString(cacheKey) ?: return null
+    ): VideoFeedMetadata? {
+        val raw = feedCache.readString(cacheKey) ?: return null
         // A cached feed holds up to MAX_CACHED_VIDEO_FEED_ITEMS rows; keep the parse off the main thread.
         return withContext(Dispatchers.Default) {
-            decodePixabayVideoCache(
+            decodeVideoFeedCache(
                 raw = raw,
                 nowMs = System.currentTimeMillis(),
                 requireFresh = freshOnly,
@@ -434,22 +303,22 @@ internal class VideoFeedActions(
         }
     }
 
-    private suspend fun writePixabayVideoCache(
+    private suspend fun writeFeedCache(
         cacheKey: String,
-        result: PixabayVideoMetadataResult,
+        result: VideoFeedMetadata,
     ) {
         val encoded = withContext(Dispatchers.Default) {
-            encodePixabayVideoCache(
-                CachedPixabayVideoMetadata(
+            encodeVideoFeedCache(
+                CachedVideoFeed(
                     result = result,
                     cachedAtMs = System.currentTimeMillis(),
                 ),
             )
         }
-        pixabayVideoCache.writeString(cacheKey, encoded)
+        feedCache.writeString(cacheKey, encoded)
     }
 
-    private fun rememberPixabayVideoMetadata(result: PixabayVideoMetadataResult) {
+    private fun rememberStreamUrls(result: VideoFeedMetadata) {
         val filtered = filterVideoMetadataForCurrentArtifact(result)
         filtered.items.forEach { item ->
             filtered.streamUrls[item.id]?.let { url -> rememberStreamUrl(item, url) }
@@ -460,24 +329,12 @@ internal class VideoFeedActions(
         val items = state.value.items.take(MAX_CACHED_VIDEO_FEED_ITEMS)
         val urls = items.mapNotNull { item -> streamUrls[item.id]?.let { item.id to it } }.toMap()
         if (urls.isEmpty()) return
-        writePixabayVideoCache(
+        writeFeedCache(
             cacheKey = videoFeedCacheKey(snapshot.searchQuery, snapshot.orientation, snapshot.focusFilter),
-            result = PixabayVideoMetadataResult(
+            result = VideoFeedMetadata(
                 items = items.filter { it.id in urls },
                 streamUrls = urls,
             ),
         )
-    }
-
-    private suspend fun activePixabayVideoRateLimitUntilMs(): Long {
-        val persisted = pixabayVideoCache.readLong(PIXABAY_VIDEO_RATE_LIMITED_UNTIL_KEY)
-        pixabayVideoRateLimitedUntilMs = maxOf(pixabayVideoRateLimitedUntilMs, persisted)
-        return pixabayVideoRateLimitedUntilMs
-    }
-
-    private suspend fun updatePixabayVideoRateLimit(backoffMs: Long) {
-        val untilMs = System.currentTimeMillis() + backoffMs
-        pixabayVideoRateLimitedUntilMs = maxOf(pixabayVideoRateLimitedUntilMs, untilMs)
-        pixabayVideoCache.writeLong(PIXABAY_VIDEO_RATE_LIMITED_UNTIL_KEY, pixabayVideoRateLimitedUntilMs)
     }
 }

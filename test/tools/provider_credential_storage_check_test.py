@@ -30,7 +30,7 @@ class ProviderCredentialStorageCheckTest(unittest.TestCase):
         self.assertEqual("ok", result["status"])
         self.assertEqual(5, result["credentialCount"])
         self.assertEqual(5, result["encryptedCredentialCount"])
-        self.assertEqual(3, result["buildConfigCredentialCount"])
+        self.assertEqual(1, result["buildConfigCredentialCount"])
         self.assertEqual(1, result["paidSensitiveCredentialCount"])
         self.assertEqual("ok", result["stabilityCredentialStatus"])
 
@@ -172,7 +172,7 @@ class ProviderCredentialStorageCheckTest(unittest.TestCase):
             copy_live_support_files(repo)
             preferences_path = repo / policy["preferencesManager"]  # type: ignore[index]
             preferences = preferences_path.read_text(encoding="utf-8").replace(
-                "providerCredentialStore.clear(ProviderCredentialKey.FREESOUND)",
+                "providerCredentialStore.clear(key)",
                 "// retired cleanup missing",
             )
             write(preferences_path, preferences)

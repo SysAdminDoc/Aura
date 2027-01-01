@@ -68,8 +68,8 @@ must have a matching `networkSurfaces` row in `docs/privacy/data-safety.json`.
 | --- | --- | --- |
 | `wallhaven-api` | Search queries and provider response metadata shared with Wallhaven when enabled. | Wallhaven source switch and optional key controls. |
 | `bing-daily` | Locale/market parameters and provider response metadata shared with Bing when enabled. | Bing source switch and wallpaper source selection. |
-| `pexels-api` | Search queries and provider response metadata shared with Pexels when enabled. | Pexels source switch and optional key controls. |
-| `pixabay-api` | Search queries and provider response metadata shared with Pixabay when enabled. | Pixabay source switch and optional key controls. |
+| `pexels-saved-media` | The address of a photo or video the user saved from Pexels, sent to Pexels' media servers when that item is opened, applied or downloaded. | Removing the saved item, and local cache cleanup. |
+| `pixabay-saved-media` | The address of a photo or video the user saved from Pixabay, sent to pixabay.com when that item is opened, applied or downloaded. | Removing the saved item, and local cache cleanup. |
 | `reddit-saved-media` | The address of a picture or video the user saved from Reddit, sent to Reddit's media servers when that item is opened, applied or downloaded. | Removing the saved item, and local cache cleanup. |
 | `nasa-apod` | Page numbers and APOD metadata shared with NASA when enabled. | NASA provider toggle and local cache cleanup. |
 | `wikimedia-potd` | Date parameters and provider response metadata shared with Wikimedia when enabled. | Wallpaper source/provider controls and local cache cleanup. |

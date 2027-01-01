@@ -32,7 +32,7 @@ val PREVIEW_WALLPAPERS = listOf(
     ),
     Wallpaper(
         id = "preview_3",
-        source = ContentSource.PEXELS,
+        source = ContentSource.WIKIMEDIA,
         thumbnailUrl = "",
         fullUrl = "",
         width = 1080,

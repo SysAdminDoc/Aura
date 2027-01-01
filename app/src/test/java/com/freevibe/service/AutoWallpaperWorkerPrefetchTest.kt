@@ -110,7 +110,7 @@ class AutoWallpaperWorkerPrefetchTest {
         val lock = prefs.schedulerLockEnabled.first()
         val avoid = prefs.avoidRecentRepeats.first()
         val wallhaven = prefs.wallhavenProviderEnabled.first()
-        val pexels = prefs.pexelsProviderEnabled.first()
+        val bing = prefs.bingProviderEnabled.first()
         val wifiOnly = prefs.autoWallpaperRequiresWiFiOnly.first()
         restore = {
             prefs.setSchedulerEnabled(enabled)
@@ -121,7 +121,7 @@ class AutoWallpaperWorkerPrefetchTest {
             prefs.setSchedulerLock(lock)
             prefs.setAvoidRecentRepeats(avoid)
             prefs.setWallhavenProviderEnabled(wallhaven)
-            prefs.setPexelsProviderEnabled(pexels)
+            prefs.setBingProviderEnabled(bing)
             prefs.setAutoWallpaperRequiresWiFiOnly(wifiOnly)
             prefs.clearRecentRotationIds()
         }
@@ -135,7 +135,7 @@ class AutoWallpaperWorkerPrefetchTest {
         prefs.setSchedulerHome(true)
         prefs.setSchedulerLock(true)
         prefs.setWallhavenProviderEnabled(true)
-        prefs.setPexelsProviderEnabled(true)
+        prefs.setBingProviderEnabled(true)
         prefs.setAutoWallpaperRequiresWiFiOnly(false)
 
         cache = RotationPrefetchCache(
@@ -744,17 +744,17 @@ class AutoWallpaperWorkerPrefetchTest {
     @Test
     fun `a saved Discover picture from a provider switched off since is not applied`() = runBlocking {
         val shown = wallpaper("w1")
-        val fromPexels = wallpaper("p1").copy(source = ContentSource.PEXELS)
+        val fromBing = wallpaper("p1").copy(source = ContentSource.BING)
         val next = wallpaper("w2")
         coEvery { repo.getDiscover(any(), any()) } returns
-            SearchResult(listOf(shown, fromPexels, next), totalCount = 3, currentPage = 1, hasMore = false)
+            SearchResult(listOf(shown, fromBing, next), totalCount = 3, currentPage = 1, hasMore = false)
         prefs.setSchedulerSource("discover")
         runWorker()
         val saved = cache.peek(rotationPrefetchSlot("discover", WallpaperTarget.BOTH))!!
         assertEquals("p1", saved.wallpaper.id)
 
-        // Pexels is switched off. Discover stops returning its pictures, and the saved one goes too.
-        prefs.setPexelsProviderEnabled(false)
+        // Bing is switched off. Discover stops returning its pictures, and the saved one goes too.
+        prefs.setBingProviderEnabled(false)
         coEvery { repo.getDiscover(any(), any()) } returns
             SearchResult(listOf(shown, next), totalCount = 2, currentPage = 1, hasMore = false)
         assertEquals(ListenableWorker.Result.success(), runWorker())
@@ -776,13 +776,13 @@ class AutoWallpaperWorkerPrefetchTest {
     @Test
     fun `a saved Discover picture from a provider still on applies from its file`() = runBlocking {
         val shown = wallpaper("w1")
-        val fromPexels = wallpaper("p1").copy(source = ContentSource.PEXELS)
+        val fromBing = wallpaper("p1").copy(source = ContentSource.BING)
         coEvery { repo.getDiscover(any(), any()) } returns
-            SearchResult(listOf(shown, fromPexels, wallpaper("w2")), totalCount = 3, currentPage = 1, hasMore = false)
+            SearchResult(listOf(shown, fromBing, wallpaper("w2")), totalCount = 3, currentPage = 1, hasMore = false)
         prefs.setSchedulerSource("discover")
         runWorker()
         val saved = cache.peek(rotationPrefetchSlot("discover", WallpaperTarget.BOTH))!!
-        // Another provider going off is nothing to a Pexels picture.
+        // Another provider going off is nothing to a Bing picture.
         prefs.setWallhavenProviderEnabled(false)
 
         assertEquals(ListenableWorker.Result.success(), runWorker())
@@ -797,12 +797,12 @@ class AutoWallpaperWorkerPrefetchTest {
 
     @Test
     fun `a favorite saved ahead applies whatever its provider's switch says`() = runBlocking {
-        val pictures = listOf("f1", "f2", "f3").map { wallpaper(it).copy(source = ContentSource.PEXELS) }
+        val pictures = listOf("f1", "f2", "f3").map { wallpaper(it).copy(source = ContentSource.BING) }
         every { favorites.getWallpapers() } returns flowOf(pictures.map { it.asFavorite() })
         prefs.setSchedulerSource("favorites")
         runWorker()
         val saved = cache.peek(rotationPrefetchSlot("favorites", WallpaperTarget.BOTH))!!
-        prefs.setPexelsProviderEnabled(false)
+        prefs.setBingProviderEnabled(false)
 
         assertEquals(ListenableWorker.Result.success(), runWorker())
 

@@ -47,37 +47,37 @@
       ]
     },
     {
-      "id": "pexels-api",
-      "hosts": ["api.pexels.com"],
+      "id": "pexels-saved-media",
+      "hosts": ["images.pexels.com", "videos.pexels.com"],
       "schemes": ["https"],
-      "surface": "Pexels photo and video provider",
-      "authLocation": "Authorization header",
-      "dataSent": "search query, orientation, size, page, and per-page parameters",
-      "mediaCached": "provider media URLs can be cached in feed and offline media paths",
-      "rateLimitCachePolicy": "cache fallback for wallpaper results; provider docs require quota-aware use",
-      "fallbackBehavior": "Pexels is Discover enhancement-only when no base inventory is loaded",
-      "killSwitch": "pexels_provider_enabled",
+      "surface": "Photos and videos the user saved from Pexels before Aura stopped reading it",
+      "authLocation": "none",
+      "dataSent": "the address of the saved photo or video",
+      "mediaCached": "saved photos and videos use the image and preview caches, and downloads stay on the phone",
+      "rateLimitCachePolicy": "asked only when a saved item is shown, applied, rotated to or downloaded",
+      "fallbackBehavior": "a file Pexels no longer serves fails to load and its saved details stay; requests to api.pexels.com are refused",
+      "killSwitch": "none; removing the saved item ends its requests",
       "releaseOwner": "maintainer",
       "sourceFiles": [
-        "app/src/main/java/com/freevibe/data/remote/pexels/PexelsApi.kt",
-        "app/src/main/java/com/freevibe/data/repository/WallpaperRepository.kt"
+        "app/src/main/java/com/freevibe/data/model/ProviderNetworkPolicy.kt",
+        "app/src/main/java/com/freevibe/data/remote/ProviderAvailabilityInterceptor.kt"
       ]
     },
     {
-      "id": "pixabay-api",
+      "id": "pixabay-saved-media",
       "hosts": ["pixabay.com", "i.vimeocdn.com"],
       "schemes": ["https"],
-      "surface": "Pixabay photo and video provider",
-      "authLocation": "query parameter: key",
-      "dataSent": "search query, media type, orientation, safe-search, order, category, and page parameters",
-      "mediaCached": "24-hour request cache for provider metadata; returned media URLs can be cached offline",
-      "rateLimitCachePolicy": "429 Retry-After or X-RateLimit-Reset backoff up to 24 hours with stale-cache fallback",
-      "fallbackBehavior": "returns stale cache or empty result during backoff when possible",
-      "killSwitch": "pixabay_provider_enabled",
+      "surface": "Photos and videos the user saved from Pixabay before Aura stopped reading it",
+      "authLocation": "none",
+      "dataSent": "the address of the saved photo or video",
+      "mediaCached": "saved photos and videos use the image and preview caches, and downloads stay on the phone",
+      "rateLimitCachePolicy": "asked only when a saved item is shown, applied, rotated to or downloaded",
+      "fallbackBehavior": "a file Pixabay no longer serves fails to load and its saved details stay; nothing asks the Pixabay API",
+      "killSwitch": "none; removing the saved item ends its requests",
       "releaseOwner": "maintainer",
       "sourceFiles": [
-        "app/src/main/java/com/freevibe/data/remote/pixabay/PixabayApi.kt",
-        "app/src/main/java/com/freevibe/data/repository/WallpaperRepository.kt"
+        "app/src/main/java/com/freevibe/data/model/ProviderNetworkPolicy.kt",
+        "app/src/main/java/com/freevibe/data/remote/ProviderAvailabilityInterceptor.kt"
       ]
     },
     {

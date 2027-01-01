@@ -9,7 +9,6 @@ import java.util.concurrent.TimeUnit
 
 const val PROVIDER_CACHE_TTL_DEFAULT_MS: Long = 6 * 60 * 60 * 1000L
 const val PROVIDER_CACHE_TTL_24H_MS: Long = 24 * 60 * 60 * 1000L
-const val PROVIDER_CACHE_TTL_PIXABAY_MS: Long = PROVIDER_CACHE_TTL_24H_MS
 const val PROVIDER_CACHE_TTL_BING_MS: Long = 4 * 60 * 60 * 1000L
 
 enum class RetryAfterHandling {
@@ -239,31 +238,21 @@ val providerNetworkPolicies = listOf(
         disabledBehavior = "unavailable artifacts skip the creator feed",
         quotaSummary = "One public creator embed per 30 minutes and a 1 KB duration probe per clip; a clip's embed page only when its stored link has expired and it is played or saved; clip bytes while a preview plays, the first 192 KB of up to 8 clips when Auto preview is on, and the whole clip when a sound is applied or downloaded.",
     ),
-    ProviderNetworkPolicy(
+    legacyProviderNetworkPolicy(
         source = ContentSource.PEXELS,
-        requestCacheTtlMs = PROVIDER_CACHE_TTL_DEFAULT_MS,
-        hostSuffixes = setOf("pexels.com"),
-        maxAutomaticPrefetch = 30,
+        // Saved photos and videos come from these two hosts. Nothing asks api.pexels.com any more.
+        hostSuffixes = setOf("pexels.com", "images.pexels.com", "videos.pexels.com"),
+        savedMediaHostSuffixes = setOf("images.pexels.com", "videos.pexels.com"),
         maxBatchDownloadPerUserAction = 30,
-        timeoutPolicy = "OkHttp connect/read/write timeouts",
-        backoffPolicy = "degraded-source cooldown after repeated failures",
-        cacheFallbackPolicy = "discover enhancement skipped; cached wallpapers remain",
-        disabledBehavior = "provider toggle blocks new requests",
-        quotaSummary = "Enhancement-source metadata uses Aura default cache and bounded batches.",
+        quotaDetail = "A saved Pexels photo or video loads from Pexels when it's opened, applied or downloaded.",
     ),
-    ProviderNetworkPolicy(
+    legacyProviderNetworkPolicy(
         source = ContentSource.PIXABAY,
-        requestCacheTtlMs = PROVIDER_CACHE_TTL_PIXABAY_MS,
-        mediaUrlTtlMs = PROVIDER_CACHE_TTL_PIXABAY_MS,
-        retryAfterHandling = RetryAfterHandling.DELTA_SECONDS,
+        // Pixabay serves saved photos from the same host as its API, so the whole domain stays reachable for them.
         hostSuffixes = setOf("pixabay.com"),
-        maxAutomaticPrefetch = 30,
+        savedMediaHostSuffixes = setOf("pixabay.com"),
         maxBatchDownloadPerUserAction = 30,
-        timeoutPolicy = "OkHttp connect/read/write timeouts",
-        backoffPolicy = "Retry-After delta seconds with bounded retries",
-        cacheFallbackPolicy = "24-hour metadata/media cache where available",
-        disabledBehavior = "provider toggle blocks new requests",
-        quotaSummary = "Pixabay metadata and media URLs are held behind a 24-hour cache and Retry-After backoff.",
+        quotaDetail = "A saved Pixabay photo or video loads from Pixabay when it's opened, applied or downloaded.",
     ),
     legacyProviderNetworkPolicy(
         source = ContentSource.KLIPY,

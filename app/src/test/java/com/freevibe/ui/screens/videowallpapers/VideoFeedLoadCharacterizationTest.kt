@@ -8,21 +8,12 @@ import com.freevibe.data.model.DEFAULT_FIT_CANVAS_COLOR
 import com.freevibe.data.model.FavoriteEntity
 import com.freevibe.data.model.FitCanvasMode
 import com.freevibe.data.model.WALLPAPER_PRESENTATION_FILL
-import com.freevibe.data.remote.pexels.PexelsApi
-import com.freevibe.data.remote.pexels.PexelsUser
-import com.freevibe.data.remote.pexels.PexelsVideo
-import com.freevibe.data.remote.pexels.PexelsVideoFile
-import com.freevibe.data.remote.pexels.PexelsVideoResponse
-import com.freevibe.data.remote.pixabay.PixabayApi
-import com.freevibe.data.remote.pixabay.PixabayVideo
-import com.freevibe.data.remote.pixabay.PixabayVideoFile
-import com.freevibe.data.remote.pixabay.PixabayVideoFiles
-import com.freevibe.data.remote.pixabay.PixabayVideoResponse
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.VideoRemoteRepository
 import com.freevibe.data.repository.VoteRepository
 import com.freevibe.data.repository.YouTubeRepository
+import com.freevibe.data.repository.YouTubeVideoMetadata
 import com.freevibe.service.Av1CodecSupport
 import com.freevibe.service.SourceMetrics
 import com.freevibe.service.VideoPreviewCache
@@ -30,7 +21,6 @@ import com.freevibe.service.VideoWallpaperStorage
 import com.freevibe.service.YouTubeYtDlpRequestFactory
 import com.freevibe.service.YtDlpUpdateManager
 import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -60,12 +50,20 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.ListExtractor
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.StreamingService
+import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler
+import org.schabi.newpipe.extractor.search.SearchExtractor
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Drives the Videos feed through the view model's public entry points with mocked providers.
- * It pins the load orchestration (what each source adds, how pages advance, which source counts as
+ * Drives the Videos feed through the view model's public entry points with a faked YouTube search.
+ * It pins the load orchestration (what a load adds, how the query moves on, when a source counts as
  * failed), the load job's ownership and the stream URL cache's eviction, so the view model can be
  * split without changing any of it.
  */
@@ -82,10 +80,14 @@ class VideoFeedLoadCharacterizationTest {
         every { android.util.Log.e(any<String>(), any<String>()) } returns 0
         every { android.util.Log.e(any<String>(), any<String>(), any<Throwable>()) } returns 0
         every { android.util.Log.w(any<String>(), any<String>()) } returns 0
+        // NewPipe is a static service locator, so the YouTube search is faked through it.
+        mockkStatic(NewPipe::class)
+        every { NewPipe.getService(any<Int>()) } throws IllegalStateException("NewPipe isn't initialised")
     }
 
     @After
     fun tearDown() {
+        unmockkStatic(NewPipe::class)
         unmockkStatic(android.util.Log::class)
         Dispatchers.resetMain()
     }
@@ -130,35 +132,52 @@ class VideoFeedLoadCharacterizationTest {
         return context
     }
 
-    private fun fakePrefs(
-        youtube: Boolean = false,
-        pexels: Boolean = false,
-        pixabay: Boolean = false,
-        pexelsKey: String = "",
-        pixabayKey: String = "",
-    ): PreferencesManager = mockk(relaxed = true) {
+    private fun fakePrefs(youtube: Boolean = false): PreferencesManager = mockk(relaxed = true) {
         every { videoWallpaperPresentation } returns flowOf(WALLPAPER_PRESENTATION_FILL)
         every { videoFitCanvasMode } returns flowOf(FitCanvasMode.AMOLED_BLACK.preferenceValue)
         every { videoFitCanvasColor } returns flowOf(DEFAULT_FIT_CANVAS_COLOR)
         every { youtubeProviderEnabled } returns flowOf(youtube)
-        every { pexelsProviderEnabled } returns flowOf(pexels)
-        every { pixabayProviderEnabled } returns flowOf(pixabay)
-        every { this@mockk.pexelsApiKey } returns flowOf(pexelsKey)
-        every { this@mockk.pixabayApiKey } returns flowOf(pixabayKey)
+    }
+
+    /** A YouTube repository that knows every clip is a 12 second portrait loop and where it streams from. */
+    private fun fakeYouTube(
+        metadata: suspend (videoId: String) -> YouTubeVideoMetadata? = { portraitLoop() },
+    ): YouTubeRepository = mockk(relaxed = true) {
+        coEvery { getVideoMetadata(any()) } coAnswers { metadata(firstArg()) }
+        coEvery { getVideoStreamUrl(any()) } answers { "https://cdn.example.com/${firstArg<String>()}.mp4" }
+    }
+
+    private fun portraitLoop() = YouTubeVideoMetadata(width = 1080, height = 1920, durationSeconds = 12, mimeType = "video/mp4")
+
+    /** Each YouTube search in turn finds the next list of video ids. */
+    private fun youtubeSearchesFind(vararg batches: List<String>) {
+        val extractors = batches.map { ids ->
+            val items: List<InfoItem> = ids.map { id ->
+                StreamInfoItem(0, "https://www.youtube.com/watch?v=$id", "Aurora loop $id", StreamType.VIDEO_STREAM).apply {
+                    duration = 12
+                    viewCount = 1_000
+                    uploaderName = "maker"
+                    thumbnails = listOf(Image("https://i.ytimg.com/vi/$id/hq.jpg", 1920, 1080, Image.ResolutionLevel.HIGH))
+                }
+            }
+            mockk<SearchExtractor>(relaxed = true) {
+                every { initialPage } returns ListExtractor.InfoItemsPage(items, null, emptyList())
+            }
+        }
+        val service = mockk<StreamingService> {
+            every { getSearchExtractor(any<SearchQueryHandler>()) } returnsMany extractors
+        }
+        every { NewPipe.getService(any<Int>()) } returns service
     }
 
     private fun viewModel(
         context: Context = fakeContext(),
         prefs: PreferencesManager = fakePrefs(),
-        pexelsApi: PexelsApi = mockk(relaxed = true),
-        pixabayApi: PixabayApi = mockk(relaxed = true),
-        youtubeRepo: YouTubeRepository = mockk(relaxed = true),
+        youtubeRepo: YouTubeRepository = fakeYouTube(),
         okHttpClient: OkHttpClient = mockk(relaxed = true),
     ) = VideoWallpapersViewModel(
         context = context,
         youtubeRepo = youtubeRepo,
-        pexelsApi = pexelsApi,
-        pixabayApi = pixabayApi,
         prefs = prefs,
         videoRemote = VideoRemoteRepository(context, okHttpClient),
         videoWallpaperStorage = mockk<VideoWallpaperStorage>(relaxed = true),
@@ -192,133 +211,48 @@ class VideoFeedLoadCharacterizationTest {
         }
     }
 
-    private fun pixabayHit(id: Long) = PixabayVideo(
-        id = id,
-        tags = "aurora, loop",
-        duration = 12,
-        pictureId = "picture$id",
-        videos = PixabayVideoFiles(
-            medium = PixabayVideoFile(url = "https://cdn.example.com/pb$id.mp4", width = 1080, height = 1920),
-        ),
-    )
-
-    private fun pexelsClip(id: Long) = PexelsVideo(
-        id = id,
-        width = 1080,
-        height = 1920,
-        duration = 10,
-        url = "https://www.pexels.com/video/$id/",
-        image = "https://images.example.com/px$id.jpg",
-        user = PexelsUser(name = "maker"),
-        videoFiles = listOf(
-            PexelsVideoFile(fileType = "video/mp4", width = 1080, height = 1920, link = "https://cdn.example.com/px$id.mp4"),
-        ),
-    )
-
-    private fun PixabayApi.stubSearch(answer: suspend (page: Int) -> PixabayVideoResponse) {
-        coEvery {
-            searchVideos(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } coAnswers { answer(args[9] as Int) }
-    }
-
-    private fun PexelsApi.stubSearch(answer: suspend (page: Int) -> PexelsVideoResponse) {
-        coEvery { searchVideos(any(), any(), any(), any(), any(), any()) } coAnswers { answer(args[5] as Int) }
-    }
-
     @Test
-    fun `a first load merges Pixabay and Pexels, remembers their streams and moves both pages on`() = runTest(dispatcher) {
-        val pixabayApi = mockk<PixabayApi>().apply { stubSearch { PixabayVideoResponse(hits = listOf(pixabayHit(1))) } }
-        val pexelsApi = mockk<PexelsApi>().apply { stubSearch { PexelsVideoResponse(videos = listOf(pexelsClip(7))) } }
-        val viewModel = viewModel(
-            prefs = fakePrefs(pexels = true, pixabay = true, pexelsKey = "px-key", pixabayKey = "pb-key"),
-            pexelsApi = pexelsApi,
-            pixabayApi = pixabayApi,
-        )
+    fun `a first load takes YouTube's clips, resolves their streams and moves the query on`() = runTest(dispatcher) {
+        youtubeSearchesFind(listOf("a1", "b2"))
+        val viewModel = viewModel(prefs = fakePrefs(youtube = true))
 
         assertTrue(viewModel.startFeed())
         awaitLoad(viewModel)
         advanceUntilIdle()
 
         val state = viewModel.state.value
-        assertEquals(setOf("pbv_1", "px_7"), state.items.map { it.id }.toSet())
-        assertEquals(2, state.pexelsPage)
-        assertEquals(2, state.pixabayPage)
-        assertEquals(0, state.ytQueryIndex)
+        assertEquals(setOf("yt_a1", "yt_b2"), state.items.map { it.id }.toSet())
+        assertEquals(1, state.ytQueryIndex)
         assertNull(state.error)
         assertTrue(state.degradedSources.isEmpty())
         assertFalse(state.isLoading)
         assertFalse(state.isRefreshing)
         assertNull(loadJob(viewModel))
-        assertEquals("https://cdn.example.com/px7.mp4", viewModel.getStreamUrl("px_7"))
-        assertEquals("https://cdn.example.com/pb1.mp4", viewModel.getStreamUrl("pbv_1"))
-        assertTrue(viewModel.resolvedIds.value.containsAll(listOf("px_7", "pbv_1")))
-        coVerify(exactly = 1) {
-            pixabayApi.searchVideos(any(), any(), any(), any(), any(), any(), any(), any(), any(), 1, any())
-        }
-    }
-
-    @Test
-    fun `load more asks each source for its next page and appends after the first batch`() = runTest(dispatcher) {
-        val pixabayApi = mockk<PixabayApi>().apply {
-            stubSearch { page -> PixabayVideoResponse(hits = listOf(pixabayHit(page.toLong()))) }
-        }
-        val pexelsApi = mockk<PexelsApi>().apply {
-            stubSearch { page -> PexelsVideoResponse(videos = listOf(pexelsClip(page.toLong() + 6))) }
-        }
-        val viewModel = viewModel(
-            prefs = fakePrefs(pexels = true, pixabay = true, pexelsKey = "px-key", pixabayKey = "pb-key"),
-            pexelsApi = pexelsApi,
-            pixabayApi = pixabayApi,
-        )
-
-        viewModel.startFeed()
-        awaitLoad(viewModel)
-        advanceUntilIdle()
-        val firstBatch = viewModel.state.value.items.map { it.id }
-        assertEquals(setOf("pbv_1", "px_7"), firstBatch.toSet())
-
-        viewModel.loadMore()
-        assertTrue(viewModel.state.value.isLoadingMore)
-        awaitLoad(viewModel)
-        advanceUntilIdle()
-
-        val state = viewModel.state.value
-        assertEquals(firstBatch, state.items.map { it.id }.take(2))
-        assertEquals(setOf("pbv_1", "px_7", "pbv_2", "px_8"), state.items.map { it.id }.toSet())
-        assertEquals(3, state.pexelsPage)
-        assertEquals(3, state.pixabayPage)
-        assertFalse(state.isLoadingMore)
-        coVerify(exactly = 1) {
-            pixabayApi.searchVideos(any(), any(), any(), any(), any(), any(), any(), any(), any(), 2, any())
-        }
-        coVerify(exactly = 1) { pexelsApi.searchVideos(any(), any(), any(), any(), any(), 2) }
+        assertEquals("https://cdn.example.com/a1.mp4", viewModel.getStreamUrl("yt_a1"))
     }
 
     @Test
     fun `a refresh cancels the running load and the stale one can't touch the newer results`() = runTest(dispatcher) {
+        youtubeSearchesFind(listOf("old"), listOf("new"))
         val started = AtomicInteger(0)
         val firstStarted = CompletableDeferred<Unit>()
         val secondStarted = CompletableDeferred<Unit>()
         val firstGate = CompletableDeferred<Unit>()
         val secondGate = CompletableDeferred<Unit>()
-        val pixabayApi = mockk<PixabayApi>().apply {
-            stubSearch {
-                if (started.incrementAndGet() == 1) {
-                    firstStarted.complete(Unit)
-                    // The first request outlives its cancellation, the way a slow network call does.
-                    withContext(NonCancellable) { firstGate.await() }
-                    PixabayVideoResponse(hits = listOf(pixabayHit(100)))
-                } else {
-                    secondStarted.complete(Unit)
-                    secondGate.await()
-                    PixabayVideoResponse(hits = listOf(pixabayHit(200)))
-                }
+        val youtube = fakeYouTube { videoId ->
+            if (videoId == "old") {
+                started.incrementAndGet()
+                firstStarted.complete(Unit)
+                // The first request outlives its cancellation, the way a slow network call does.
+                withContext(NonCancellable) { firstGate.await() }
+            } else if (videoId == "new") {
+                started.incrementAndGet()
+                secondStarted.complete(Unit)
+                secondGate.await()
             }
+            portraitLoop()
         }
-        val viewModel = viewModel(
-            prefs = fakePrefs(pixabay = true, pixabayKey = "pb-key"),
-            pixabayApi = pixabayApi,
-        )
+        val viewModel = viewModel(prefs = fakePrefs(youtube = true), youtubeRepo = youtube)
 
         viewModel.startFeed()
         runCurrent()
@@ -353,7 +287,7 @@ class VideoFeedLoadCharacterizationTest {
         advanceUntilIdle()
 
         val state = viewModel.state.value
-        assertEquals(listOf("pbv_200"), state.items.map { it.id })
+        assertEquals(listOf("yt_new"), state.items.map { it.id })
         assertFalse(state.isRefreshing)
         assertFalse(state.isLoading)
         assertNull(state.error)
@@ -363,53 +297,8 @@ class VideoFeedLoadCharacterizationTest {
     }
 
     @Test
-    fun `one source failing is reported while the others still fill the feed`() = runTest(dispatcher) {
-        val pixabayApi = mockk<PixabayApi>().apply { stubSearch { PixabayVideoResponse(hits = listOf(pixabayHit(1))) } }
-        val pexelsApi = mockk<PexelsApi>()
-        coEvery { pexelsApi.searchVideos(any(), any(), any(), any(), any(), any()) } throws
-            java.io.IOException("pexels is down")
-        mockkStatic(NewPipe::class)
-        try {
-            // NewPipe is a static service locator, so the YouTube path fails by it not being set up.
-            every { NewPipe.getService(any<Int>()) } throws IllegalStateException("NewPipe isn't initialised")
-            val viewModel = viewModel(
-                prefs = fakePrefs(youtube = true, pexels = true, pixabay = true, pexelsKey = "px-key", pixabayKey = "pb-key"),
-                pexelsApi = pexelsApi,
-                pixabayApi = pixabayApi,
-            )
-
-            viewModel.startFeed()
-            awaitLoad(viewModel)
-            advanceUntilIdle()
-
-            val state = viewModel.state.value
-            assertEquals(listOf("pbv_1"), state.items.map { it.id })
-            assertEquals(listOf("Pexels", "YouTube"), state.degradedSources)
-            assertNull(state.error)
-            // A failed source keeps its place, so the next batch asks it again.
-            assertEquals(1, state.pexelsPage)
-            assertEquals(0, state.ytQueryIndex)
-            assertEquals(2, state.pixabayPage)
-            verify(exactly = 1) { NewPipe.getService(any<Int>()) }
-        } finally {
-            unmockkStatic(NewPipe::class)
-        }
-    }
-
-    @Test
-    fun `every attempted source failing leaves an empty feed and says the sources are unavailable`() = runTest(dispatcher) {
-        val pixabayApi = mockk<PixabayApi>()
-        coEvery {
-            pixabayApi.searchVideos(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } throws java.io.IOException("pixabay is down")
-        val pexelsApi = mockk<PexelsApi>()
-        coEvery { pexelsApi.searchVideos(any(), any(), any(), any(), any(), any()) } throws
-            java.io.IOException("pexels is down")
-        val viewModel = viewModel(
-            prefs = fakePrefs(pexels = true, pixabay = true, pexelsKey = "px-key", pixabayKey = "pb-key"),
-            pexelsApi = pexelsApi,
-            pixabayApi = pixabayApi,
-        )
+    fun `YouTube failing leaves an empty feed, says so and keeps its query for the next try`() = runTest(dispatcher) {
+        val viewModel = viewModel(prefs = fakePrefs(youtube = true))
 
         viewModel.startFeed()
         awaitLoad(viewModel)
@@ -417,12 +306,12 @@ class VideoFeedLoadCharacterizationTest {
 
         val state = viewModel.state.value
         assertTrue(state.items.isEmpty())
-        assertEquals(listOf("Pexels", "Pixabay"), state.degradedSources)
+        assertEquals(listOf("YouTube"), state.degradedSources)
         assertEquals("UNAVAILABLE", state.error)
-        assertEquals(1, state.pexelsPage)
-        assertEquals(1, state.pixabayPage)
+        assertEquals(0, state.ytQueryIndex)
         assertEquals(1, state.emptyLoadCount)
         assertFalse(state.isLoading)
+        verify(exactly = 1) { NewPipe.getService(any<Int>()) }
     }
 
     @Test
@@ -438,6 +327,7 @@ class VideoFeedLoadCharacterizationTest {
         assertEquals("NO_SOURCES", state.error)
         assertTrue(state.degradedSources.isEmpty())
         assertFalse(state.isLoading)
+        verify(exactly = 0) { NewPipe.getService(any<Int>()) }
     }
 
     @Test
@@ -529,17 +419,16 @@ class VideoFeedLoadCharacterizationTest {
     }
 
     @Test
-    fun `a clip the Reddit feed left in the cache isn't shown`() = runTest(dispatcher) {
+    fun `a feed saved before Reddit, Pexels and Pixabay were retired shows only what's still a source`() = runTest(dispatcher) {
+        youtubeSearchesFind(listOf("live2"))
         val asked = CompletableDeferred<Unit>()
         val gate = CompletableDeferred<Unit>()
-        val pixabayApi = mockk<PixabayApi>().apply {
-            stubSearch {
-                asked.complete(Unit)
-                gate.await()
-                PixabayVideoResponse(hits = listOf(pixabayHit(2)))
-            }
+        val youtube = fakeYouTube {
+            asked.complete(Unit)
+            gate.await()
+            portraitLoop()
         }
-        val viewModel = viewModel(prefs = fakePrefs(pixabay = true, pixabayKey = "pb-key"), pixabayApi = pixabayApi)
+        val viewModel = viewModel(prefs = fakePrefs(youtube = true), youtubeRepo = youtube)
         fun cached(id: String, source: String) = VideoWallpaperItem(
             id = id,
             title = "Aurora loop",
@@ -550,13 +439,20 @@ class VideoFeedLoadCharacterizationTest {
             videoHeight = 1920,
         )
         val key = viewModel.state.value.let { videoFeedCacheKey(it.searchQuery, it.orientation, it.focusFilter) }
-        cacheValues[key] = encodePixabayVideoCache(
-            CachedPixabayVideoMetadata(
-                result = PixabayVideoMetadataResult(
-                    items = listOf(cached("rd_clip1", "Reddit"), cached("pbv_1", "Pixabay")),
+        cacheValues[key] = encodeVideoFeedCache(
+            CachedVideoFeed(
+                result = VideoFeedMetadata(
+                    items = listOf(
+                        cached("rd_clip1", "Reddit"),
+                        cached("pbv_1", "Pixabay"),
+                        cached("px_7", "Pexels"),
+                        cached("yt_live1", "YouTube"),
+                    ),
                     streamUrls = mapOf(
                         "rd_clip1" to "https://v.redd.it/clip1/HLSPlaylist.m3u8",
-                        "pbv_1" to "https://cdn.example.com/pb1.mp4",
+                        "pbv_1" to "https://cdn.pixabay.com/video/pb1.mp4",
+                        "px_7" to "https://videos.pexels.com/video-files/7/px7.mp4",
+                        "yt_live1" to "https://cdn.example.com/live1.mp4",
                     ),
                 ),
                 cachedAtMs = System.currentTimeMillis(),
@@ -567,12 +463,14 @@ class VideoFeedLoadCharacterizationTest {
         runCurrent()
         asked.await()
         runCurrent()
-        assertEquals("the saved feed shows at once", listOf("pbv_1"), viewModel.state.value.items.map { it.id })
+        assertEquals("the saved feed shows at once", listOf("yt_live1"), viewModel.state.value.items.map { it.id })
         assertNull(viewModel.getStreamUrl("rd_clip1"))
+        assertNull(viewModel.getStreamUrl("pbv_1"))
+        assertNull(viewModel.getStreamUrl("px_7"))
 
         gate.complete(Unit)
         awaitLoad(viewModel)
         advanceUntilIdle()
-        assertTrue(viewModel.state.value.items.none { it.source == "Reddit" })
+        assertTrue(viewModel.state.value.items.all { it.source == "YouTube" })
     }
 }

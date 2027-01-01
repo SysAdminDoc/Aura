@@ -52,8 +52,6 @@ class FreshInstallSourcesTest {
         wikimediaPotdApi = mockk(),
         commons = commons,
         lemmyApi = mockk(),
-        pixabayApi = mockk(),
-        pexelsApi = mockk(),
         cacheManager = cacheManager,
         prefs = prefs,
         sourceMetrics = SourceMetrics(),

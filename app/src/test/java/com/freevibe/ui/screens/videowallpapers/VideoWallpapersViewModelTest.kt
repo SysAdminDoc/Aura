@@ -14,12 +14,6 @@ import com.freevibe.data.model.FavoriteIdentity
 import com.freevibe.data.model.FitCanvasMode
 import com.freevibe.data.model.WALLPAPER_PRESENTATION_FILL
 import com.freevibe.data.model.favoriteIdentity
-import com.freevibe.data.remote.pexels.PexelsApi
-import com.freevibe.data.remote.pixabay.PixabayApi
-import com.freevibe.data.remote.pixabay.PixabayVideo
-import com.freevibe.data.remote.pixabay.PixabayVideoFile
-import com.freevibe.data.remote.pixabay.PixabayVideoFiles
-import com.freevibe.data.remote.pixabay.PixabayVideoResponse
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.VoteRepository
@@ -58,10 +52,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import okhttp3.Headers
-import okhttp3.Protocol
-import okhttp3.Request
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
@@ -74,8 +64,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import retrofit2.HttpException
-import retrofit2.Response
+import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.ListExtractor
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.StreamingService
+import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler
+import org.schabi.newpipe.extractor.search.SearchExtractor
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -100,7 +98,7 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
-    fun `play cache drops youtube and legacy entries with their stream urls`() {
+    fun `a saved feed keeps only clips this build can still browse, with their stream urls`() {
         val reddit = VideoWallpaperItem(
             id = "reddit",
             title = "Reddit loop",
@@ -129,20 +127,20 @@ class VideoWallpapersViewModelTest {
             source = "Klipy",
             contentSource = ContentSource.KLIPY,
         )
-        val result = PixabayVideoMetadataResult(
+        val result = VideoFeedMetadata(
             items = listOf(youtube, klipy, reddit, pexels),
             streamUrls = listOf(youtube, klipy, reddit, pexels)
                 .associate { it.id to "https://example.com/${it.id}.mp4" },
         )
 
-        val filtered = filterVideoMetadataForArtifact(
-            result = result,
-            build = ProviderBuild.FULL,
-            channel = ProviderChannel.PLAY,
-        )
+        fun kept(channel: ProviderChannel) =
+            filterVideoMetadataForArtifact(result = result, build = ProviderBuild.FULL, channel = channel)
 
-        assertEquals(listOf("pexels"), filtered.items.map { it.id })
-        assertEquals(setOf("pexels"), filtered.streamUrls.keys)
+        // Pexels is retired like Reddit and Klipy, so a feed saved before the update keeps none of them.
+        assertTrue(kept(ProviderChannel.PLAY).items.isEmpty())
+        assertTrue(kept(ProviderChannel.PLAY).streamUrls.isEmpty())
+        assertEquals(listOf("youtube"), kept(ProviderChannel.GITHUB).items.map { it.id })
+        assertEquals(setOf("youtube"), kept(ProviderChannel.GITHUB).streamUrls.keys)
     }
 
     @Test
@@ -153,7 +151,6 @@ class VideoWallpapersViewModelTest {
         // Cache access runs on the IO dispatcher, so the fake store is shared across threads.
         val cacheValues = java.util.Collections.synchronizedMap(mutableMapOf<String, Any?>())
         every { context.applicationContext } returns context
-        every { context.getString(com.freevibe.R.string.video_wp_pixabay_fallback_title) } returns "Pixabay video"
         every {
             context.getSharedPreferences("freevibe_pixabay_video_cache", Context.MODE_PRIVATE)
         } returns cachePreferences
@@ -186,13 +183,13 @@ class VideoWallpapersViewModelTest {
             id = "cached",
             title = "Cached loop",
             thumbnailUrl = "https://example.com/cached.jpg",
-            source = "Pixabay",
+            source = "YouTube",
             duration = 12,
         )
         cacheValues[videoFeedCacheKey("", OrientationFilter.PORTRAIT, VideoFocusFilter.BEST)] =
-            encodePixabayVideoCache(
-                CachedPixabayVideoMetadata(
-                    result = PixabayVideoMetadataResult(
+            encodeVideoFeedCache(
+                CachedVideoFeed(
+                    result = VideoFeedMetadata(
                         items = listOf(cachedItem),
                         streamUrls = mapOf("cached" to "file:///cached.mp4"),
                     ),
@@ -204,60 +201,49 @@ class VideoWallpapersViewModelTest {
         every { prefs.videoWallpaperPresentation } returns flowOf(WALLPAPER_PRESENTATION_FILL)
         every { prefs.videoFitCanvasMode } returns flowOf(FitCanvasMode.AMOLED_BLACK.preferenceValue)
         every { prefs.videoFitCanvasColor } returns flowOf(DEFAULT_FIT_CANVAS_COLOR)
-        every { prefs.youtubeProviderEnabled } returns flowOf(false)
-        every { prefs.pexelsProviderEnabled } returns flowOf(false)
-        every { prefs.pixabayProviderEnabled } returns flowOf(true)
-        every { prefs.pexelsApiKey } returns flowOf("")
-        every { prefs.pixabayApiKey } returns flowOf("test-key")
+        every { prefs.youtubeProviderEnabled } returns flowOf(true)
 
-        val pixabayApi = mockk<PixabayApi>()
+        // YouTube is the feed's only source. Its search goes through NewPipe's static service
+        // locator, which runs on an IO thread, so the first search is held there by a latch.
+        fun searchFinding(vararg ids: String): StreamingService {
+            val items: List<InfoItem> = ids.map { id ->
+                StreamInfoItem(0, "https://www.youtube.com/watch?v=$id", "Aurora loop $id", StreamType.VIDEO_STREAM).apply {
+                    duration = 12
+                    viewCount = 1_000
+                    thumbnails = listOf(Image("https://i.ytimg.com/vi/$id/hq.jpg", 1920, 1080, Image.ResolutionLevel.HIGH))
+                }
+            }
+            val extractor = mockk<SearchExtractor>(relaxed = true) {
+                every { initialPage } returns ListExtractor.InfoItemsPage(items, null, emptyList())
+            }
+            return mockk { every { getSearchExtractor(any<SearchQueryHandler>()) } returns extractor }
+        }
         val requestCount = AtomicInteger(0)
         val firstRequestStarted = CompletableDeferred<Unit>()
-        val releaseFirstRequest = CompletableDeferred<Unit>()
-        val firstRequestFinished = CompletableDeferred<Unit>()
+        val releaseFirstRequest = CountDownLatch(1)
         val secondRequestStarted = CompletableDeferred<Unit>()
-        val secondRequestFinished = CompletableDeferred<Unit>()
-        coEvery {
-            pixabayApi.searchVideos(
-                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
-            )
-        } coAnswers {
+        mockkStatic(NewPipe::class)
+        every { NewPipe.getService(any<Int>()) } answers {
             when (requestCount.incrementAndGet()) {
                 1 -> {
                     firstRequestStarted.complete(Unit)
                     releaseFirstRequest.await()
-                    firstRequestFinished.complete(Unit)
-                    PixabayVideoResponse()
+                    searchFinding()
                 }
                 else -> {
                     secondRequestStarted.complete(Unit)
-                    val response = PixabayVideoResponse(
-                        hits = listOf(
-                            PixabayVideo(
-                                id = 42,
-                                duration = 12,
-                                pictureId = "append",
-                                videos = PixabayVideoFiles(
-                                    medium = PixabayVideoFile(
-                                        url = "https://example.com/appended.mp4",
-                                        width = 1080,
-                                        height = 1920,
-                                    ),
-                                ),
-                            ),
-                        ),
-                    )
-                    secondRequestFinished.complete(Unit)
-                    response
+                    searchFinding("append")
                 }
             }
+        }
+        val youtubeRepo = mockk<YouTubeRepository>(relaxed = true) {
+            coEvery { getVideoMetadata(any()) } returns YouTubeVideoMetadata(width = 1080, height = 1920, durationSeconds = 12)
+            coEvery { getVideoStreamUrl(any()) } returns "https://example.com/appended.mp4"
         }
 
         val viewModel = VideoWallpapersViewModel(
             context = context,
-            youtubeRepo = mockk<YouTubeRepository>(relaxed = true),
-            pexelsApi = mockk<PexelsApi>(relaxed = true),
-            pixabayApi = pixabayApi,
+            youtubeRepo = youtubeRepo,
             prefs = prefs,
             videoRemote = mockk(relaxed = true),
             videoWallpaperStorage = mockk<VideoWallpaperStorage>(relaxed = true),
@@ -273,37 +259,40 @@ class VideoWallpapersViewModelTest {
             },
         )
 
-        // The Videos tab asks for the feed when it first shows.
-        assertTrue(viewModel.startFeed())
-        runCurrent()
-        firstRequestStarted.await()
-        runCurrent()
-        assertEquals(listOf("cached"), viewModel.state.value.items.map { it.id })
+        try {
+            // The Videos tab asks for the feed when it first shows.
+            assertTrue(viewModel.startFeed())
+            runCurrent()
+            firstRequestStarted.await()
+            runCurrent()
+            assertEquals(listOf("cached"), viewModel.state.value.items.map { it.id })
 
-        viewModel.loadMore()
-        runCurrent()
-        assertEquals(1, requestCount.get())
+            viewModel.loadMore()
+            runCurrent()
+            assertEquals(1, requestCount.get())
 
-        releaseFirstRequest.complete(Unit)
-        firstRequestFinished.await()
-        awaitFeedJobCompletion(viewModel)
-        advanceUntilIdle()
-        assertEquals(listOf("cached"), viewModel.state.value.items.map { it.id })
-        assertTrue("Unexpected state after cold load: ${viewModel.state.value}", viewModel.state.value.hasMore)
-        assertFalse("Cold load still marked active: ${viewModel.state.value}", viewModel.state.value.isLoading)
-        assertFalse("Pagination still marked active: ${viewModel.state.value}", viewModel.state.value.isLoadingMore)
+            releaseFirstRequest.countDown()
+            awaitFeedJobCompletion(viewModel)
+            advanceUntilIdle()
+            assertEquals(listOf("cached"), viewModel.state.value.items.map { it.id })
+            assertTrue("Unexpected state after cold load: ${viewModel.state.value}", viewModel.state.value.hasMore)
+            assertFalse("Cold load still marked active: ${viewModel.state.value}", viewModel.state.value.isLoading)
+            assertFalse("Pagination still marked active: ${viewModel.state.value}", viewModel.state.value.isLoadingMore)
 
-        viewModel.loadMore()
-        runCurrent()
-        assertTrue("Pagination did not start: ${viewModel.state.value}", viewModel.state.value.isLoadingMore)
-        secondRequestStarted.await()
-        secondRequestFinished.await()
-        awaitFeedJobCompletion(viewModel)
-        advanceUntilIdle()
+            viewModel.loadMore()
+            runCurrent()
+            assertTrue("Pagination did not start: ${viewModel.state.value}", viewModel.state.value.isLoadingMore)
+            secondRequestStarted.await()
+            awaitFeedJobCompletion(viewModel)
+            advanceUntilIdle()
 
-        assertEquals(2, requestCount.get())
-        assertEquals(listOf("cached", "pbv_42"), viewModel.state.value.items.map { it.id })
-        cacheValues.clear()
+            assertEquals(2, requestCount.get())
+            assertEquals(listOf("cached", "yt_append"), viewModel.state.value.items.map { it.id })
+        } finally {
+            releaseFirstRequest.countDown()
+            unmockkStatic(NewPipe::class)
+            cacheValues.clear()
+        }
     }
 
     private suspend fun awaitFeedJobCompletion(viewModel: VideoWallpapersViewModel) {
@@ -381,7 +370,6 @@ class VideoWallpapersViewModelTest {
     private fun savedVideoViewModel(
         youtubeRepo: YouTubeRepository = mockk(relaxed = true),
         favoritesRepo: FavoritesRepository = favoritesBackedBy(mutableListOf()),
-        pixabayApi: PixabayApi = mockk(relaxed = true),
         prefs: PreferencesManager = mockk(relaxed = true),
         videoPreviewCache: VideoPreviewCache = mockk(relaxed = true),
     ): VideoWallpapersViewModel {
@@ -393,8 +381,6 @@ class VideoWallpapersViewModelTest {
         return VideoWallpapersViewModel(
             context = context,
             youtubeRepo = youtubeRepo,
-            pexelsApi = mockk<PexelsApi>(relaxed = true),
-            pixabayApi = pixabayApi,
             prefs = prefs,
             videoRemote = mockk(relaxed = true),
             videoWallpaperStorage = mockk<VideoWallpaperStorage>(relaxed = true),
@@ -425,9 +411,8 @@ class VideoWallpapersViewModelTest {
 
     @Test
     fun `the feed loads once, and only when the Videos tab asks for it`() = runTest(dispatcher) {
-        val pixabayApi = mockk<PixabayApi>(relaxed = true)
         val prefs = mockk<PreferencesManager>(relaxed = true)
-        val viewModel = savedVideoViewModel(pixabayApi = pixabayApi, prefs = prefs)
+        val viewModel = savedVideoViewModel(prefs = prefs)
 
         // Favorites holds this class to preview and apply a saved video. It never asks for the
         // feed, so no provider is searched on its behalf.
@@ -436,9 +421,6 @@ class VideoWallpapersViewModelTest {
         assertTrue(viewModel.state.value.items.isEmpty())
         assertFalse(viewModel.state.value.isLoading)
         verify(exactly = 0) { prefs.youtubeProviderEnabled }
-        coVerify(exactly = 0) {
-            pixabayApi.searchVideos(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        }
 
         assertTrue(viewModel.startFeed())
         assertFalse(viewModel.startFeed())
@@ -710,24 +692,6 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
-    fun `resolvePexelsVideoQuery starts from first fallback query on page one`() {
-        val query = resolvePexelsVideoQuery(
-            page = 1,
-            searchQuery = null,
-            fallbackQueries = listOf("mobile wallpaper", "phone wallpaper", "abstract background"),
-        )
-
-        assertEquals("mobile wallpaper", query)
-    }
-
-    @Test
-    fun `resolvePexelsOrientationParam omits orientation for all mode`() {
-        assertNull(resolvePexelsOrientationParam(OrientationFilter.ALL))
-        assertEquals("portrait", resolvePexelsOrientationParam(OrientationFilter.PORTRAIT))
-        assertEquals("landscape", resolvePexelsOrientationParam(OrientationFilter.LANDSCAPE))
-    }
-
-    @Test
     fun `a search keeps what it found when none of it fits the filter`() {
         fun clip(id: String, width: Int, height: Int) = VideoWallpaperItem(
             id = id,
@@ -773,57 +737,6 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
-    fun `keepPexelsVideosAsEnhancement drops pexels-only batches`() {
-        val items = keepPexelsVideosAsEnhancement(
-            listOf(
-                VideoWallpaperItem(
-                    id = "px_1",
-                    title = "by Mira",
-                    thumbnailUrl = "https://example.com/px.jpg",
-                    source = "Pexels",
-                ),
-            ),
-        )
-
-        assertTrue(items.isEmpty())
-    }
-
-    @Test
-    fun `keepPexelsVideosAsEnhancement keeps pexels when fallback sources are present`() {
-        val items = keepPexelsVideosAsEnhancement(
-            listOf(
-                VideoWallpaperItem(
-                    id = "px_1",
-                    title = "by Mira",
-                    thumbnailUrl = "https://example.com/px.jpg",
-                    source = "Pexels",
-                ),
-                VideoWallpaperItem(
-                    id = "pbv_1",
-                    title = "Aurora loop",
-                    thumbnailUrl = "https://example.com/pb.jpg",
-                    source = "Pixabay",
-                ),
-            ),
-        )
-
-        assertEquals(listOf("Pexels", "Pixabay"), items.map { it.source })
-    }
-
-    @Test
-    fun `resolvePixabayVideoFetchSpec uses animation catalog when no search query exists`() {
-        assertEquals(
-            PixabayVideoFetchSpec(query = "abstract loop", videoType = "animation", page = 2),
-            resolvePixabayVideoFetchSpec(searchQuery = null, page = 2),
-        )
-        assertEquals(30, resolvePixabayVideoFetchSpec(searchQuery = null, page = 2).perPage)
-        assertEquals(
-            PixabayVideoFetchSpec(query = "aurora", videoType = "all", page = 3),
-            resolvePixabayVideoFetchSpec(searchQuery = "aurora", page = 3),
-        )
-    }
-
-    @Test
     fun `video feed cache keys separate orientation focus and search`() {
         val portrait = videoFeedCacheKey("", OrientationFilter.PORTRAIT, VideoFocusFilter.BEST)
         val landscape = videoFeedCacheKey("", OrientationFilter.LANDSCAPE, VideoFocusFilter.BEST)
@@ -851,23 +764,6 @@ class VideoWallpapersViewModelTest {
         assertEquals("abc123", redditHostedVideoId("https://v.redd.it/abc123"))
         assertEquals("abc123", redditHostedVideoId("https://v.redd.it/abc123/HLSPlaylist.m3u8"))
         assertNull("a GIF isn't a hosted clip", redditHostedVideoId("https://i.redd.it/loop.gif"))
-    }
-
-    @Test
-    fun `mapPixabayVideosToMetadata filters unsuitable videos and stores stream urls`() {
-        val result = mapPixabayVideosToMetadata(
-            listOf(
-                pixabayVideo(id = 1, duration = 12, mediumUrl = "https://cdn.example.com/one.mp4"),
-                pixabayVideo(id = 2, duration = 90, mediumUrl = "https://cdn.example.com/two.mp4"),
-                pixabayVideo(id = 3, duration = 10, mediumUrl = ""),
-            ),
-            fallbackTitle = "Pixabay video",
-        )
-
-        assertEquals(listOf("pbv_1"), result.items.map { it.id })
-        assertEquals("https://cdn.example.com/one.mp4", result.streamUrls["pbv_1"])
-        assertEquals("Pixabay", result.items.first().source)
-        assertEquals(720, result.items.first().videoHeight)
     }
 
     @Test
@@ -907,14 +803,14 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
-    fun `pixabay video cache round trips fresh metadata`() {
-        val result = PixabayVideoMetadataResult(
+    fun `video feed cache round trips fresh metadata`() {
+        val result = VideoFeedMetadata(
             items = listOf(
                 VideoWallpaperItem(
-                    id = "pbv_42",
+                    id = "yt_42",
                     title = "aurora loop",
                     thumbnailUrl = "https://example.com/thumb.jpg",
-                    source = "Pixabay",
+                    source = "YouTube",
                     duration = 14,
                     uploaderName = "maker",
                     popularity = 99,
@@ -922,16 +818,16 @@ class VideoWallpapersViewModelTest {
                     videoHeight = 1920,
                 ),
             ),
-            streamUrls = mapOf("pbv_42" to "https://example.com/video.mp4"),
+            streamUrls = mapOf("yt_42" to "https://example.com/video.mp4"),
         )
-        val encoded = encodePixabayVideoCache(
-            CachedPixabayVideoMetadata(
+        val encoded = encodeVideoFeedCache(
+            CachedVideoFeed(
                 result = result,
                 cachedAtMs = 1_000L,
             ),
         )
 
-        val decoded = decodePixabayVideoCache(encoded, nowMs = 2_000L)
+        val decoded = decodeVideoFeedCache(encoded, nowMs = 2_000L)
 
         assertNotNull(decoded)
         assertEquals(result.items, decoded!!.result.items)
@@ -939,41 +835,34 @@ class VideoWallpapersViewModelTest {
     }
 
     @Test
-    fun `pixabay video cache rejects expired fresh reads but allows stale fallback`() {
-        val encoded = encodePixabayVideoCache(
-            CachedPixabayVideoMetadata(
-                result = PixabayVideoMetadataResult(
+    fun `video feed cache rejects expired fresh reads but allows stale fallback`() {
+        val encoded = encodeVideoFeedCache(
+            CachedVideoFeed(
+                result = VideoFeedMetadata(
                     items = listOf(
                         VideoWallpaperItem(
-                            id = "pbv_stale",
+                            id = "yt_stale",
                             title = "stale",
                             thumbnailUrl = "https://example.com/stale.jpg",
-                            source = "Pixabay",
+                            source = "YouTube",
                         ),
                     ),
-                    streamUrls = mapOf("pbv_stale" to "https://example.com/stale.mp4"),
+                    streamUrls = mapOf("yt_stale" to "https://example.com/stale.mp4"),
                 ),
                 cachedAtMs = 1_000L,
             ),
         )
-        val expiredNow = 1_000L + PIXABAY_VIDEO_CACHE_TTL_MS + 1L
+        val expiredNow = 1_000L + VIDEO_FEED_CACHE_TTL_MS + 1L
 
-        assertNull(decodePixabayVideoCache(encoded, nowMs = expiredNow, requireFresh = true))
+        assertNull(decodeVideoFeedCache(encoded, nowMs = expiredNow, requireFresh = true))
         assertEquals(
-            "pbv_stale",
-            decodePixabayVideoCache(encoded, nowMs = expiredNow, requireFresh = false)
+            "yt_stale",
+            decodeVideoFeedCache(encoded, nowMs = expiredNow, requireFresh = false)
                 ?.result
                 ?.items
                 ?.single()
                 ?.id,
         )
-    }
-
-    @Test
-    fun `pixabay video rate-limit backoff reads retry headers`() {
-        assertEquals(11_000L, pixabayVideoRateLimitBackoffMillis(http429("Retry-After" to "11")))
-        assertEquals(5_000L, pixabayVideoRateLimitBackoffMillis(http429("X-RateLimit-Reset" to "5")))
-        assertNull(pixabayVideoRateLimitBackoffMillis(IllegalStateException("not rate limited")))
     }
 
     @Test
@@ -1083,26 +972,6 @@ class VideoWallpapersViewModelTest {
         assertEquals(emptyList<String>(), curatedHandler.contentFilters)
     }
 
-    private fun pixabayVideo(
-        id: Long,
-        duration: Int,
-        mediumUrl: String,
-    ) = PixabayVideo(
-        id = id,
-        tags = "aurora, loop, amoled",
-        duration = duration,
-        pictureId = "picture$id",
-        videos = PixabayVideoFiles(
-            medium = PixabayVideoFile(
-                url = mediumUrl,
-                width = 1280,
-                height = 720,
-            ),
-        ),
-        views = 123,
-        user = "Pixabay maker",
-    )
-
     private fun youtubeSearchItem(
         thumbnailWidth: Int = 0,
         thumbnailHeight: Int = 0,
@@ -1118,15 +987,4 @@ class VideoWallpapersViewModelTest {
         viewCount = 12_000,
     )
 
-    private fun http429(vararg headers: Pair<String, String>): HttpException {
-        val headerPairs = headers.flatMap { listOf(it.first, it.second) }.toTypedArray()
-        val rawResponse = okhttp3.Response.Builder()
-            .request(Request.Builder().url("https://pixabay.com/api/videos/").build())
-            .protocol(Protocol.HTTP_1_1)
-            .code(429)
-            .message("Too Many Requests")
-            .headers(Headers.headersOf(*headerPairs))
-            .build()
-        return HttpException(Response.error<Any>("".toResponseBody(null), rawResponse))
-    }
 }

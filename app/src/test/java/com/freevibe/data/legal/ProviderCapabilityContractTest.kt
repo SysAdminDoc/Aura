@@ -147,20 +147,32 @@ class ProviderCapabilityContractTest {
             ProviderAction.APPLY,
             ProviderAction.SHARE,
         )
+        // Pexels and Pixabay no longer feed Aura, but what people saved from them keeps working,
+        // and both licenses allow changes, so those items keep the editor as well.
+        val savedStockItems = savedRedditItems + ProviderAction.EDIT
+        val savedItems = mapOf(
+            ContentSource.REDDIT to savedRedditItems,
+            ContentSource.PEXELS to savedStockItems,
+            ContentSource.PIXABAY to savedStockItems,
+        )
+        val savedEndpoints = mapOf(
+            ContentSource.REDDIT to setOf("reddit-saved-media"),
+            ContentSource.PEXELS to setOf("pexels-saved-media"),
+            ContentSource.PIXABAY to setOf("pixabay-saved-media"),
+        )
         providerCapabilities
             .filter { it.lifecycle == ProviderLifecycle.LEGACY }
             .forEach { capability ->
-                val isReddit = capability.source == ContentSource.REDDIT
                 assertEquals(ProviderConfiguration.NONE, capability.configuration)
                 assertEquals(ProviderHealth.OFFLINE, capability.health)
                 assertEquals(
                     "${capability.source}",
-                    if (isReddit) attributionOnly + savedRedditItems else attributionOnly,
+                    attributionOnly + savedItems[capability.source].orEmpty(),
                     capability.permittedActions,
                 )
                 assertEquals(
                     "${capability.source}",
-                    if (isReddit) setOf("reddit-saved-media") else emptySet(),
+                    savedEndpoints[capability.source].orEmpty(),
                     capability.endpointIds,
                 )
             }

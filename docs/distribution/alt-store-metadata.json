@@ -8,10 +8,10 @@
     "manifestPath": "docs/providers/provider-manifest.json",
     "buildFlavor": "FULL",
     "releaseChannel": "GITHUB",
-    "wallpaper": ["WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "SELF_HOSTED", "AI_GENERATED", "OPEN_METEO"],
-    "video": ["YOUTUBE", "PEXELS", "PIXABAY", "LOCAL"],
+    "wallpaper": ["WIKIMEDIA", "WALLHAVEN", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "SELF_HOSTED", "AI_GENERATED", "OPEN_METEO"],
+    "video": ["YOUTUBE", "LOCAL"],
     "sound": ["YOUTUBE", "TIKTOK", "BUNDLED", "COMMUNITY", "LOCAL"],
-    "legacyAttributionOnly": ["REDDIT", "PICSUM", "INTERNET_ARCHIVE", "FREESOUND", "JAMENDO", "AUDIUS", "CCMIXTER", "KLIPY", "SOUNDCLOUD"]
+    "legacyAttributionOnly": ["PEXELS", "PIXABAY", "REDDIT", "PICSUM", "INTERNET_ARCHIVE", "FREESOUND", "JAMENDO", "AUDIUS", "CCMIXTER", "KLIPY", "SOUNDCLOUD"]
   },
   "requiredEvidencePaths": [
     "app/build.gradle.kts",
@@ -73,7 +73,7 @@
       "id": "NonFreeNet",
       "applies": true,
       "details": {
-        "en-US": "Active remote paths include Wikimedia Commons, Wallhaven, Bing, Pexels, Pixabay, NASA APOD, Lemmy, Open-Meteo, Stability, Firebase community services, and YouTube in GitHub-channel builds. Sounds saved from the retired Freesound, SoundCloud, Audius, Openverse, and ccMixter sources keep their attribution, and Aura makes no requests to those services. Aura no longer reads Reddit either; a picture or video saved from it still loads from Reddit's media servers."
+        "en-US": "Active remote paths include Wikimedia Commons, Wallhaven, Bing, NASA APOD, Lemmy, Open-Meteo, Stability, Firebase community services, and YouTube in GitHub-channel builds. Sounds saved from the retired Freesound, SoundCloud, Audius, Openverse, and ccMixter sources keep their attribution, and Aura makes no requests to those services. Aura no longer reads Reddit, Pexels or Pixabay either; a picture or video saved from one still loads from that service's media servers."
       },
       "evidenceRefs": [
         "docs/security/network-endpoints.json",
@@ -256,12 +256,12 @@
       "disclosure": "Bing Daily wallpaper provider; provider switch and cache fallback."
     },
     {
-      "id": "pexels-api",
-      "disclosure": "Photo/video provider; optional key defaults are blank for public releases."
+      "id": "pexels-saved-media",
+      "disclosure": "Legacy attribution only. A photo or video saved from Pexels loads its own file from images.pexels.com or videos.pexels.com; Aura asks the Pexels API for nothing."
     },
     {
-      "id": "pixabay-api",
-      "disclosure": "Photo/video provider; optional key defaults are blank for public releases."
+      "id": "pixabay-saved-media",
+      "disclosure": "Legacy attribution only. A photo or video saved from Pixabay loads its own file from pixabay.com; Aura asks the Pixabay API for nothing and sends no key."
     },
     {
       "id": "reddit-saved-media",

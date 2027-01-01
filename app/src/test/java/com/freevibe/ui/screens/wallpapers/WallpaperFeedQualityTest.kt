@@ -105,8 +105,8 @@ class WallpaperFeedQualityTest {
     @Test
     fun `rankWallpapers keeps stronger duplicate instead of first duplicate`() {
         val weaker = wallpaper(
-            id = "px_1",
-            source = ContentSource.PEXELS,
+            id = "bing_1",
+            source = ContentSource.BING,
             url = "https://example.com/shared.jpg",
             width = 1440,
             height = 2560,
@@ -144,7 +144,7 @@ class WallpaperFeedQualityTest {
         )
         val bright = wallpaper(
             id = "bright",
-            source = ContentSource.PEXELS,
+            source = ContentSource.BING,
             url = "https://example.com/bright.jpg",
             width = 1440,
             height = 3200,
@@ -262,7 +262,7 @@ class WallpaperFeedQualityTest {
             ),
             wallpaper(
                 id = "strong_three",
-                source = ContentSource.PEXELS,
+                source = ContentSource.BING,
                 url = "https://example.com/strong-3.jpg",
                 width = 1440,
                 height = 3200,
@@ -283,7 +283,7 @@ class WallpaperFeedQualityTest {
         )
         val weakCandidate = wallpaper(
             id = "weak_logo",
-            source = ContentSource.PEXELS,
+            source = ContentSource.BING,
             url = "https://example.com/weak.jpg",
             width = 720,
             height = 720,
@@ -313,7 +313,7 @@ class WallpaperFeedQualityTest {
         )
         val skipped = wallpaper(
             id = "skipped_minimal",
-            source = ContentSource.PEXELS,
+            source = ContentSource.BING,
             url = "https://example.com/skipped.jpg",
             width = 1440,
             height = 3200,

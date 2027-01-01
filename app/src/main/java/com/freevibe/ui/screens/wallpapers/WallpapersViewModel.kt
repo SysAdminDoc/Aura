@@ -92,8 +92,6 @@ class WallpapersViewModel @Inject constructor(
     val staticFitCanvasMode = prefs.staticFitCanvasMode.stateIn(viewModelScope, SharingStarted.Eagerly, FitCanvasMode.AMOLED_BLACK.preferenceValue)
     val staticFitCanvasColor = prefs.staticFitCanvasColor.stateIn(viewModelScope, SharingStarted.Eagerly, DEFAULT_FIT_CANVAS_COLOR)
     val wallhavenProviderEnabled = prefs.wallhavenProviderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
-    val pexelsProviderEnabled = prefs.pexelsProviderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
-    val pixabayProviderEnabled = prefs.pixabayProviderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val communityProviderEnabled = prefs.communityProviderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, PreferencesManager.DEFAULT_COMMUNITY_PROVIDER_ENABLED)
     val communityGuidelinesAccepted = prefs.communityGuidelinesAccepted.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val providerSetup = prefs.providerSetup.stateIn(viewModelScope, SharingStarted.Eagerly, ProviderSetup())
@@ -124,8 +122,6 @@ class WallpapersViewModel @Inject constructor(
         ownSources = ownSources,
         sourceMetrics = sourceMetrics,
         wallhavenProviderEnabled = wallhavenProviderEnabled,
-        pexelsProviderEnabled = pexelsProviderEnabled,
-        pixabayProviderEnabled = pixabayProviderEnabled,
         providerSetup = providerSetup,
         communityProviderEnabled = communityProviderEnabled,
         communityGuidelinesAccepted = communityGuidelinesAccepted,

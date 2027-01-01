@@ -43,8 +43,6 @@ internal class WallpaperBrowseViewModel(
     private val ownSources: OwnSourceRepository,
     private val sourceMetrics: SourceMetrics,
     private val wallhavenProviderEnabled: StateFlow<Boolean>,
-    private val pexelsProviderEnabled: StateFlow<Boolean>,
-    private val pixabayProviderEnabled: StateFlow<Boolean>,
     private val providerSetup: StateFlow<ProviderSetup>,
     private val communityProviderEnabled: StateFlow<Boolean>,
     private val communityGuidelinesAccepted: StateFlow<Boolean>,
@@ -269,8 +267,6 @@ internal class WallpaperBrowseViewModel(
         when (tab) {
             WallpaperTab.DISCOVER -> wallpaperRepo.getDiscover(page = page, userStyles = userStyles)
             WallpaperTab.NEWEST -> wallpaperRepo.getNewest(page)
-            WallpaperTab.PIXABAY -> wallpaperRepo.getPixabay(page)
-            WallpaperTab.PEXELS -> wallpaperRepo.getPexelsCurated(page)
             WallpaperTab.WALLHAVEN -> wallpaperRepo.getWallhaven(page = page, topRange = state.value.topRange)
             WallpaperTab.COMMUNITY -> wallpaperUploadRepo.getCommunityWallpapers()
             WallpaperTab.OWN -> ownSources.getWallpapers()
@@ -291,8 +287,6 @@ internal class WallpaperBrowseViewModel(
     fun isProviderDisabledTab(tab: WallpaperTab): Boolean = when (tab) {
         WallpaperTab.NEWEST -> !newestReachable(providerSetup.value)
         WallpaperTab.WALLHAVEN -> !wallhavenProviderEnabled.value
-        WallpaperTab.PEXELS -> !pexelsProviderEnabled.value
-        WallpaperTab.PIXABAY -> !pixabayProviderEnabled.value
         WallpaperTab.COMMUNITY -> !communityProviderEnabled.value || !communityGuidelinesAccepted.value
         WallpaperTab.OWN -> providerSetup.value.blockFor(ContentSource.SELF_HOSTED) != null
         else -> false
@@ -348,8 +342,6 @@ internal class WallpaperBrowseViewModel(
     private fun recordDisabledProvider(tab: WallpaperTab) {
         val source = when (tab) {
             WallpaperTab.WALLHAVEN -> SOURCE_WALLHAVEN
-            WallpaperTab.PEXELS -> "pexels"
-            WallpaperTab.PIXABAY -> "pixabay"
             WallpaperTab.COMMUNITY -> SOURCE_COMMUNITY
             WallpaperTab.OWN -> OwnSourceRepository.METRICS_NAME
             else -> return
@@ -359,8 +351,6 @@ internal class WallpaperBrowseViewModel(
 
     private fun providerDisabledMessage(tab: WallpaperTab): String = when (tab) {
         WallpaperTab.WALLHAVEN -> wallhavenDisabledMessage()
-        WallpaperTab.PEXELS -> context.getString(com.freevibe.R.string.wallpaper_source_disabled, "Pexels")
-        WallpaperTab.PIXABAY -> context.getString(com.freevibe.R.string.wallpaper_source_disabled, "Pixabay")
         WallpaperTab.COMMUNITY -> communityDisabledMessage()
         WallpaperTab.OWN -> context.getString(com.freevibe.R.string.wallpapers_own_off)
         else -> context.getString(com.freevibe.R.string.wallpapers_empty_default_description)

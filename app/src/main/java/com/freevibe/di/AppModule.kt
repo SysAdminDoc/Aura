@@ -31,8 +31,6 @@ import com.freevibe.data.remote.nasa.NasaApodApi
 import com.freevibe.data.remote.wikimedia.WikimediaCommonsApi
 import com.freevibe.data.remote.wikimedia.WikimediaPotdApi
 import com.freevibe.data.remote.weather.OpenMeteoApi
-import com.freevibe.data.remote.pexels.PexelsApi
-import com.freevibe.data.remote.pixabay.PixabayApi
 import com.freevibe.data.remote.wallhaven.WallhavenApi
 import com.squareup.moshi.Moshi
 import dagger.Module
@@ -172,26 +170,6 @@ object AppModule {
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
             .create(BingDailyApi::class.java)
-
-    @Provides
-    @Singleton
-    fun providePexelsApi(client: OkHttpClient, moshi: Moshi): PexelsApi =
-        Retrofit.Builder()
-            .baseUrl(PexelsApi.BASE_URL)
-            .client(client)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .build()
-            .create(PexelsApi::class.java)
-
-    @Provides
-    @Singleton
-    fun providePixabayApi(client: OkHttpClient, moshi: Moshi): PixabayApi =
-        Retrofit.Builder()
-            .baseUrl(PixabayApi.BASE_URL)
-            .client(client)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .build()
-            .create(PixabayApi::class.java)
 
     @Provides
     @Singleton

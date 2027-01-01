@@ -5,7 +5,6 @@ import com.freevibe.data.remote.bing.BingDailyApi
 import com.freevibe.data.remote.bing.BingImage
 import com.freevibe.data.remote.lemmy.LemmyPostView
 import com.freevibe.data.remote.nasa.NasaApodEntry
-import com.freevibe.data.remote.pixabay.PixabayPhoto
 import com.freevibe.data.remote.wallhaven.WallhavenWallpaper
 import com.freevibe.data.remote.wikimedia.COMMONS_FULL_WIDTH
 import com.freevibe.data.remote.wikimedia.COMMONS_THUMBNAIL_WIDTH
@@ -190,23 +189,6 @@ private fun codePointText(code: Int): String? = when {
 }
 
 private const val NO_BREAK_SPACE = 160
-
-// -- Pixabay -> Wallpaper --
-
-fun PixabayPhoto.toWallpaper() = Wallpaper(
-    id = "pb_$id",
-    source = ContentSource.PIXABAY,
-    thumbnailUrl = webformatUrl,
-    fullUrl = largeImageUrl,
-    width = imageWidth,
-    height = imageHeight,
-    tags = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() },
-    fileSize = imageSize,
-    sourcePageUrl = pageUrl,
-    uploaderName = user,
-    views = views,
-    favorites = likes,
-)
 
 // -- Domain -> FavoriteEntity --
 

@@ -48,7 +48,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1110,
+      "firstLine": 952,
       "id": "5c36f8bc58a81e8c",
       "path": "app/src/main/java/com/freevibe/ui/screens/editor/SoundEditorViewModel.kt",
       "reason": "Fallback file name, never shown as text.",
@@ -57,7 +57,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1085,
+      "firstLine": 1122,
       "id": "83b89eecbc59c5e5",
       "path": "app/src/main/java/com/freevibe/ui/screens/favorites/FavoritesScreen.kt",
       "reason": "Provider brand name, spelled the same in every locale.",
@@ -66,7 +66,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1083,
+      "firstLine": 1120,
       "id": "0a45ac41cbcba31f",
       "path": "app/src/main/java/com/freevibe/ui/screens/favorites/FavoritesScreen.kt",
       "reason": "Provider brand name, spelled the same in every locale.",
@@ -75,7 +75,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1082,
+      "firstLine": 1119,
       "id": "c8ad30d546c6553c",
       "path": "app/src/main/java/com/freevibe/ui/screens/favorites/FavoritesScreen.kt",
       "reason": "Provider brand name, spelled the same in every locale.",
@@ -156,7 +156,7 @@
     },
     {
       "count": 1,
-      "firstLine": 196,
+      "firstLine": 189,
       "id": "723ef783d8f92a16",
       "path": "app/src/main/java/com/freevibe/ui/screens/videowallpapers/VideoWallpapersScreen.kt",
       "reason": "Internal signal. exportVideoToGallery catches it, logs it in debug builds and returns null; the caller then shows the translated saved/not-saved message.",
@@ -165,25 +165,7 @@
     },
     {
       "count": 1,
-      "firstLine": 521,
-      "id": "f58b82f77ab2c98e",
-      "path": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperBrowseViewModel.kt",
-      "reason": "Provider brand name passed as the format argument of a translated sentence; brands are not translated.",
-      "sink": "textBuilder",
-      "text": "Pexels"
-    },
-    {
-      "count": 1,
-      "firstLine": 522,
-      "id": "bda6da760b09bc0d",
-      "path": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperBrowseViewModel.kt",
-      "reason": "Provider brand name passed as the format argument of a translated sentence; brands are not translated.",
-      "sink": "textBuilder",
-      "text": "Pixabay"
-    },
-    {
-      "count": 1,
-      "firstLine": 538,
+      "firstLine": 367,
       "id": "09aadefc6e65d8b9",
       "path": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperBrowseViewModel.kt",
       "reason": "Provider brand name passed as the format argument of a translated sentence; brands are not translated.",
@@ -192,7 +174,7 @@
     },
     {
       "count": 1,
-      "firstLine": 1380,
+      "firstLine": 1381,
       "id": "97a82f55243fa098",
       "path": "app/src/main/java/com/freevibe/ui/screens/wallpapers/WallpaperDetailScreen.kt",
       "reason": "Provider brand name in the source display-name table; brands keep their own spelling.",

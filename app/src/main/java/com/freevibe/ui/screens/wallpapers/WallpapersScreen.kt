@@ -60,7 +60,6 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import com.freevibe.R
-import com.freevibe.data.legal.ProviderBlock
 import com.freevibe.data.legal.ProviderBuild
 import com.freevibe.data.legal.ProviderChannel
 import com.freevibe.data.legal.ProviderSetup
@@ -151,10 +150,7 @@ fun WallpapersScreen(
     val topVoted by viewModel.topVoted.collectAsStateWithLifecycle()
     val hiddenIds by viewModel.hiddenIds.collectAsStateWithLifecycle()
     val wallhavenProviderEnabled by viewModel.wallhavenProviderEnabled.collectAsStateWithLifecycle()
-    val pexelsProviderEnabled by viewModel.pexelsProviderEnabled.collectAsStateWithLifecycle()
-    val pixabayProviderEnabled by viewModel.pixabayProviderEnabled.collectAsStateWithLifecycle()
     val providerSetup by viewModel.providerSetup.collectAsStateWithLifecycle()
-    val pixabayNeedsKey = providerSetup.blockFor(ContentSource.PIXABAY) == ProviderBlock.NEEDS_KEY
     val communityProviderEnabled by viewModel.communityProviderEnabled.collectAsStateWithLifecycle()
     val communityGuidelinesAccepted by viewModel.communityGuidelinesAccepted.collectAsStateWithLifecycle()
     val generatedContentProviderEnabled by viewModel.generatedContentProviderEnabled
@@ -227,12 +223,10 @@ fun WallpapersScreen(
     var showEmbeddedWallpaperPicker by remember { mutableStateOf(false) }
     var selectedWallpaperUploadUri by remember { mutableStateOf<Uri?>(null) }
     var awaitingWallpaperUploadResult by remember { mutableStateOf(false) }
-    LaunchedEffect(wallhavenProviderEnabled, pexelsProviderEnabled, pixabayProviderEnabled, communityProviderEnabled, providerSetup, state.selectedTab) {
+    LaunchedEffect(wallhavenProviderEnabled, communityProviderEnabled, providerSetup, state.selectedTab) {
         val disabledTab = when (state.selectedTab) {
             WallpaperTab.NEWEST -> !newestReachable(providerSetup)
             WallpaperTab.WALLHAVEN -> !wallhavenProviderEnabled
-            WallpaperTab.PEXELS -> !pexelsProviderEnabled
-            WallpaperTab.PIXABAY -> !pixabayProviderEnabled
             WallpaperTab.COMMUNITY -> !communityProviderEnabled
             WallpaperTab.OWN -> providerSetup.blockFor(ContentSource.SELF_HOSTED) != null
             else -> false
@@ -442,22 +436,9 @@ fun WallpapersScreen(
                             expanded = showSourceMenu,
                             onDismissRequest = { showSourceMenu = false },
                         ) {
-                            sourceMenu.forEach { entry ->
-                                val tab = entry.tab
+                            sourceMenu.forEach { tab ->
                                 DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(wallpaperTabLabel(tab))
-                                            if (entry.needsKey) {
-                                                Text(
-                                                    stringResource(R.string.wallpapers_source_needs_key),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                    },
-                                    enabled = !entry.needsKey,
+                                    text = { Text(wallpaperTabLabel(tab)) },
                                     onClick = {
                                         showSourceMenu = false
                                         if (tab == WallpaperTab.COMMUNITY && communityProviderEnabled && !communityGuidelinesAccepted) {
@@ -816,7 +797,6 @@ fun WallpapersScreen(
                                     state.selectedTab == WallpaperTab.SEARCH -> stringResource(R.string.wallpapers_empty_search_title, state.query)
                                     state.selectedTab == WallpaperTab.COLOR -> stringResource(R.string.wallpapers_empty_color_title)
                                     state.selectedTab == WallpaperTab.COMMUNITY -> stringResource(R.string.wallpapers_empty_community_title)
-                                    state.selectedTab == WallpaperTab.PIXABAY && pixabayNeedsKey -> stringResource(R.string.wallpapers_empty_pixabay_title)
                                     else -> stringResource(R.string.wallpapers_empty_default_title)
                                 },
                                 description = when {
@@ -826,8 +806,6 @@ fun WallpapersScreen(
                                         stringResource(R.string.wallpapers_empty_color_description)
                                     state.selectedTab == WallpaperTab.COMMUNITY ->
                                         stringResource(R.string.wallpapers_empty_community_description)
-                                    state.selectedTab == WallpaperTab.PIXABAY && pixabayNeedsKey ->
-                                        stringResource(R.string.wallpapers_empty_pixabay_description)
                                     else ->
                                         stringResource(R.string.wallpapers_empty_default_description)
                                 },
@@ -1768,8 +1746,6 @@ private fun wallpaperHeaderSubtitle(
     }
     WallpaperTab.NEWEST -> stringResource(R.string.wallpapers_subtitle_newest)
     WallpaperTab.WALLHAVEN -> stringResource(R.string.wallpapers_subtitle_wallhaven)
-    WallpaperTab.PEXELS -> stringResource(R.string.wallpapers_subtitle_pexels)
-    WallpaperTab.PIXABAY -> stringResource(R.string.wallpapers_subtitle_pixabay)
     WallpaperTab.COMMUNITY -> stringResource(R.string.wallpapers_subtitle_community)
     WallpaperTab.OWN -> stringResource(R.string.wallpapers_subtitle_own)
 }
@@ -1777,8 +1753,6 @@ private fun wallpaperHeaderSubtitle(
 private fun wallpaperTabIcon(tab: WallpaperTab): androidx.compose.ui.graphics.vector.ImageVector = when (tab) {
     WallpaperTab.DISCOVER -> Icons.Default.Explore
     WallpaperTab.NEWEST -> Icons.Default.Schedule
-    WallpaperTab.PEXELS -> Icons.Default.PhotoLibrary
-    WallpaperTab.PIXABAY -> Icons.Default.Collections
     WallpaperTab.WALLHAVEN -> Icons.Default.ImageSearch
     WallpaperTab.COMMUNITY -> Icons.Default.Groups
     WallpaperTab.OWN -> Icons.Default.Dns
@@ -1791,8 +1765,6 @@ private fun wallpaperTabLabel(tab: WallpaperTab): String =
     when (tab) {
         WallpaperTab.DISCOVER -> stringResource(R.string.wallpapers_tab_discover)
         WallpaperTab.NEWEST -> stringResource(R.string.browse_rail_newest)
-        WallpaperTab.PEXELS -> stringResource(R.string.wallpapers_tab_pexels)
-        WallpaperTab.PIXABAY -> stringResource(R.string.wallpapers_tab_pixabay)
         WallpaperTab.WALLHAVEN -> stringResource(R.string.wallpapers_tab_wallhaven)
         WallpaperTab.COMMUNITY -> stringResource(R.string.wallpapers_tab_community)
         WallpaperTab.OWN -> stringResource(R.string.own_sources_title)
@@ -1854,37 +1826,26 @@ internal fun newestReachable(
 ): Boolean = setup.blockFor(ContentSource.WIKIMEDIA, build, channel) == null ||
     setup.blockFor(ContentSource.WALLHAVEN, build, channel) == null
 
-internal data class WallpaperSourceEntry(val tab: WallpaperTab, val needsKey: Boolean)
-
 /**
- * The source dropdown, read from the provider registry and the live switches and keys. A source
- * that's off or not in this build is left out; one that's on but missing a required key is listed
- * disabled with the reason, so the setup step shows. The selected tab always stays listed, and
- * Newest is a rail tab, not a source.
+ * The source dropdown, read from the provider registry and the live switches. A source that's off or
+ * not in this build is left out. The selected tab always stays listed, and Newest is a rail tab, not
+ * a source.
  */
 internal fun wallpaperSourceMenu(
     selectedTab: WallpaperTab,
     setup: ProviderSetup,
     build: ProviderBuild = currentProviderBuild,
     channel: ProviderChannel = currentProviderChannel,
-): List<WallpaperSourceEntry> = WallpaperTab.entries.mapNotNull { tab ->
-    val selected = tab == selectedTab
+): List<WallpaperTab> = WallpaperTab.entries.filter { tab ->
     val source = when (tab) {
-        WallpaperTab.DISCOVER -> return@mapNotNull WallpaperSourceEntry(tab, needsKey = false)
-        WallpaperTab.NEWEST -> return@mapNotNull null
-        WallpaperTab.SEARCH, WallpaperTab.COLOR ->
-            return@mapNotNull if (selected) WallpaperSourceEntry(tab, needsKey = false) else null
+        WallpaperTab.DISCOVER -> return@filter true
+        WallpaperTab.NEWEST -> return@filter false
+        WallpaperTab.SEARCH, WallpaperTab.COLOR -> return@filter tab == selectedTab
         WallpaperTab.WALLHAVEN -> ContentSource.WALLHAVEN
-        WallpaperTab.PEXELS -> ContentSource.PEXELS
-        WallpaperTab.PIXABAY -> ContentSource.PIXABAY
         WallpaperTab.COMMUNITY -> ContentSource.COMMUNITY
         WallpaperTab.OWN -> ContentSource.SELF_HOSTED
     }
-    when (setup.blockFor(source, build, channel)) {
-        null -> WallpaperSourceEntry(tab, needsKey = false)
-        ProviderBlock.NEEDS_KEY -> WallpaperSourceEntry(tab, needsKey = true)
-        else -> if (selected) WallpaperSourceEntry(tab, needsKey = false) else null
-    }
+    tab == selectedTab || setup.blockFor(source, build, channel) == null
 }
 
 internal data class WallpaperPagerItems(

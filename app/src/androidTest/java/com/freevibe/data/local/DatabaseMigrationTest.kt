@@ -198,7 +198,8 @@ class DatabaseMigrationTest {
             assertEquals(1, countRows(db, "favorites"))
             assertEquals(1, countRows(db, "downloads"))
             assertEquals(1, countRows(db, "search_history"))
-            assertEquals(1, countRows(db, "wallpaper_cache"))
+            // The v14 cache row is a Pexels feed page, which the move to version 21 drops.
+            assertEquals(0, countRows(db, "wallpaper_cache"))
             assertEquals(1, countRows(db, "wallpaper_history"))
             assertEquals(1, countRows(db, "wallpaper_collections"))
             assertEquals(1, countRows(db, "wallpaper_collection_items"))

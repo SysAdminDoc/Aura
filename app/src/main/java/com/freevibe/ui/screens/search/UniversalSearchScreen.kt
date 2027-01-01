@@ -74,7 +74,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.freevibe.R
 import com.freevibe.data.local.DownloadDao
-import com.freevibe.data.legal.ProviderBlock
 import com.freevibe.data.legal.ProviderBuild
 import com.freevibe.data.legal.ProviderChannel
 import com.freevibe.data.legal.ProviderMediaType
@@ -172,7 +171,6 @@ enum class UniversalProviderDisabledReason {
     NEED_QUERY,
     OFFLINE,
     PROVIDER_DISABLED,
-    NEEDS_KEY,
 }
 
 sealed interface UniversalSearchTarget {
@@ -644,7 +642,6 @@ private fun providerDisabledReasonLabel(reason: UniversalProviderDisabledReason)
     UniversalProviderDisabledReason.NEED_QUERY -> stringResource(R.string.search_provider_need_query)
     UniversalProviderDisabledReason.OFFLINE -> stringResource(R.string.search_provider_offline)
     UniversalProviderDisabledReason.PROVIDER_DISABLED -> stringResource(R.string.search_provider_disabled_reason)
-    UniversalProviderDisabledReason.NEEDS_KEY -> stringResource(R.string.search_provider_needs_key)
 }
 
 /**
@@ -794,7 +791,7 @@ internal fun buildUniversalSearchResults(
 
 /**
  * One card per media type, built from what that handoff's search really queries with the current
- * switches, keys and build. Sound search still works offline, because Aura Originals are on device.
+ * switches and build. Sound search still works offline, because Aura Originals are on device.
  */
 internal fun buildProviderActions(
     query: String,
@@ -819,7 +816,6 @@ internal fun buildProviderActions(
                 !hasQuery -> UniversalProviderDisabledReason.NEED_QUERY
                 reach.block == null -> null
                 !online && reachableOnline -> UniversalProviderDisabledReason.OFFLINE
-                reach.block == ProviderBlock.NEEDS_KEY -> UniversalProviderDisabledReason.NEEDS_KEY
                 else -> UniversalProviderDisabledReason.PROVIDER_DISABLED
             },
             sources = reach.sources,

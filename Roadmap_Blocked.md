@@ -153,6 +153,7 @@ Re-tested 2026-11-30 with the signed-in Firebase CLI: Identity Toolkit still ans
   - Effort: S
   - Blocker: requires Pexels, Pixabay, Google Cloud, and Firebase owner access.
   - Checked 2026-11-30: still needs the Pexels, Pixabay and Google Cloud dashboards. None of them has a route that works without the owner's sign-in.
+  - Note 2026-12-31: Aura no longer sends a Pexels or Pixabay key, so revoking the old ones only stops copies that v6.47.0 and older still use.
 
 ---
 

@@ -38,12 +38,12 @@ class SourceMetricsTest {
     @Test
     fun `snapshot exposes provider quota and cache policy when source is known`() {
         val m = SourceMetrics()
-        m.recordSuccess("pixabay", latencyMs = 120L)
+        m.recordSuccess("bing", latencyMs = 120L)
 
-        val s = m.snapshot("pixabay")!!
+        val s = m.snapshot("bing")!!
 
-        assertEquals(providerNetworkPoliciesBySource.getValue(ContentSource.PIXABAY), s.providerPolicy)
-        assertTrue(s.providerPolicy!!.diagnosticSummary.contains("request cache 1d"))
+        assertEquals(providerNetworkPoliciesBySource.getValue(ContentSource.BING), s.providerPolicy)
+        assertTrue(s.providerPolicy!!.diagnosticSummary.contains("request cache 4h"))
     }
 
     @Test

@@ -15,8 +15,6 @@ import com.freevibe.data.remote.lemmy.LemmyApi
 import com.freevibe.data.remote.lemmy.LemmyPost
 import com.freevibe.data.remote.lemmy.LemmyPostView
 import com.freevibe.data.remote.nasa.NasaApodApi
-import com.freevibe.data.remote.pexels.PexelsApi
-import com.freevibe.data.remote.pixabay.PixabayApi
 import com.freevibe.data.remote.toWallpaper
 import com.freevibe.data.remote.wallhaven.WallhavenApi
 import com.freevibe.data.remote.wallhaven.WallhavenWallpaper
@@ -34,7 +32,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import retrofit2.HttpException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -96,29 +93,6 @@ internal fun mergeDiscoverResults(
     )
 }
 
-internal fun keepPexelsAsDiscoverEnhancement(
-    results: List<SearchResult<Wallpaper>?>,
-): List<SearchResult<Wallpaper>> {
-    val loadedResults = results.filterNotNull()
-    val hasBaseInventory = loadedResults.any { result ->
-        result.items.any { it.source != ContentSource.PEXELS }
-    }
-    if (hasBaseInventory) return loadedResults
-
-    return loadedResults.map { result ->
-        val nonPexelsItems = result.items.filter { it.source != ContentSource.PEXELS }
-        if (nonPexelsItems.size == result.items.size) {
-            result
-        } else {
-            result.copy(
-                items = nonPexelsItems,
-                totalCount = nonPexelsItems.size,
-                hasMore = false,
-            )
-        }
-    }
-}
-
 /** A Lemmy community nobody posts to any more. */
 private class QuietCommunityException(newest: Instant?) : Exception(
     if (newest == null) "No posts" else "No posts since ${newest.toString().substringBefore('T')}",
@@ -163,15 +137,12 @@ private const val SAVED_ANSWER_TIMEOUT_MS = 500L
 private const val DISCOVER_PAGE_SIZE = 60
 private const val NEWEST_PAGE_SIZE = 30
 private val LEMMY_QUIET_AFTER: Duration = Duration.ofDays(60)
-private const val PIXABAY_MAX_BACKOFF_SECONDS = 24 * 60 * 60L
 private const val SOURCE_APOD = "nasa_apod"
 private const val SOURCE_WIKI_POTD = "wiki_potd"
 private const val SOURCE_COMMONS = "commons"
 private const val SOURCE_LEMMY = "lemmy"
 private const val SOURCE_BING = "bing"
 private const val SOURCE_DISCOVER = "discover"
-private const val SOURCE_PEXELS = "pexels"
-private const val SOURCE_PIXABAY = "pixabay"
 private const val SOURCE_WALLHAVEN = "wallhaven"
 
 /** How long the feed or search asking a source waits for it. Not set when one source is all there is to wait for. */
@@ -267,19 +238,6 @@ internal fun computeWallhavenPurity(
     }
 }
 
-internal fun pixabayRateLimitBackoffMillis(error: Throwable): Long? {
-    val response = (error as? HttpException)?.response() ?: return null
-    if (response.code() != 429) return null
-    val headers = response.headers()
-    val seconds = headers["Retry-After"]?.toLongOrNull()
-        ?: headers["X-RateLimit-Reset"]?.toLongOrNull()
-        ?: return null
-    return seconds
-        .coerceAtLeast(1L)
-        .coerceAtMost(PIXABAY_MAX_BACKOFF_SECONDS)
-        .times(1_000L)
-}
-
 @Singleton
 class WallpaperRepository @Inject constructor(
     private val wallhavenApi: WallhavenApi,
@@ -288,15 +246,10 @@ class WallpaperRepository @Inject constructor(
     private val wikimediaPotdApi: WikimediaPotdApi,
     private val commons: CommonsRepository,
     private val lemmyApi: LemmyApi,
-    private val pixabayApi: PixabayApi,
-    private val pexelsApi: PexelsApi,
     private val cacheManager: WallpaperCacheManager,
     private val prefs: PreferencesManager,
     private val sourceMetrics: SourceMetrics,
 ) {
-    @Volatile
-    private var pixabayRateLimitedUntilMs: Long = 0L
-
     private val newestLock = Mutex()
     private var newestFeed: NewestFeed? = null
 
@@ -304,14 +257,10 @@ class WallpaperRepository @Inject constructor(
     private val quietLemmyCommunities: MutableMap<String, Boolean> = ConcurrentHashMap()
 
     private suspend fun wallhavenApiKey(): String = prefs.wallhavenApiKey.first()
-    private suspend fun pixabayApiKey(): String = prefs.pixabayApiKey.first()
-    private suspend fun pexelsApiKey(): String = prefs.pexelsApiKey.first()
     private suspend fun wallhavenProviderEnabled(): Boolean = prefs.wallhavenProviderEnabled.first()
     private suspend fun bingProviderEnabled(): Boolean = prefs.bingProviderEnabled.first()
     private suspend fun wikimediaProviderEnabled(): Boolean = prefs.wikimediaProviderEnabled.first()
     private suspend fun nasaProviderEnabled(): Boolean = prefs.nasaProviderEnabled.first()
-    private suspend fun pixabayProviderEnabled(): Boolean = prefs.pixabayProviderEnabled.first()
-    private suspend fun pexelsProviderEnabled(): Boolean = prefs.pexelsProviderEnabled.first()
 
     private suspend fun wallhavenPurity(): String =
         computeWallhavenPurity(
@@ -421,8 +370,6 @@ class WallpaperRepository @Inject constructor(
             if (categories.isEmpty()) null else suspend { getCommonsPictures(cacheKey, categories, page) }
         }
         ContentSource.WALLHAVEN -> suspend { getWallhaven(query = query, page = page) }
-        ContentSource.PEXELS -> suspend { getPexels(query = query, page = page) }
-        ContentSource.PIXABAY -> suspend { getPixabay(query = query, page = page) }
         else -> null
     }
 
@@ -779,123 +726,6 @@ class WallpaperRepository @Inject constructor(
         else -> emptyList()
     }
 
-    // -- Pixabay --
-
-    suspend fun getPixabay(page: Int = 1, query: String = ""): SearchResult<Wallpaper> {
-        if (!pixabayProviderEnabled()) {
-            sourceMetrics.recordDisabled(SOURCE_PIXABAY)
-            return emptySourceResult(page)
-        }
-        val key = pixabayApiKey()
-        if (key.isBlank()) return emptySourceResult(page)
-        val cacheKey = "pixabay_${query.hashCode()}_$page"
-        val fresh = cacheManager.getCached(cacheKey, ContentSource.PIXABAY)
-        if (!fresh.isNullOrEmpty()) return cachedSourceResult(fresh, page)
-        if (System.currentTimeMillis() < pixabayRateLimitedUntilMs) {
-            val stale = cacheManager.getStaleCached(cacheKey)
-            return if (!stale.isNullOrEmpty()) cachedSourceResult(stale, page) else emptySourceResult(page)
-        }
-        return try {
-            sourceMetrics.measure(SOURCE_PIXABAY) {
-                val response = pixabayApi.searchPhotos(
-                    apiKey = key,
-                    query = query.ifBlank { "wallpaper" },
-                    page = page,
-                    editorsChoice = query.isBlank(),
-                )
-                SearchResult(
-                    items = response.hits.map { it.toWallpaper() },
-                    totalCount = response.totalHits,
-                    currentPage = page,
-                    hasMore = page * 30 < response.totalHits,
-                )
-                    .also { result ->
-                        if (result.items.isNotEmpty()) {
-                            cacheManager.cache(cacheKey, result.items)
-                        }
-                    }
-            }
-        } catch (e: Exception) {
-            e.rethrowIfCancelled()
-            pixabayRateLimitBackoffMillis(e)?.let { backoff ->
-                pixabayRateLimitedUntilMs = maxOf(pixabayRateLimitedUntilMs, System.currentTimeMillis() + backoff)
-            }
-            val stale = cacheManager.getStaleCached(cacheKey)
-            if (!stale.isNullOrEmpty()) cachedSourceResult(stale, page) else throw e
-        }
-    }
-
-    suspend fun searchPixabay(query: String, page: Int = 1) =
-        getPixabay(page = page, query = query)
-
-    // -- Pexels curated photos --
-
-    suspend fun getPexelsCurated(page: Int = 1): SearchResult<Wallpaper> {
-        if (!pexelsProviderEnabled()) {
-            sourceMetrics.recordDisabled(SOURCE_PEXELS)
-            return emptySourceResult(page)
-        }
-        val key = pexelsApiKey()
-        if (key.isBlank()) return emptySourceResult(page)
-        return withCacheFallback("pexels_curated_$page", ContentSource.PEXELS) {
-            sourceMetrics.measure(SOURCE_PEXELS) {
-                val response = pexelsApi.curatedPhotos(apiKey = key, page = page)
-                SearchResult(
-                    items = response.photos.map { photo ->
-                        Wallpaper(
-                            id = "px_${photo.id}",
-                            source = ContentSource.PEXELS,
-                            thumbnailUrl = photo.src.medium,
-                            fullUrl = photo.src.original,
-                            width = photo.width,
-                            height = photo.height,
-                            sourcePageUrl = photo.url,
-                            uploaderName = photo.photographer,
-                        )
-                    },
-                    totalCount = response.totalResults,
-                    currentPage = response.page,
-                    hasMore = response.nextPage != null,
-                )
-            }
-        }
-    }
-
-    suspend fun getPexels(page: Int = 1, query: String = ""): SearchResult<Wallpaper> {
-        if (!pexelsProviderEnabled()) {
-            sourceMetrics.recordDisabled(SOURCE_PEXELS)
-            return emptySourceResult(page)
-        }
-        val key = pexelsApiKey()
-        if (key.isBlank()) return emptySourceResult(page)
-        return withCacheFallback("pexels_${query.hashCode()}_$page", ContentSource.PEXELS) {
-            sourceMetrics.measure(SOURCE_PEXELS) {
-                val response = pexelsApi.searchPhotos(
-                    apiKey = key,
-                    query = query.ifBlank { "wallpaper" },
-                    page = page,
-                )
-                SearchResult(
-                    items = response.photos.map { photo ->
-                        Wallpaper(
-                            id = "px_${photo.id}",
-                            source = ContentSource.PEXELS,
-                            thumbnailUrl = photo.src.medium,
-                            fullUrl = photo.src.original,
-                            width = photo.width,
-                            height = photo.height,
-                            sourcePageUrl = photo.url,
-                            uploaderName = photo.photographer,
-                        )
-                    },
-                    totalCount = response.totalResults,
-                    currentPage = response.page,
-                    hasMore = response.nextPage != null,
-                )
-            }
-        }
-    }
-
     // -- Discover feed (mixed from ALL sources for diversity) --
 
     /** Return cached discover results if available (instant, no network) */
@@ -914,14 +744,9 @@ class WallpaperRepository @Inject constructor(
                 val primarySources = mutableListOf(
                     async { loadSourceSafely(failures::add) { getCommonsFeatured(page = page) } },
                     async { loadSourceSafely(failures::add) { getWallhaven(query = rotatingTheme, page = sourcePage) } },
-                    async { loadSourceSafely(failures::add) { getPixabay(query = rotatingTheme, page = sourcePage) } },
-                    async { loadSourceSafely(failures::add) { getPexelsCurated(page = sourcePage) } },
                 )
                 styleQueryForPage(userStyles, page)?.let { (styleQuery, stylePage) ->
                     primarySources.add(async { loadSourceSafely(failures::add) { getWallhaven(query = styleQuery, page = stylePage) } })
-                    // Also bias Pexels and Pixabay by style
-                    primarySources.add(async { loadSourceSafely(failures::add) { getPixabay(query = styleQuery, page = stylePage) } })
-                    primarySources.add(async { loadSourceSafely(failures::add) { getPexels(query = styleQuery, page = stylePage) } })
                 }
                 val secondarySources = listOf(
                     async { loadSourceSafely(failures::add) { getBingDaily(page = page) } },
@@ -961,7 +786,7 @@ class WallpaperRepository @Inject constructor(
                     }
                 }
                 val merged = mergeDiscoverResults(
-                    results = keepPexelsAsDiscoverEnhancement(primaryResults + secondaryResults),
+                    results = primaryResults + secondaryResults,
                     page = page,
                     maxItems = DISCOVER_PAGE_SIZE,
                 )

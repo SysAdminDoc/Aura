@@ -1,12 +1,12 @@
 package com.freevibe.data.local
 
-import com.freevibe.data.local.PixabayVideoCacheStore.CachedEntry
-import com.freevibe.data.local.PixabayVideoCacheStore.Companion.selectCacheEvictions
+import com.freevibe.data.local.VideoFeedCacheStore.CachedEntry
+import com.freevibe.data.local.VideoFeedCacheStore.Companion.selectCacheEvictions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class PixabayVideoCacheStoreTest {
+class VideoFeedCacheStoreTest {
 
     @Test
     fun `entries over the count limit are evicted oldest first`() {

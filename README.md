@@ -25,7 +25,7 @@
 
 ![Aura Screenshot](screenshot.png)
 
-Aura has no ads, credits, subscription or tracking, and you don't need an account to browse, download, edit or apply anything. Wallpapers come from Wikimedia Commons' featured pictures, Wallhaven, NASA and Lemmy, and you can turn on Bing, Pexels or Pixabay too. YouTube supplies the video wallpapers. Sounds come from YouTube and TikTok, plus 25 Aura Originals that work offline. Your own files work everywhere.
+Aura has no ads, credits, subscription or tracking, and you don't need an account to browse, download, edit or apply anything. Wallpapers come from Wikimedia Commons' featured pictures, Wallhaven, NASA and Lemmy, and you can turn on Bing too. YouTube supplies the video wallpapers. Sounds come from YouTube and TikTok, plus 25 Aura Originals that work offline. Your own files work everywhere.
 
 What you download stays on your phone. If a file moves or disappears, its library entry stays put and you can relink it. Backups carry your library without copying private file paths or the media itself.
 
@@ -52,7 +52,7 @@ FOSS builds leave out the Stability AI generator and the Firebase community feat
 
 ## Getting started
 
-Aura has 5 bottom nav tabs: Wallpapers, Videos, Sounds, Library, Settings. Browsing works right away. Pexels and Pixabay need your own API keys, which go in Settings.
+Aura has 5 bottom nav tabs: Wallpapers, Videos, Sounds, Library, Settings. Browsing works right away, with no keys to add.
 
 YouTube works without an account. If your network gets asked for proof-of-origin tokens, point Settings > Sounds > YouTube PO token provider at a self-hosted [bgutil provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider). Aura sends it nothing until you set that URL. **Update yt-dlp** in Settings downloads a newer extractor while the app runs, and it asks first because that skips an app store's review.
 
@@ -62,9 +62,9 @@ The [privacy policy](https://github.com/SysAdminDoc/Aura/blob/main/docs/privacy/
 
 | Feature | What it does |
 |---------|--------------|
-| **Wallpapers** | Wikimedia Commons' featured pictures and Wallhaven, plus NASA's picture of the day, Lemmy communities and optional Pexels, Pixabay and Bing results. Discover chips cover For You, AMOLED, 4K+, Portrait and Icon Safe. |
+| **Wallpapers** | Wikimedia Commons' featured pictures and Wallhaven, plus NASA's picture of the day, Lemmy communities and optional Bing results. Discover chips cover For You, AMOLED, 4K+, Portrait and Icon Safe. |
 | **Style learning** | What you apply, favorite and hide tunes Discover on your phone only. Settings can reset it. |
-| **Video wallpapers** | Clips from YouTube, with Pexels and Pixabay as optional extras. Import your own videos and GIFs, trim the loop and crop landscape to portrait, or line up to 12 clips as a playlist. |
+| **Video wallpapers** | Clips from YouTube. Import your own videos and GIFs, trim the loop and crop landscape to portrait, or line up to 12 clips as a playlist. |
 | **Fit Canvas** | Keeps the whole image, video or GIF over black, a color you pick, a palette color or a blurred edge. [How it behaves](docs/fit-canvas.md). |
 | **Live wallpapers** | Parallax depth, weather effects, AGSL shaders and touch ripples. A battery dashboard shows the real frame rate and caps it when power runs low. |
 | **Wallpaper editor** | Brightness, contrast, saturation, blur, depth portraits, text and stickers, with 9:16, 16:9 and 1:1 crop presets. |
@@ -96,8 +96,8 @@ A third action, `com.freevibe.action.AUTOMATION`, can pick a wallpaper from one 
 | [TikTok](https://www.tiktok.com) | Sounds. Ringtone clips from TikTok ringtone creators, saved as sound only, leading the Ringtones tab in GitHub and Obtainium builds. | Active | No key; Full + FOSS; GitHub/Obtainium |
 | [Wallhaven](https://wallhaven.cc) | Wallpapers. HD and 4K wallpaper browsing and search with an optional key for account-level access. | Active | Optional key; Full + FOSS; GitHub/Obtainium + Play |
 | [Aura Originals](https://github.com/SysAdminDoc/Aura/blob/main/docs/aura-originals-license.md) | Sounds. Twenty-five offline ringtones, notification sounds, and alarms included with Aura. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
-| [Pexels](https://pexels.com) | Wallpapers, Videos. Photo and video browsing after the user adds a Pexels API key. | Active | User key required; Full + FOSS; GitHub/Obtainium + Play |
-| [Pixabay](https://pixabay.com) | Wallpapers, Videos. Photo and video browsing after the user adds a Pixabay API key. | Active | User key required; Full + FOSS; GitHub/Obtainium + Play |
+| [Pexels](https://pexels.com) | Wallpapers, Videos. Legacy attribution only for photos and videos saved before Aura stopped reading Pexels. They still open and apply. | Legacy attribution only | Saved items only; Full + FOSS; GitHub/Obtainium + Play |
+| [Pixabay](https://pixabay.com) | Wallpapers, Videos. Legacy attribution only for photos and videos saved before Aura stopped reading Pixabay. They still open and apply. | Legacy attribution only | Saved items only; Full + FOSS; GitHub/Obtainium + Play |
 | [Bing Image of the Day](https://www.bing.com) | Wallpapers. Bing's daily image with its source and copyright details. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [Wikimedia Commons](https://commons.wikimedia.org) | Wallpapers. Featured pictures and the Picture of the Day, with author and license. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |
 | [NASA APOD](https://apod.nasa.gov) | Wallpapers. Astronomy Picture of the Day and historical picks with photographer credit. | Active | No key; Full + FOSS; GitHub/Obtainium + Play |

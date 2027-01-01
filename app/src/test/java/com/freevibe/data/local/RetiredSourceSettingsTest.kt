@@ -11,7 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RetiredRedditSettingsTest {
+class RetiredSourceSettingsTest {
 
     private val everydaySource = stringPreferencesKey("auto_wp_source")
     private val schedulerSources = listOf("scheduler_source", "scheduler_day_source", "scheduler_night_source")
@@ -34,8 +34,8 @@ class RetiredRedditSettingsTest {
             this[schedulerSources[2]] = "reddit"
         }
 
-        assertTrue(RetiredRedditSettings.shouldMigrate(stored))
-        val kept = RetiredRedditSettings.migrate(stored)
+        assertTrue(RetiredSourceSettings.shouldMigrate(stored))
+        val kept = RetiredSourceSettings.migrate(stored)
 
         assertEquals(
             preferencesOf(
@@ -47,12 +47,39 @@ class RetiredRedditSettingsTest {
             ),
             kept,
         )
-        assertFalse("it runs once", RetiredRedditSettings.shouldMigrate(kept))
+        assertFalse("it runs once", RetiredSourceSettings.shouldMigrate(kept))
     }
 
     @Test
-    fun `settings with nothing from Reddit are left alone`() = runTest {
-        assertFalse(RetiredRedditSettings.shouldMigrate(preferencesOf()))
-        assertFalse(RetiredRedditSettings.shouldMigrate(preferencesOf(everydaySource to "wallhaven", wallhaven to true)))
+    fun `Pexels and Pixabay switches go and a rotation set to either moves to Popular`() = runTest {
+        val stored = mutablePreferencesOf(
+            booleanPreferencesKey("pexels_provider_enabled") to true,
+            booleanPreferencesKey("pixabay_provider_enabled") to true,
+            everydaySource to "pixabay",
+            wallhaven to true,
+        ).apply {
+            this[schedulerSources[0]] = "pexels"
+            this[schedulerSources[1]] = "bing"
+        }
+
+        assertTrue(RetiredSourceSettings.shouldMigrate(stored))
+        val kept = RetiredSourceSettings.migrate(stored)
+
+        assertEquals(
+            preferencesOf(
+                everydaySource to "discover",
+                schedulerSources[0] to "discover",
+                schedulerSources[1] to "bing",
+                wallhaven to true,
+            ),
+            kept,
+        )
+        assertFalse("it runs once", RetiredSourceSettings.shouldMigrate(kept))
+    }
+
+    @Test
+    fun `settings with nothing from a retired source are left alone`() = runTest {
+        assertFalse(RetiredSourceSettings.shouldMigrate(preferencesOf()))
+        assertFalse(RetiredSourceSettings.shouldMigrate(preferencesOf(everydaySource to "wallhaven", wallhaven to true)))
     }
 }

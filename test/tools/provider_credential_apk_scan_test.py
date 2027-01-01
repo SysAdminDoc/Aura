@@ -26,7 +26,7 @@ class ProviderCredentialApkScanTest(unittest.TestCase):
             root = Path(tmpdir)
             local_properties = root / "local.properties"
             apk = root / "release.apk"
-            write(local_properties, "pexels.api.key=\npixabay.api.key=\n")
+            write(local_properties, "stability.ai.key=\n")
             write_apk(apk, {"classes.dex": b"no provider credentials"})
 
             result = scan_release_apks(local_properties, [apk])
@@ -53,14 +53,14 @@ class ProviderCredentialApkScanTest(unittest.TestCase):
             root = Path(tmpdir)
             local_properties = root / "local.properties"
             apk = root / "release.apk"
-            write(local_properties, "pexels.api.key=sentinel-provider-key\n")
+            write(local_properties, "stability.ai.key=sentinel-provider-key\n")
             write_apk(apk, {"classes.dex": b"BuildConfig sentinel-provider-key"})
 
             with self.assertRaises(ProviderCredentialApkScanError) as context:
                 scan_release_apks(local_properties, [apk])
 
             message = str(context.exception)
-            self.assertIn("pexels.api.key", message)
+            self.assertIn("stability.ai.key", message)
             self.assertIn("classes.dex", message)
             self.assertNotIn("sentinel-provider-key", message)
 
@@ -70,14 +70,14 @@ class ProviderCredentialApkScanTest(unittest.TestCase):
             local_properties = root / "local.properties"
             universal = root / "universal.apk"
             arm64 = root / "arm64.apk"
-            write(local_properties, "pixabay.api.key=sentinel-provider-key\n")
+            write(local_properties, "stability.ai.key=sentinel-provider-key\n")
             write_apk(universal, {"classes.dex": b"clean"})
             write_apk(arm64, {"classes2.dex": b"sentinel-provider-key"})
 
             with self.assertRaises(ProviderCredentialApkScanError) as context:
                 scan_release_apks(local_properties, [universal, arm64])
 
-            self.assertIn("pixabay.api.key", str(context.exception))
+            self.assertIn("stability.ai.key", str(context.exception))
             self.assertIn("arm64.apk!classes2.dex", str(context.exception))
 
     def test_rejects_missing_apk(self) -> None:

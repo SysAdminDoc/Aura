@@ -18,14 +18,11 @@ class WallpapersScreenSectionsTest {
 
     @Test
     fun `Newest shows only with a source that can fill it`() {
-        val searchable = listOf(ContentSource.WIKIMEDIA, ContentSource.WALLHAVEN, ContentSource.PEXELS, ContentSource.PIXABAY)
-        val keyed = setOf(ContentSource.PEXELS, ContentSource.PIXABAY)
-        fun only(source: ContentSource?) = ProviderSetup(searchable.associateWith { it == source }, keyed)
+        val searchable = listOf(ContentSource.WIKIMEDIA, ContentSource.WALLHAVEN)
+        fun only(source: ContentSource?) = ProviderSetup(searchable.associateWith { it == source })
         fun newest(setup: ProviderSetup) = newestReachable(setup, ProviderBuild.FULL, ProviderChannel.GITHUB)
 
         assertFalse(newest(only(null)))
-        assertFalse("Newest never asks Pexels", newest(only(ContentSource.PEXELS)))
-        assertFalse("Newest never asks Pixabay", newest(only(ContentSource.PIXABAY)))
 
         for (source in listOf(ContentSource.WIKIMEDIA, ContentSource.WALLHAVEN)) {
             val setup = only(source)
@@ -37,40 +34,29 @@ class WallpapersScreenSectionsTest {
     }
 
     @Test
-    fun `source menu follows switches and keys and keeps the selected tab`() {
+    fun `source menu follows switches and keeps the selected tab`() {
         val setup = ProviderSetup(
             enabled = mapOf(
                 ContentSource.WALLHAVEN to true,
-                ContentSource.PEXELS to true,
-                ContentSource.PIXABAY to false,
                 ContentSource.COMMUNITY to true,
             ),
-            keyed = emptySet(),
         )
-        fun menu(selected: WallpaperTab, build: ProviderBuild = ProviderBuild.FULL) =
-            wallpaperSourceMenu(selected, setup, build, ProviderChannel.GITHUB)
+        fun menu(selected: WallpaperTab, build: ProviderBuild = ProviderBuild.FULL, from: ProviderSetup = setup) =
+            wallpaperSourceMenu(selected, from, build, ProviderChannel.GITHUB)
 
         assertEquals(
-            listOf(
-                WallpaperSourceEntry(WallpaperTab.DISCOVER, needsKey = false),
-                WallpaperSourceEntry(WallpaperTab.WALLHAVEN, needsKey = false),
-                WallpaperSourceEntry(WallpaperTab.PEXELS, needsKey = true),
-                WallpaperSourceEntry(WallpaperTab.COMMUNITY, needsKey = false),
-            ),
+            listOf(WallpaperTab.DISCOVER, WallpaperTab.WALLHAVEN, WallpaperTab.COMMUNITY),
             menu(WallpaperTab.DISCOVER),
         )
-        assertTrue("a source that's off stays listed while it's the open tab", WallpaperTab.PIXABAY in menu(WallpaperTab.PIXABAY).map { it.tab })
-        assertTrue(WallpaperTab.SEARCH in menu(WallpaperTab.SEARCH).map { it.tab })
-        assertFalse("FOSS has no community feed", WallpaperTab.COMMUNITY in menu(WallpaperTab.DISCOVER, ProviderBuild.FOSS).map { it.tab })
-        assertEquals(
-            false,
-            wallpaperSourceMenu(WallpaperTab.DISCOVER, setup.copy(keyed = setOf(ContentSource.PEXELS)), ProviderBuild.FULL, ProviderChannel.GITHUB)
-                .single { it.tab == WallpaperTab.PEXELS }.needsKey,
-        )
+        val wallhavenOff = setup.copy(enabled = setup.enabled + (ContentSource.WALLHAVEN to false))
+        assertFalse(WallpaperTab.WALLHAVEN in menu(WallpaperTab.DISCOVER, from = wallhavenOff))
+        assertTrue("a source that's off stays listed while it's the open tab", WallpaperTab.WALLHAVEN in menu(WallpaperTab.WALLHAVEN, from = wallhavenOff))
+        assertTrue(WallpaperTab.SEARCH in menu(WallpaperTab.SEARCH))
+        assertFalse("FOSS has no community feed", WallpaperTab.COMMUNITY in menu(WallpaperTab.DISCOVER, ProviderBuild.FOSS))
         val withOwn = setup.copy(enabled = setup.enabled + (ContentSource.SELF_HOSTED to true))
         assertTrue(
             "the user's own sources are listed once one is added",
-            WallpaperTab.OWN in wallpaperSourceMenu(WallpaperTab.DISCOVER, withOwn, ProviderBuild.FOSS, ProviderChannel.GITHUB).map { it.tab },
+            WallpaperTab.OWN in menu(WallpaperTab.DISCOVER, ProviderBuild.FOSS, withOwn),
         )
     }
 

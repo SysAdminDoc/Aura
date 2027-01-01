@@ -52,6 +52,26 @@ class ProviderAvailabilityInterceptorTest {
     }
 
     @Test
+    fun `the Pexels API is refused, and what people saved from Pexels and Pixabay still loads`() {
+        listOf("api.pexels.com", "www.pexels.com").forEach { host ->
+            val chain = mockk<Interceptor.Chain>()
+            every { chain.request() } returns request(host)
+
+            assertThrows(host, IOException::class.java) { ProviderAvailabilityInterceptor().intercept(chain) }
+            verify(exactly = 0) { chain.proceed(any()) }
+        }
+        // Pixabay serves saved pictures from pixabay.com itself, so its host stays open for them.
+        listOf("images.pexels.com", "videos.pexels.com", "pixabay.com", "cdn.pixabay.com").forEach { host ->
+            val chain = mockk<Interceptor.Chain>()
+            val request = request(host)
+            every { chain.request() } returns request
+            every { chain.proceed(request) } returns response(request)
+
+            assertEquals(host, 200, ProviderAvailabilityInterceptor().intercept(chain).code)
+        }
+    }
+
+    @Test
     fun `artifact-excluded active provider is blocked`() {
         val chain = mockk<Interceptor.Chain>()
         val request = request("www.youtube.com")

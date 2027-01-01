@@ -17,13 +17,10 @@ class UniversalSearchIndexTest {
         val setup = ProviderSetup(
             enabled = mapOf(
                 ContentSource.WALLHAVEN to false,
-                ContentSource.PEXELS to true,
-                ContentSource.PIXABAY to true,
                 ContentSource.WIKIMEDIA to true,
                 ContentSource.YOUTUBE to true,
                 ContentSource.COMMUNITY to true,
             ),
-            keyed = emptySet(),
         )
         fun cards(online: Boolean) =
             buildProviderActions("neon", online, setup, ProviderBuild.FULL, ProviderChannel.GITHUB).associateBy { it.section }
@@ -32,7 +29,7 @@ class UniversalSearchIndexTest {
         assertEquals("Wikimedia Commons answers without a key", listOf(ContentSource.WIKIMEDIA), online.getValue(UniversalProviderSection.WALLPAPERS).sources)
         assertEquals(null, online.getValue(UniversalProviderSection.WALLPAPERS).disabledReason)
         assertEquals(
-            UniversalProviderDisabledReason.NEEDS_KEY,
+            UniversalProviderDisabledReason.PROVIDER_DISABLED,
             buildProviderActions(
                 "neon",
                 true,

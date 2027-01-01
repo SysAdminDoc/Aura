@@ -103,8 +103,6 @@ internal class SettingsMediaDelegate(
     val videoFpsOverlayEnabled = prefs.videoFpsOverlayEnabled.stateIn(scope, sharing, false)
     val videoAutoBatterySaver = prefs.videoAutoBatterySaver.stateIn(scope, sharing, true)
     val wallhavenApiKey = prefs.wallhavenApiKey.stateIn(scope, sharing, "")
-    val pexelsApiKey = prefs.pexelsApiKey.stateIn(scope, sharing, "")
-    val pixabayApiKey = prefs.pixabayApiKey.stateIn(scope, sharing, "")
     val generatedWallpaperProviderKey = prefs.generatedWallpaperProviderKey.stateIn(scope, sharing, "")
     val providerCredentialStorageUnavailable = prefs.providerCredentialStorageUnavailable
     val providerCredentialReentryRequired = prefs.providerCredentialReentryRequired
@@ -119,8 +117,6 @@ internal class SettingsMediaDelegate(
     val wikimediaProviderEnabled = prefs.wikimediaProviderEnabled.stateIn(scope, sharing, true)
     val nasaProviderEnabled = prefs.nasaProviderEnabled.stateIn(scope, sharing, true)
     val bingProviderEnabled = prefs.bingProviderEnabled.stateIn(scope, sharing, true)
-    val pexelsProviderEnabled = prefs.pexelsProviderEnabled.stateIn(scope, sharing, true)
-    val pixabayProviderEnabled = prefs.pixabayProviderEnabled.stateIn(scope, sharing, true)
     val providerSetup = prefs.providerSetup.stateIn(scope, sharing, ProviderSetup())
 
     fun setYtRingtonesQuery(query: String) = scope.launch { prefs.setYtSoundQueryRingtones(query) }
@@ -217,8 +213,6 @@ internal class SettingsMediaDelegate(
     fun setUserStyles(styles: String) = scope.launch { prefs.setUserStyles(styles) }
     fun resetWallpaperStyleLearning() = scope.launch { prefs.clearWallpaperStyleLearning() }
     fun setWallhavenKey(key: String) = scope.launch { prefs.setWallhavenKey(key) }
-    fun setPexelsKey(key: String) = scope.launch { prefs.setPexelsKey(key) }
-    fun setPixabayKey(key: String) = scope.launch { prefs.setPixabayKey(key) }
     fun setGeneratedWallpaperProviderKey(key: String) =
         scope.launch { prefs.setGeneratedWallpaperProviderKey(key) }
     fun retryProviderCredentials() = prefs.retryProviderCredentials()
@@ -226,8 +220,6 @@ internal class SettingsMediaDelegate(
     fun setWikimediaProviderEnabled(enabled: Boolean) = scope.launch { prefs.setWikimediaProviderEnabled(enabled) }
     fun setNasaProviderEnabled(enabled: Boolean) = scope.launch { prefs.setNasaProviderEnabled(enabled) }
     fun setBingProviderEnabled(enabled: Boolean) = scope.launch { prefs.setBingProviderEnabled(enabled) }
-    fun setPexelsProviderEnabled(enabled: Boolean) = scope.launch { prefs.setPexelsProviderEnabled(enabled) }
-    fun setPixabayProviderEnabled(enabled: Boolean) = scope.launch { prefs.setPixabayProviderEnabled(enabled) }
     fun setVideoFpsLimit(fps: Int) = scope.launch { prefs.setVideoFpsLimit(fps) }
     fun setVideoPlaybackSpeed(speed: Float) = scope.launch { prefs.setVideoPlaybackSpeed(speed) }
     fun setVideoFpsOverlayEnabled(enabled: Boolean) = scope.launch { prefs.setVideoFpsOverlayEnabled(enabled) }

@@ -19,7 +19,6 @@ import com.freevibe.data.model.toVideoWallpaperItem
 import com.freevibe.data.model.videoActionMessage
 import com.freevibe.data.model.videoFavoriteIdentity
 import com.freevibe.data.model.videoFavoriteStream
-import com.freevibe.data.remote.pexels.PexelsApi
 import com.freevibe.data.repository.CommunityReportRepository
 import com.freevibe.data.repository.FavoritesRepository
 import com.freevibe.data.repository.HiddenItemLabel
@@ -62,8 +61,6 @@ import kotlinx.coroutines.withContext
 class VideoWallpapersViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val youtubeRepo: YouTubeRepository,
-    private val pexelsApi: PexelsApi,
-    private val pixabayApi: com.freevibe.data.remote.pixabay.PixabayApi,
     private val prefs: PreferencesManager,
     private val videoRemote: VideoRemoteRepository,
     private val videoWallpaperStorage: VideoWallpaperStorage,
@@ -138,12 +135,9 @@ class VideoWallpapersViewModel @Inject constructor(
     private val feed = VideoFeedActions(
         context = context,
         youtubeRepo = youtubeRepo,
-        pexelsApi = pexelsApi,
-        pixabayApi = pixabayApi,
         prefs = prefs,
         sourceMetrics = sourceMetrics,
         state = _state,
-        resolvedIds = _resolvedIds,
         streamUrls = streamUrls,
         ensureStreamResolved = ::ensureStreamResolved,
         rememberStreamUrl = ::rememberStreamUrl,
@@ -183,8 +177,6 @@ class VideoWallpapersViewModel @Inject constructor(
                 isRefreshing = true,
                 error = null,
                 degradedSources = emptyList(),
-                pexelsPage = 1,
-                pixabayPage = 1,
                 ytQueryIndex = 0,
                 emptyLoadCount = 0,
             )
@@ -203,10 +195,6 @@ class VideoWallpapersViewModel @Inject constructor(
                 items = emptyList(),
                 error = null,
                 degradedSources = emptyList(),
-                pexelsPage = 1,
-                // pixabayPage too: a stale high page against a new filter/query makes
-                // Pixabay return HTTP 400 (page out of range) until pull-to-refresh.
-                pixabayPage = 1,
                 ytQueryIndex = 0,
                 emptyLoadCount = 0,
             )
@@ -235,8 +223,6 @@ class VideoWallpapersViewModel @Inject constructor(
                 items = emptyList(),
                 error = null,
                 degradedSources = emptyList(),
-                pexelsPage = 1,
-                pixabayPage = 1,
                 ytQueryIndex = 0,
                 emptyLoadCount = 0,
             )

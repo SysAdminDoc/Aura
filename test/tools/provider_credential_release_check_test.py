@@ -27,14 +27,15 @@ class ProviderCredentialReleaseCheckTest(unittest.TestCase):
         )
 
         self.assertEqual("ok", result["status"])
-        self.assertEqual(3, len(result["buildConfigProviderKeys"]))
+        self.assertEqual(1, len(result["buildConfigProviderKeys"]))
         self.assertEqual([], result["releaseWorkflowBlankProviderKeys"])
         self.assertEqual("local-only release; no workflow", result["releaseWorkflow"])
 
     def test_allows_nonblank_local_provider_keys_for_debug_builds(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             local_properties = Path(tmpdir) / "local.properties"
-            write(local_properties, "pexels.api.key=sentinel-provider-key\npixabay.api.key=\n")
+            # A retired Pexels line left in an old local.properties isn't a provider key any more.
+            write(local_properties, "pexels.api.key=old-value\nstability.ai.key=sentinel-provider-key\n")
 
             result = validate_provider_credentials(
                 REPO_ROOT / "app" / "build.gradle.kts",
@@ -44,7 +45,7 @@ class ProviderCredentialReleaseCheckTest(unittest.TestCase):
 
             self.assertEqual("ok", result["status"])
             self.assertEqual("debugOnly", result["localProperties"]["status"])
-            self.assertEqual(["pexels.api.key"], result["localProperties"]["nonblankProviderKeys"])
+            self.assertEqual(["stability.ai.key"], result["localProperties"]["nonblankProviderKeys"])
 
     def test_allows_nonblank_local_provider_keys_with_explicit_override_warning(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -70,32 +71,12 @@ class ProviderCredentialReleaseCheckTest(unittest.TestCase):
             write(app_gradle, (REPO_ROOT / "app" / "build.gradle.kts").read_text(encoding="utf-8"))
             workflow_text = "\n".join(
                 f"            printf '{key}=\\n'"
-                for key in (
-                    "pixabay.api.key",
-                    "stability.ai.key",
-                )
+                for key in ("pixabay.api.key",)
             )
             write(release_workflow, workflow_text)
 
             with self.assertRaises(ProviderCredentialReleaseError):
                 validate_provider_credentials(app_gradle, release_workflow, None)
-
-    def test_rejects_release_build_that_inherits_local_provider_key(self) -> None:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo = Path(tmpdir)
-            app_gradle = repo / "app" / "build.gradle.kts"
-            release_workflow = repo / ".github" / "workflows" / "release.yml"
-            gradle_text = (REPO_ROOT / "app" / "build.gradle.kts").read_text(encoding="utf-8")
-            write(
-                app_gradle,
-                gradle_text.replace(
-                    'buildConfigField("String", "PEXELS_API_KEY", "\\"\\"")',
-                    'buildConfigField("String", "PEXELS_API_KEY", "\\"${localProps.getProperty(\\"pexels.api.key\\", \\"\\")}\\"")',
-                    1,
-                ),
-            )
-            with self.assertRaises(ProviderCredentialReleaseError):
-                validate_provider_credentials(app_gradle, None, None)
 
     def test_rejects_missing_full_release_stability_override(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

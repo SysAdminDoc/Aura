@@ -11,29 +11,17 @@ class ProviderSearchReachTest {
     private val full = ProviderBuild.FULL
     private val github = ProviderChannel.GITHUB
 
-    private fun setup(
-        on: Set<ContentSource> = emptySet(),
-        keyed: Set<ContentSource> = emptySet(),
-    ) = ProviderSetup(
+    private fun setup(on: Set<ContentSource> = emptySet()) = ProviderSetup(
         enabled = SWITCHED.associateWith { it in on },
-        keyed = keyed,
     )
 
     @Test
     fun `search sources follow the registry plus each feed's local filter`() {
         assertEquals(
-            setOf(
-                ContentSource.WIKIMEDIA,
-                ContentSource.WALLHAVEN,
-                ContentSource.PEXELS,
-                ContentSource.PIXABAY,
-            ),
+            setOf(ContentSource.WIKIMEDIA, ContentSource.WALLHAVEN),
             searchSourcesFor(ProviderMediaType.WALLPAPER, full, github).toSet(),
         )
-        assertEquals(
-            setOf(ContentSource.YOUTUBE, ContentSource.PEXELS, ContentSource.PIXABAY),
-            searchSourcesFor(ProviderMediaType.VIDEO, full, github).toSet(),
-        )
+        assertEquals(listOf(ContentSource.YOUTUBE), searchSourcesFor(ProviderMediaType.VIDEO, full, github))
         assertEquals(listOf(ContentSource.BUNDLED, ContentSource.YOUTUBE), searchSourcesFor(ProviderMediaType.SOUND, full, github))
         assertTrue(
             "YouTube isn't in Play builds",
@@ -42,34 +30,36 @@ class ProviderSearchReachTest {
     }
 
     @Test
-    fun `a required key blocks a switched-on provider until it's saved`() {
-        assertEquals(ProviderBlock.NEEDS_KEY, setup(on = setOf(ContentSource.PIXABAY)).blockFor(ContentSource.PIXABAY, full, github))
-        assertNull(setup(on = setOf(ContentSource.PIXABAY), keyed = setOf(ContentSource.PIXABAY)).blockFor(ContentSource.PIXABAY, full, github))
-        assertNull("Wallhaven's key is optional", setup(on = setOf(ContentSource.WALLHAVEN)).blockFor(ContentSource.WALLHAVEN, full, github))
+    fun `a switch or the build blocks a provider, and a retired one stays out even when switched on`() {
+        assertNull(setup(on = setOf(ContentSource.WALLHAVEN)).blockFor(ContentSource.WALLHAVEN, full, github))
         assertEquals(ProviderBlock.TURNED_OFF, setup().blockFor(ContentSource.WALLHAVEN, full, github))
         assertEquals(ProviderBlock.NOT_IN_BUILD, setup(on = SWITCHED).blockFor(ContentSource.COMMUNITY, ProviderBuild.FOSS, github))
+        for (retired in listOf(ContentSource.PEXELS, ContentSource.PIXABAY)) {
+            val switchedOn = ProviderSetup(enabled = mapOf(retired to true))
+            for (build in ProviderBuild.entries) for (channel in ProviderChannel.entries) {
+                assertEquals("$retired in $build/$channel", ProviderBlock.NOT_IN_BUILD, switchedOn.blockFor(retired, build, channel))
+            }
+        }
     }
 
     @Test
-    fun `wallpaper search reaches only usable providers and names the missing key`() {
-        val keyless = setup(on = setOf(ContentSource.PIXABAY)).searchReach(ProviderMediaType.WALLPAPER, true, full, github)
-        assertEquals(ProviderBlock.NEEDS_KEY, keyless.block)
-        assertEquals(emptyList<ContentSource>(), keyless.sources)
+    fun `wallpaper search reaches only usable providers`() {
+        val nothingOn = setup().searchReach(ProviderMediaType.WALLPAPER, true, full, github)
+        assertEquals(ProviderBlock.TURNED_OFF, nothingOn.block)
+        assertEquals(emptyList<ContentSource>(), nothingOn.sources)
 
-        val mixed = setup(on = setOf(ContentSource.WALLHAVEN, ContentSource.PIXABAY)).searchReach(ProviderMediaType.WALLPAPER, true, full, github)
-        assertEquals(listOf(ContentSource.WALLHAVEN), mixed.sources)
-        assertNull(mixed.block)
+        val wallhaven = setup(on = setOf(ContentSource.WALLHAVEN)).searchReach(ProviderMediaType.WALLPAPER, true, full, github)
+        assertEquals(listOf(ContentSource.WALLHAVEN), wallhaven.sources)
+        assertNull(wallhaven.block)
     }
 
     @Test
-    fun `Pexels alone can't carry the video feed`() {
-        val pexelsOnly = setup(on = setOf(ContentSource.PEXELS), keyed = setOf(ContentSource.PEXELS))
-            .searchReach(ProviderMediaType.VIDEO, true, full, github)
-        assertEquals(ProviderBlock.TURNED_OFF, pexelsOnly.block)
+    fun `the video feed has nothing to search once YouTube is off`() {
+        val youtubeOff = setup().searchReach(ProviderMediaType.VIDEO, true, full, github)
+        assertEquals(ProviderBlock.TURNED_OFF, youtubeOff.block)
 
-        val withYouTube = setup(on = setOf(ContentSource.PEXELS, ContentSource.YOUTUBE), keyed = setOf(ContentSource.PEXELS))
-            .searchReach(ProviderMediaType.VIDEO, true, full, github)
-        assertEquals(setOf(ContentSource.YOUTUBE, ContentSource.PEXELS), withYouTube.sources.toSet())
+        val withYouTube = setup(on = setOf(ContentSource.YOUTUBE)).searchReach(ProviderMediaType.VIDEO, true, full, github)
+        assertEquals(listOf(ContentSource.YOUTUBE), withYouTube.sources)
     }
 
     @Test
@@ -83,9 +73,8 @@ class ProviderSearchReachTest {
     }
 
     @Test
-    fun `every build and channel reaches only sources it ships, switched on and keyed`() {
-        val everything = setup(on = SWITCHED, keyed = ContentSource.entries.toSet())
-        val keyless = setup(on = SWITCHED)
+    fun `every build and channel reaches only sources it ships and has switched on`() {
+        val everything = setup(on = SWITCHED)
         for (build in ProviderBuild.entries) for (channel in ProviderChannel.entries) for (type in ProviderMediaType.entries) {
             val cell = "$build/$channel/$type"
             val candidates = searchSourcesFor(type, build, channel)
@@ -94,15 +83,7 @@ class ProviderSearchReachTest {
                 assertTrue("$cell: $source isn't a search source", source in candidates)
                 assertNull("$cell: $source", everything.blockFor(source, build, channel))
             }
-            val usable = candidates.filter { everything.blockFor(it, build, channel) == null }
-            // A feed that's left with only enhancement sources reaches nothing at all.
-            assertEquals(cell, if (all.block == null) usable else emptyList(), all.sources)
-            keyless.searchReach(type, true, build, channel).sources.forEach { source ->
-                assertTrue(
-                    "$cell: $source needs a key",
-                    providerCapability(source).configuration != ProviderConfiguration.REQUIRED_KEY,
-                )
-            }
+            assertEquals(cell, candidates.filter { everything.blockFor(it, build, channel) == null }, all.sources)
             setup().searchReach(type, true, build, channel).sources.forEach { source ->
                 assertTrue("$cell: $source has a switch that's off", source !in SWITCHED)
             }
@@ -122,8 +103,6 @@ class ProviderSearchReachTest {
             ContentSource.BING,
             ContentSource.YOUTUBE,
             ContentSource.COMMUNITY,
-            ContentSource.PEXELS,
-            ContentSource.PIXABAY,
         )
     }
 }

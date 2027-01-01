@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -318,10 +319,12 @@ def validate_policy(repo_root: Path, policy: dict[str, Any]) -> dict[str, Any]:
             encrypted_count += 1
             if not preference_key:
                 raise ProviderCredentialStorageError(f"{credential_id} encrypted rows require legacy preferenceKey")
-            if f'stringPreferencesKey("{preference_key}")' not in preferences_manager_text:
-                raise ProviderCredentialStorageError(f"PreferencesManager missing legacy key {preference_key}")
-            if provider_credential_source_marker(preference_key) not in preferences_manager_text:
-                raise ProviderCredentialStorageError(f"PreferencesManager missing encrypted mapping for {preference_key}")
+            # A retired key is named only on the retirement list, so the upgrade can delete it.
+            if settings_exposure != "legacyHidden":
+                if f'stringPreferencesKey("{preference_key}")' not in preferences_manager_text:
+                    raise ProviderCredentialStorageError(f"PreferencesManager missing legacy key {preference_key}")
+                if provider_credential_source_marker(preference_key) not in preferences_manager_text:
+                    raise ProviderCredentialStorageError(f"PreferencesManager missing encrypted mapping for {preference_key}")
             if settings_label and settings_label not in settings_screen_text:
                 raise ProviderCredentialStorageError(f"Settings screen missing label for {credential_id}")
             if not settings_label and settings_exposure != "legacyHidden":
@@ -335,8 +338,10 @@ def validate_policy(repo_root: Path, policy: dict[str, Any]) -> dict[str, Any]:
             if settings_exposure == "legacyHidden":
                 validate_legacy_hidden_retirement(
                     credential_id=credential_id,
+                    preference_key=preference_key,
                     preferences_manager_text=preferences_manager_text,
                     application_text=application_text,
+                    store_text=read_text(repo_root, "app/src/main/java/com/freevibe/data/local/ProviderCredentialStore.kt"),
                 )
         elif preference_key:
             raise ProviderCredentialStorageError(f"{credential_id} buildConfigOnly rows must not set preferenceKey")
@@ -407,19 +412,28 @@ def provider_credential_source_marker(preference_key: str) -> str:
 def validate_legacy_hidden_retirement(
     *,
     credential_id: str,
+    preference_key: str,
     preferences_manager_text: str,
     application_text: str,
+    store_text: str,
 ) -> None:
+    # Every retired key goes through one loop: the encrypted copy and the old plain-text DataStore copy.
     required_preferences_markers = (
         "suspend fun retireLegacyProviderCredentials()",
-        "providerCredentialStore.clear(ProviderCredentialKey.FREESOUND)",
-        "dataStore.edit { it.remove(Keys.FREESOUND_KEY) }",
+        "RETIRED_CREDENTIALS.forEach",
+        "providerCredentialStore.clear(key)",
+        "stored.remove(stringPreferencesKey(it.storageKey))",
     )
     for marker in required_preferences_markers:
         if marker not in preferences_manager_text:
             raise ProviderCredentialStorageError(
                 f"{credential_id} legacyHidden credential is missing retirement cleanup: {marker}"
             )
+    if f'ProviderCredentialKey("{preference_key}")' not in store_text:
+        raise ProviderCredentialStorageError(f"{credential_id} has no ProviderCredentialKey for {preference_key}")
+    retired_list = re.search(r"val RETIRED_CREDENTIALS\s*=\s*listOf\(([^)]*)\)", store_text)
+    if retired_list is None or provider_credential_source_marker(preference_key) not in retired_list.group(1):
+        raise ProviderCredentialStorageError(f"{credential_id} is not on RETIRED_CREDENTIALS, so an upgrade keeps it")
     if ".retireLegacyProviderCredentials()" not in application_text:
         raise ProviderCredentialStorageError(
             f"{credential_id} legacyHidden credential cleanup must run at app start"

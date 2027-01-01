@@ -99,7 +99,6 @@ class WallpapersViewModelTest {
             wallpaperRepo = wallpaperRepo,
         )
 
-        coEvery { wallpaperRepo.getPexelsCurated(1) } returns emptyWallpaperResult()
         coEvery { wallpaperRepo.searchAll("mountain", 1) } returns WallpaperSearch(
             result = SearchResult(
                 items = listOf(wallpaper("wh_search", color = "#112233")),
@@ -114,20 +113,20 @@ class WallpapersViewModelTest {
             wallpaperRepo = wallpaperRepo,
         )
 
-        viewModel.selectTab(WallpaperTab.PEXELS)
+        viewModel.selectTab(WallpaperTab.WALLHAVEN)
         advanceUntilIdle()
         viewModel.search("mountain")
         advanceUntilIdle()
 
         assertEquals(WallpaperTab.SEARCH, viewModel.state.value.selectedTab)
-        assertEquals(WallpaperTab.PEXELS, viewModel.state.value.browseTab)
+        assertEquals(WallpaperTab.WALLHAVEN, viewModel.state.value.browseTab)
 
         viewModel.clearActiveFilter()
         advanceUntilIdle()
 
         val state = viewModel.state.value
-        assertEquals(WallpaperTab.PEXELS, state.selectedTab)
-        assertEquals(WallpaperTab.PEXELS, state.browseTab)
+        assertEquals(WallpaperTab.WALLHAVEN, state.selectedTab)
+        assertEquals(WallpaperTab.WALLHAVEN, state.browseTab)
         assertEquals("", state.query)
         assertNull(state.selectedColor)
     }
@@ -281,33 +280,6 @@ class WallpapersViewModelTest {
     }
 
     @Test
-    fun `disabled pexels and pixabay tabs redirect to discover`() = runTest(dispatcher) {
-        val wallpaperRepo = mockk<WallpaperRepository>()
-
-        stubCommonDependencies(
-            wallpaperRepo = wallpaperRepo,
-        )
-
-        val viewModel = createViewModel(
-            wallpaperRepo = wallpaperRepo,
-            pexelsProviderEnabled = false,
-            pixabayProviderEnabled = false,
-        )
-
-        advanceUntilIdle()
-
-        viewModel.selectTab(WallpaperTab.PEXELS)
-        advanceUntilIdle()
-        assertEquals(WallpaperTab.DISCOVER, viewModel.state.value.selectedTab)
-        coVerify(exactly = 0) { wallpaperRepo.getPexelsCurated(any()) }
-
-        viewModel.selectTab(WallpaperTab.PIXABAY)
-        advanceUntilIdle()
-        assertEquals(WallpaperTab.DISCOVER, viewModel.state.value.selectedTab)
-        coVerify(exactly = 0) { wallpaperRepo.getPixabay(any(), any()) }
-    }
-
-    @Test
     fun `the palette reads the shown image from cache once and retries when it lands`() = runTest(dispatcher) {
         val wallpaperRepo = mockk<WallpaperRepository>()
         stubCommonDependencies(wallpaperRepo = wallpaperRepo)
@@ -389,7 +361,7 @@ class WallpapersViewModelTest {
             wallpaperRepo = wallpaperRepo,
         )
 
-        // Pexels and Pixabay are on with their keys, and Newest asks neither.
+        // Wikimedia is off in these tests, so with Wallhaven off nothing can fill Newest.
         val viewModel = createViewModel(
             wallpaperRepo = wallpaperRepo,
             wallhavenProviderEnabled = false,
@@ -1260,12 +1232,9 @@ class WallpapersViewModelTest {
         aiWallpaperRepoOverride: AiWallpaperRepository? = null,
         colorExtractorOverride: ColorExtractor? = null,
         wallhavenProviderEnabled: Boolean = true,
-        pexelsProviderEnabled: Boolean = true,
-        pixabayProviderEnabled: Boolean = true,
         communityProviderEnabled: Boolean = true,
         generatedContentProviderEnabled: Boolean = true,
         ownSourcesEnabled: Boolean = false,
-        keyed: Set<ContentSource> = setOf(ContentSource.PEXELS, ContentSource.PIXABAY),
         onWallhavenSwitched: (Boolean) -> Unit = {},
     ): WallpapersViewModel {
         val favoritesRepo = favoritesRepoOverride ?: mockk<FavoritesRepository>()
@@ -1289,8 +1258,6 @@ class WallpapersViewModelTest {
         every { prefs.staticFitCanvasColor } returns flowOf(DEFAULT_FIT_CANVAS_COLOR)
         every { prefs.wallhavenProviderEnabled } returns flowOf(wallhavenProviderEnabled)
         coEvery { prefs.setWallhavenProviderEnabled(any()) } answers { onWallhavenSwitched(firstArg()) }
-        every { prefs.pexelsProviderEnabled } returns flowOf(pexelsProviderEnabled)
-        every { prefs.pixabayProviderEnabled } returns flowOf(pixabayProviderEnabled)
         every { prefs.communityProviderEnabled } returns flowOf(communityProviderEnabled)
         every { prefs.generatedContentProviderEnabled } returns flowOf(generatedContentProviderEnabled)
         every { prefs.communityGuidelinesAccepted } returns flowOf(true)
@@ -1300,11 +1267,8 @@ class WallpapersViewModelTest {
                     ContentSource.SELF_HOSTED to ownSourcesEnabled,
                     com.freevibe.data.model.ContentSource.WALLHAVEN to wallhavenProviderEnabled,
                     com.freevibe.data.model.ContentSource.WIKIMEDIA to false,
-                    com.freevibe.data.model.ContentSource.PEXELS to pexelsProviderEnabled,
-                    com.freevibe.data.model.ContentSource.PIXABAY to pixabayProviderEnabled,
                     com.freevibe.data.model.ContentSource.COMMUNITY to communityProviderEnabled,
                 ),
-                keyed = keyed,
             ),
         )
         every { prefs.preferredResolution } returns flowOf("1080x1920")
@@ -1367,8 +1331,6 @@ class WallpapersViewModelTest {
     ) {
         coEvery { wallpaperRepo.searchAll(any(), any()) } returns WallpaperSearch(emptyWallpaperResult(), asked = emptySet())
         coEvery { wallpaperRepo.searchByColor(any(), any()) } returns emptyWallpaperResult()
-        coEvery { wallpaperRepo.getPexelsCurated(any()) } returns emptyWallpaperResult()
-        coEvery { wallpaperRepo.getPixabay(any(), any()) } returns emptyWallpaperResult()
         coEvery { wallpaperRepo.getWallhaven(any(), any(), any()) } returns emptyWallpaperResult()
         coEvery { wallpaperRepo.getDiscover(any(), any()) } returns emptyWallpaperResult()
         coEvery { wallpaperRepo.getCachedDiscover(any()) } returns emptyList()

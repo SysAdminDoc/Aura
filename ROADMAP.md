@@ -302,15 +302,6 @@ Sources and measurements are in `RESEARCH.md`.
   Complexity: S
   Note 2026-12-31: Kotlin 2.4.21 is fully supported only up to Gradle 9.7.0 and AGP 9.3.1, and 2.5.0 only to Gradle 9.8.1 and AGP 9.4.1, so Aura already builds outside the tested range and a Gradle warning about it isn't a regression (https://kotlinlang.org/docs/gradle-configure-project.html). GitHub lists nine open websocket-driver alerts, the critical GHSA-v36f-rjg3-3v46 among them, all fixed by 0.8.3. The Firebase chain pins faye-websocket 0.11.4, which accepts `websocket-driver >=0.5.1`, so refreshing the two lock files clears them with no firebase-admin major. The root lock file and the audit check are now in Touches and Acceptance.
 
-- [ ] P1 — Settle Pexels and Pixabay against their terms
-  Why: Pexels says wallpaper apps aren't allowed even with a personal key, and Pixabay's terms of 2026-10-20 bar standalone wallpaper distribution. Aura still offers both.
-  Evidence: https://help.pexels.com/hc/en-us/articles/4405588861721; https://www.pexels.com/api/documentation/; https://pixabay.com/service/terms/; `ProviderCapability.kt:434,463`; `ProviderDisclosure.kt:216` links a terms page that's gone.
-  Recommend: retire both through `legacy(...)`, because the terms are explicit and Commons and Wallhaven fill the gap. Risk: people who added keys lose a source. Fallback: keep Pixabay for existing keys and ask it for written permission.
-  Touches: `ProviderCapability.kt`, `ProviderDisclosure.kt`, `WallpaperRepository.kt`, `VideoWallpapersViewModel.kt`, `VideoFeedActions.kt`, `FreeVibeWidget.kt` (the "pixabay" source), API key settings, onboarding style queries, README, tests.
-  Acceptance: no request goes to either service; saved items keep opening with their credit; stored keys are deleted on upgrade, the way retired Freesound keys were; a widget set to Pixabay moves to Popular.
-  Complexity: M
-  Note 2026-12-27: half written and never compiled, kept off `main` with the YouTube paging work.
-
 ### P2
 
 - [ ] P2 — Publish the current wallpaper to Muzei so Kolorette can follow it
@@ -324,7 +315,7 @@ Sources and measurements are in `RESEARCH.md`.
 
 - [ ] P2 — Make onboarding's style picks and promises true
   Why: styles search Wallhaven now that it's on by default, but the Commons pictures in Popular still ignore them, and onboarding never says which sources are on.
-  Evidence: `onboarding_style_body` and `onboarding_ready_body` in `strings.xml`; `WallpaperRepository.getDiscover` sends the style query to Wallhaven, Pixabay and Pexels only.
+  Evidence: `onboarding_style_body` and `onboarding_ready_body` in `strings.xml`; `WallpaperRepository.getDiscover` sends the style query to Wallhaven only (`WallpaperRepository.kt:748-749`).
   Touches: `WallpaperRepository.kt`, the onboarding screen, string resources in every locale, tests.
   Acceptance: from default preferences, picking "nature" puts pictures from the matching Commons category or Wallhaven query in the first 20 cards; onboarding names the sources that are on.
   Complexity: S
@@ -553,7 +544,7 @@ From the research pass of 2026-12-31.
 
 - [ ] P3 — Add ESA/Webb and ESA/Hubble pictures to Space
   Why: both publish a picture of the week under CC BY 4.0 with no key. Aura's Space category is a search for "space galaxy nebula" across Commons and Wallhaven, with no astronomy source behind it.
-  Evidence: https://esahubble.org/copyright/; https://esawebb.org/copyright/; https://esawebb.org/images/potw/feed/ (its enclosure is a 219,397 byte "screen" JPEG with no credit); https://esahubble.org/images/potw/feed/ answered with a stale weekly feed to a research User-Agent and a current one to a browser's; `ui/screens/categories/CategoriesScreen.kt:38`; `data/repository/WallpaperRepository.kt:413-426` routes searches to Commons, Wallhaven, Pexels and Pixabay only.
+  Evidence: https://esahubble.org/copyright/; https://esawebb.org/copyright/; https://esawebb.org/images/potw/feed/ (its enclosure is a 219,397 byte "screen" JPEG with no credit); https://esahubble.org/images/potw/feed/ answered with a stale weekly feed to a research User-Agent and a current one to a browser's; `ui/screens/categories/CategoriesScreen.kt:38`; `data/repository/WallpaperRepository.kt:362-374` routes searches to Commons and Wallhaven only.
   Touches: one new client, `ContentSource` in `Models.kt`, `WallpaperRepository.kt`, `ProviderCapability.kt`, `ProviderDisclosure.kt`, `ProviderNetworkPolicy.kt`, `docs/security/network-endpoints.json`, `CategoriesScreen.kt`, Diagnostics, tests.
   Acceptance: Space shows the latest ESA/Webb and ESA/Hubble pictures with the credit line from each image page, unchanged; pictures under 1080 pixels on the short side are skipped; a feed older than 30 days counts as failing in Diagnostics; only pictures are offered (ESA's music isn't under CC BY, and its videos are out of scope).
   Complexity: M

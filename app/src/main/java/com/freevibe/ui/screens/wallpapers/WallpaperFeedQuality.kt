@@ -179,8 +179,6 @@ private fun wallpaperQualityScore(
         ContentSource.WIKIMEDIA -> 24
         ContentSource.WALLHAVEN -> 18
         ContentSource.BING -> 16
-        ContentSource.PEXELS -> 15
-        ContentSource.PIXABAY -> 11
         else -> 8
     }
     score += when {

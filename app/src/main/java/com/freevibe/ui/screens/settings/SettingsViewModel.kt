@@ -200,8 +200,6 @@ class SettingsViewModel @Inject constructor(
     val videoFpsOverlayEnabled get() = media.videoFpsOverlayEnabled
     val videoAutoBatterySaver get() = media.videoAutoBatterySaver
     val wallhavenApiKey get() = media.wallhavenApiKey
-    val pexelsApiKey get() = media.pexelsApiKey
-    val pixabayApiKey get() = media.pixabayApiKey
     val generatedWallpaperProviderKey get() = media.generatedWallpaperProviderKey
     val providerCredentialStorageUnavailable get() = media.providerCredentialStorageUnavailable
     val providerCredentialReentryRequired get() = media.providerCredentialReentryRequired
@@ -212,8 +210,6 @@ class SettingsViewModel @Inject constructor(
     val wikimediaProviderEnabled get() = media.wikimediaProviderEnabled
     val nasaProviderEnabled get() = media.nasaProviderEnabled
     val bingProviderEnabled get() = media.bingProviderEnabled
-    val pexelsProviderEnabled get() = media.pexelsProviderEnabled
-    val pixabayProviderEnabled get() = media.pixabayProviderEnabled
     val providerSetup get() = media.providerSetup
     val communityProviderEnabled get() = community.communityProviderEnabled
     val communityGuidelinesAccepted get() = community.communityGuidelinesAccepted
@@ -373,16 +369,12 @@ class SettingsViewModel @Inject constructor(
     fun setUserStyles(styles: String) = media.setUserStyles(styles)
     fun resetWallpaperStyleLearning() = media.resetWallpaperStyleLearning()
     fun setWallhavenKey(key: String) = media.setWallhavenKey(key)
-    fun setPexelsKey(key: String) = media.setPexelsKey(key)
-    fun setPixabayKey(key: String) = media.setPixabayKey(key)
     fun setGeneratedWallpaperProviderKey(key: String) = media.setGeneratedWallpaperProviderKey(key)
     fun retryProviderCredentials() = media.retryProviderCredentials()
     fun setWallhavenProviderEnabled(enabled: Boolean) = media.setWallhavenProviderEnabled(enabled)
     fun setWikimediaProviderEnabled(enabled: Boolean) = media.setWikimediaProviderEnabled(enabled)
     fun setNasaProviderEnabled(enabled: Boolean) = media.setNasaProviderEnabled(enabled)
     fun setBingProviderEnabled(enabled: Boolean) = media.setBingProviderEnabled(enabled)
-    fun setPexelsProviderEnabled(enabled: Boolean) = media.setPexelsProviderEnabled(enabled)
-    fun setPixabayProviderEnabled(enabled: Boolean) = media.setPixabayProviderEnabled(enabled)
     fun setVideoFpsLimit(fps: Int) = media.setVideoFpsLimit(fps)
     fun setVideoPlaybackSpeed(speed: Float) = media.setVideoPlaybackSpeed(speed)
     fun setVideoFpsOverlayEnabled(enabled: Boolean) = media.setVideoFpsOverlayEnabled(enabled)

@@ -128,7 +128,7 @@ data class VideoWallpaperItem(
     val duration: Long = 0,
     val uploaderName: String = "",
     val videoId: String = "",
-    val popularity: Long = 0, // Views (YouTube, Pixabay), or 0 (Pexels)
+    val popularity: Long = 0, // Views, or 0 when the source gives none
     val videoWidth: Int = 0,
     val videoHeight: Int = 0,
     val videoRotationDegrees: Int = 0,
@@ -158,8 +158,6 @@ data class VideoWallpapersState(
     val downloadingIds: Set<String> = emptySet(),
     val error: String? = null,
     val searchQuery: String = "",
-    val pexelsPage: Int = 1,
-    val pixabayPage: Int = 1,
     val ytQueryIndex: Int = 0,
     val hasMore: Boolean = true,
     val emptyLoadCount: Int = 0,

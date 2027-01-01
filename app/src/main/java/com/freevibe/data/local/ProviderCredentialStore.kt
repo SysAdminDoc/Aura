@@ -25,6 +25,10 @@ data class ProviderCredentialKey(val storageKey: String) {
     }
 }
 
+/** Keys for services Aura no longer asks for anything. They're named only so an upgrade can delete them. */
+internal val RETIRED_CREDENTIALS =
+    listOf(ProviderCredentialKey.FREESOUND, ProviderCredentialKey.PEXELS, ProviderCredentialKey.PIXABAY)
+
 internal enum class ProviderCredentialRecoveryReason {
     KEY_MISSING,
     KEY_INVALIDATED,

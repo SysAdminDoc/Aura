@@ -52,7 +52,6 @@ internal fun SchedulerSettingsSection(
     localFolderPermissionActive: Boolean,
     localCatalogReady: Boolean,
     wallhavenProviderEnabled: Boolean,
-    pixabayUsable: Boolean,
     ownSourcesUsable: Boolean,
     bingProviderEnabled: Boolean,
     onChooseLocalWallpaperFolder: (String?) -> Unit,
@@ -238,13 +237,11 @@ internal fun SchedulerSettingsSection(
             add(WALLPAPER_SOURCE_PATTERNS to context.getString(R.string.settings_dialogs_source_patterns))
             add(WALLPAPER_SOURCE_OWN to context.getString(R.string.own_sources_title))
             add("wallhaven" to context.getString(R.string.settings_sched_source_wallhaven))
-            add("pixabay" to context.getString(R.string.settings_sched_source_pixabay))
             add("bing" to context.getString(R.string.settings_sched_source_bing))
             add("collection" to context.getString(R.string.settings_sched_source_collection))
         }.filter { (key, _) ->
             when (key) {
                 "wallhaven" -> wallhavenProviderEnabled || selectedSource == "wallhaven"
-                "pixabay" -> pixabayUsable || selectedSource == "pixabay"
                 "bing" -> bingProviderEnabled || selectedSource == "bing"
                 WALLPAPER_SOURCE_OWN -> ownSourcesUsable || selectedSource == WALLPAPER_SOURCE_OWN
                 else -> true

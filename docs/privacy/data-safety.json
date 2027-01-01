@@ -244,22 +244,22 @@
       "deletionPath": "Clear caches, disable the provider, or clear app data."
     },
     {
-      "endpointId": "pexels-api",
-      "dataTypes": ["Search queries", "Provider response metadata"],
+      "endpointId": "pexels-saved-media",
+      "dataTypes": ["Saved media addresses"],
       "collectionStatus": "featureDependentCollection",
       "sharingStatus": "sharedWithSelectedProviders",
-      "userControl": "Pexels source switch and optional API key controls.",
-      "retention": "Provider media URLs can be cached in feed and offline media paths.",
-      "deletionPath": "Clear caches, remove downloads, disable the provider, or clear app data."
+      "userControl": "Only items the user saved from Pexels ask for anything, and removing one ends its requests.",
+      "retention": "Opened photos and videos can stay in the image and preview caches, and downloads stay until the user removes them.",
+      "deletionPath": "Remove the saved item, clear caches, remove downloads, or clear app data."
     },
     {
-      "endpointId": "pixabay-api",
-      "dataTypes": ["Search queries", "Provider response metadata"],
+      "endpointId": "pixabay-saved-media",
+      "dataTypes": ["Saved media addresses"],
       "collectionStatus": "featureDependentCollection",
       "sharingStatus": "sharedWithSelectedProviders",
-      "userControl": "Pixabay source switch and optional API key controls.",
-      "retention": "Provider metadata can be cached for 24 hours and media can be cached offline by user action.",
-      "deletionPath": "Clear caches, remove downloads, disable the provider, or clear app data."
+      "userControl": "Only items the user saved from Pixabay ask for anything, and removing one ends its requests.",
+      "retention": "Opened photos and videos can stay in the image and preview caches, and downloads stay until the user removes them.",
+      "deletionPath": "Remove the saved item, clear caches, remove downloads, or clear app data."
     },
     {
       "endpointId": "reddit-saved-media",

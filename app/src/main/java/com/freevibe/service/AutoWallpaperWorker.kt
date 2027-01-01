@@ -10,6 +10,8 @@ import android.widget.Toast
 import androidx.hilt.work.HiltWorker
 import androidx.work.*
 import com.freevibe.R
+import com.freevibe.data.legal.ProviderLifecycle
+import com.freevibe.data.legal.providerCapability
 import com.freevibe.data.local.DownloadDao
 import com.freevibe.data.local.PreferencesManager
 import com.freevibe.data.local.SCHEDULER_DAY_NIGHT_MODE_CLOCK
@@ -326,7 +328,6 @@ class AutoWallpaperWorker @AssistedInject constructor(
 
     private suspend fun isSwitchedOff(source: String): Boolean = when (source) {
         "wallhaven" -> !prefs.wallhavenProviderEnabled.first()
-        "pixabay" -> !prefs.pixabayProviderEnabled.first()
         "bing" -> !prefs.bingProviderEnabled.first()
         WALLPAPER_SOURCE_OWN -> !prefs.ownSourcesEnabled.first()
         else -> false
@@ -504,16 +505,14 @@ class AutoWallpaperWorker @AssistedInject constructor(
         }
     }
 
-    /** The switches a feed checks before it asks a provider. A provider with no switch is always on. */
+    /** The switches a feed checks before it asks a provider. One with no switch is on for as long as it's a source. */
     private suspend fun isProviderSwitchedOn(provider: ContentSource): Boolean = when (provider) {
         ContentSource.WALLHAVEN -> prefs.wallhavenProviderEnabled.first()
         ContentSource.BING -> prefs.bingProviderEnabled.first()
         ContentSource.WIKIMEDIA -> prefs.wikimediaProviderEnabled.first()
         ContentSource.NASA -> prefs.nasaProviderEnabled.first()
-        ContentSource.PIXABAY -> prefs.pixabayProviderEnabled.first()
-        ContentSource.PEXELS -> prefs.pexelsProviderEnabled.first()
         ContentSource.SELF_HOSTED -> prefs.ownSourcesEnabled.first()
-        else -> true
+        else -> providerCapability(provider).lifecycle != ProviderLifecycle.LEGACY
     }
 
     /**
@@ -706,7 +705,6 @@ class AutoWallpaperWorker @AssistedInject constructor(
             "favorites" -> favoriteWallpapers()
             "wallhaven" -> wallpaperRepo.getWallhaven(page = (1..5).random()).items
             "bing" -> wallpaperRepo.getBingDaily(page = 1).items
-            "pixabay" -> wallpaperRepo.getPixabay(page = (1..5).random()).items
             WALLPAPER_SOURCE_LOCAL_FOLDER -> {
                 localWallpaperCatalog.migrateLegacyFolder(prefs.localWallpaperFolderUri.first())
                 localWallpaperCatalog.rotationWallpapers(target)
@@ -1093,8 +1091,8 @@ internal fun buildAutoWallpaperConstraints(
 internal fun String.normalizeWallpaperRotationSource(): String = when (lowercase(java.util.Locale.ROOT)) {
     // Locale.ROOT: Turkish locale turns "i" into dotless 'ı', which would desync this
     // comparison from the hardcoded keys used by the scheduler.
-    // "reddit" is what older installs stored. Aura no longer reads Reddit, so it rotates through Popular.
-    "", "unsplash", "reddit" -> "discover"
+    // Older installs stored the last three. They aren't sources any more, so those rotate through Popular.
+    "", "unsplash", "reddit", "pexels", "pixabay" -> "discover"
     else -> this
 }
 

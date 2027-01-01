@@ -106,10 +106,6 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "AURA_RELEASE_CHANNEL", "\"$auraReleaseChannel\"")
-
-        // API keys — defaults baked in, user can override via settings
-        buildConfigField("String", "PEXELS_API_KEY", "\"${localProps.getProperty("pexels.api.key", "")}\"")
-        buildConfigField("String", "PIXABAY_API_KEY", "\"${localProps.getProperty("pixabay.api.key", "")}\"")
     }
 
     flavorDimensions += "distribution"
@@ -135,10 +131,6 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Release artifacts never inherit developer credentials from local.properties.
-            // Users can still add their own provider keys securely in Settings.
-            buildConfigField("String", "PEXELS_API_KEY", "\"\"")
-            buildConfigField("String", "PIXABAY_API_KEY", "\"\"")
             testProguardFiles("android-test-proguard-rules.pro")
             // Verification builders compare an unsigned FOSS artifact with the
             // owner-signed release modulo its signature. Keeping this opt-in avoids

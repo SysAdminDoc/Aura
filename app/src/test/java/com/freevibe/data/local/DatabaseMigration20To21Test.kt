@@ -89,7 +89,7 @@ class DatabaseMigration20To21Test {
     }
 
     @Test
-    fun `a page saved from the Reddit feed goes and the other sources' pages stay`() {
+    fun `pages saved from the Reddit, Pexels and Pixabay feeds go and the other sources' pages stay`() {
         val sources = db.openHelper.readableDatabase.query("SELECT source FROM wallpaper_cache").use { rows ->
             buildList { while (rows.moveToNext()) add(rows.getString(0)) }
         }
@@ -131,7 +131,7 @@ class DatabaseMigration20To21Test {
                     "VALUES (1, '$id', 't', 'f', '$source', 1080, 1920, 1700000005)",
             )
         }
-        listOf("REDDIT", "WALLHAVEN").forEach { source ->
+        listOf("REDDIT", "PEXELS", "PIXABAY", "WALLHAVEN").forEach { source ->
             db.execSQL(
                 "INSERT INTO wallpaper_cache (id, source, thumbnailUrl, fullUrl, width, height, category, tags, fileSize, " +
                     "fileType, uploaderName, colors, sourcePageUrl, views, favorites, cacheKey, cachedAt) " +

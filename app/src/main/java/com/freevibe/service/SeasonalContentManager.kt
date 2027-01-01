@@ -13,7 +13,7 @@ data class SeasonalTheme(
     val subtitle: String,
     /** Freesound / YouTube search query to surface seasonal sounds. */
     val soundQuery: String,
-    /** Wallhaven / Pexels search query to surface seasonal wallpapers. */
+    /** Wallhaven search query to surface seasonal wallpapers. */
     val wallpaperQuery: String,
     /** Short label used for accessibility and compact badges, e.g. "Holiday". */
     val label: String,

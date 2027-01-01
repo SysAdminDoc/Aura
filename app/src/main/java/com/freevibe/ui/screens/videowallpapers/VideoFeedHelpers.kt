@@ -8,15 +8,13 @@ import com.freevibe.data.legal.currentProviderChannel
 import com.freevibe.data.legal.isProviderActionPermitted
 import com.freevibe.data.legal.isProviderActionPermittedIn
 import com.freevibe.data.model.ContentSource
-import com.freevibe.data.remote.pixabay.PixabayVideo
 import com.freevibe.data.repository.YouTubeVideoMetadata
-import com.freevibe.data.repository.pixabayRateLimitBackoffMillis
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.Properties
 
-internal const val PIXABAY_VIDEO_CACHE_TTL_MS = 24 * 60 * 60 * 1000L
+internal const val VIDEO_FEED_CACHE_TTL_MS = 24 * 60 * 60 * 1000L
 internal const val MAX_CONSECUTIVE_EMPTY_VIDEO_LOADS = 4
 
 internal data class VideoLoadProgress(
@@ -24,43 +22,36 @@ internal data class VideoLoadProgress(
     val emptyLoadCount: Int,
 )
 
-internal data class PixabayVideoFetchSpec(
-    val query: String,
-    val videoType: String,
-    val page: Int,
-    val perPage: Int = 30,
-)
-
-internal data class PixabayVideoMetadataResult(
+internal data class VideoFeedMetadata(
     val items: List<VideoWallpaperItem>,
     val streamUrls: Map<String, String>,
 )
 
-internal data class CachedPixabayVideoMetadata(
-    val result: PixabayVideoMetadataResult,
+internal data class CachedVideoFeed(
+    val result: VideoFeedMetadata,
     val cachedAtMs: Long,
 )
 
 internal fun filterVideoMetadataForArtifact(
-    result: PixabayVideoMetadataResult,
+    result: VideoFeedMetadata,
     build: ProviderBuild = currentProviderBuild,
     channel: ProviderChannel = currentProviderChannel,
-): PixabayVideoMetadataResult {
+): VideoFeedMetadata {
     val allowedItems = result.items.filter { item ->
         val source = item.providerSource()
         isProviderActionPermittedIn(source, ProviderAction.BROWSE, build, channel) &&
             isProviderActionPermittedIn(source, ProviderAction.PREVIEW, build, channel)
     }
     val allowedIds = allowedItems.mapTo(hashSetOf()) { it.id }
-    return PixabayVideoMetadataResult(
+    return VideoFeedMetadata(
         items = allowedItems,
         streamUrls = result.streamUrls.filterKeys { it in allowedIds },
     )
 }
 
 internal fun filterVideoMetadataForCurrentArtifact(
-    result: PixabayVideoMetadataResult,
-): PixabayVideoMetadataResult = filterVideoMetadataForArtifact(result)
+    result: VideoFeedMetadata,
+): VideoFeedMetadata = filterVideoMetadataForArtifact(result)
 
 internal fun canPreviewVideoInCurrentArtifact(item: VideoWallpaperItem): Boolean =
     isProviderActionPermitted(item.providerSource(), ProviderAction.PREVIEW)
@@ -100,7 +91,7 @@ internal fun resolveVideoLoadProgress(
 ): VideoLoadProgress {
     val emptyLoadCount = if (newItemCount == 0) previousEmptyLoadCount + 1 else 0
     return VideoLoadProgress(
-        // Discovery rotates through independent queries and paged providers, so a single
+        // Discovery rotates through independent queries, so a single
         // empty batch is not the end of the catalog. But once several consecutive batches
         // come back empty (all providers exhausted/disabled/offline) we stop, otherwise the
         // screen's "auto-fill until MIN_INITIAL_VIDEO_RESULTS" effect spins loadMore forever.
@@ -109,56 +100,14 @@ internal fun resolveVideoLoadProgress(
     )
 }
 
-internal fun resolvePexelsVideoQuery(
-    page: Int,
-    searchQuery: String?,
-    fallbackQueries: List<String>,
-): String {
-    val normalizedQuery = searchQuery?.takeIf { it.isNotBlank() }
-    if (normalizedQuery != null) return normalizedQuery
-    if (fallbackQueries.isEmpty()) return "mobile wallpaper"
-    val queryIndex = (page - 1).coerceAtLeast(0) % fallbackQueries.size
-    return fallbackQueries[queryIndex]
-}
-
-internal fun resolvePexelsOrientationParam(
-    orientation: OrientationFilter,
-): String? = when (orientation) {
-    OrientationFilter.PORTRAIT -> "portrait"
-    OrientationFilter.LANDSCAPE -> "landscape"
-    OrientationFilter.ALL -> null
-}
-
-internal fun resolvePixabayVideoFetchSpec(
-    searchQuery: String?,
-    page: Int,
-): PixabayVideoFetchSpec = PixabayVideoFetchSpec(
-    query = searchQuery ?: "abstract loop",
-    videoType = if (searchQuery == null) "animation" else "all",
-    page = page,
-)
-
-internal fun pixabayVideoCacheKey(spec: PixabayVideoFetchSpec): String =
-    "pixabay_video_${spec.query.hashCode()}_${spec.videoType}_${spec.page}_${spec.perPage}"
-
 internal fun videoFeedCacheKey(
     searchQuery: String,
     orientation: OrientationFilter,
     focusFilter: VideoFocusFilter,
 ): String = "video_feed_v2_${searchQuery.trim().lowercase().hashCode()}_${orientation.name}_${focusFilter.name}"
 
-internal fun isPixabayVideoCacheFresh(cachedAtMs: Long, nowMs: Long): Boolean =
-    cachedAtMs > 0 && nowMs - cachedAtMs <= PIXABAY_VIDEO_CACHE_TTL_MS
-
-internal fun pixabayVideoRateLimitBackoffMillis(error: Throwable): Long? =
-    pixabayRateLimitBackoffMillis(error)
-
-internal fun keepPexelsVideosAsEnhancement(
-    items: List<VideoWallpaperItem>,
-): List<VideoWallpaperItem> {
-    val hasBaseInventory = items.any { !it.source.equals("Pexels", ignoreCase = true) }
-    return if (hasBaseInventory) items else items.filterNot { it.source.equals("Pexels", ignoreCase = true) }
-}
+internal fun isVideoFeedCacheFresh(cachedAtMs: Long, nowMs: Long): Boolean =
+    cachedAtMs > 0 && nowMs - cachedAtMs <= VIDEO_FEED_CACHE_TTL_MS
 
 /**
  * Keeps what fits [orientation], clips of unknown shape included. Portrait is the default and most
@@ -204,42 +153,8 @@ internal fun mapYouTubeVideoSearchItem(
     sourcePageUrl = "https://www.youtube.com/watch?v=${item.videoId}",
 )
 
-internal fun mapPixabayVideosToMetadata(
-    videos: List<PixabayVideo>,
-    fallbackTitle: String,
-): PixabayVideoMetadataResult {
-    val urls = linkedMapOf<String, String>()
-    val items = videos.filter { it.duration in 2..60 }.mapNotNull { video ->
-        val file = (video.videos.medium ?: video.videos.small ?: video.videos.large)
-            ?.takeIf { it.url.isNotBlank() }
-        file?.let {
-            val item = VideoWallpaperItem(
-                id = "pbv_${video.id}",
-                title = video.tags
-                    .split(",")
-                    .take(3)
-                    .joinToString(" ") { tag -> tag.trim() }
-                    .ifBlank { fallbackTitle },
-                thumbnailUrl = video.thumbnailUrl,
-                source = "Pixabay",
-                duration = video.duration.toLong(),
-                uploaderName = video.user,
-                popularity = video.views.toLong(),
-                videoWidth = it.width,
-                videoHeight = it.height,
-                contentSource = com.freevibe.data.model.ContentSource.PIXABAY,
-                license = "Pixabay License",
-                sourcePageUrl = "https://pixabay.com/videos/id-${video.id}/",
-            )
-            urls[item.id] = it.url
-            item
-        }
-    }
-    return PixabayVideoMetadataResult(items = items, streamUrls = urls)
-}
-
-internal fun encodePixabayVideoCache(
-    cached: CachedPixabayVideoMetadata,
+internal fun encodeVideoFeedCache(
+    cached: CachedVideoFeed,
 ): String {
     val properties = Properties()
     properties.setProperty("cachedAtMs", cached.cachedAtMs.toString())
@@ -266,17 +181,17 @@ internal fun encodePixabayVideoCache(
     return output.toString(StandardCharsets.ISO_8859_1.name())
 }
 
-internal fun decodePixabayVideoCache(
+internal fun decodeVideoFeedCache(
     raw: String?,
     nowMs: Long,
     requireFresh: Boolean = true,
-): CachedPixabayVideoMetadata? {
+): CachedVideoFeed? {
     if (raw.isNullOrBlank()) return null
     return runCatching {
         val properties = Properties()
         properties.load(ByteArrayInputStream(raw.toByteArray(StandardCharsets.ISO_8859_1)))
         val cachedAtMs = properties.getProperty("cachedAtMs")?.toLongOrNull() ?: 0L
-        if (requireFresh && !isPixabayVideoCacheFresh(cachedAtMs, nowMs)) return null
+        if (requireFresh && !isVideoFeedCacheFresh(cachedAtMs, nowMs)) return null
         val count = properties.getProperty("count")?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         val items = mutableListOf<VideoWallpaperItem>()
         val urls = linkedMapOf<String, String>()
@@ -284,19 +199,21 @@ internal fun decodePixabayVideoCache(
             val prefix = "item.$i."
             val id = properties.getProperty("${prefix}id").orEmpty()
             val streamUrl = properties.getProperty("${prefix}streamUrl").orEmpty()
-            if (id.isBlank() || streamUrl.isBlank()) continue
+            val contentSource = properties.getProperty("${prefix}contentSource")
+                ?.let { name -> ContentSource.entries.firstOrNull { it.name == name } }
+            if (id.isBlank() || streamUrl.isBlank() || contentSource == null) continue
             val item = VideoWallpaperItem(
                 id = id,
                 title = properties.getProperty("${prefix}title").orEmpty(),
                 thumbnailUrl = properties.getProperty("${prefix}thumbnailUrl").orEmpty(),
-                source = properties.getProperty("${prefix}source", "Pixabay"),
+                source = properties.getProperty("${prefix}source").orEmpty(),
                 duration = properties.getProperty("${prefix}duration")?.toLongOrNull() ?: 0L,
                 uploaderName = properties.getProperty("${prefix}uploaderName").orEmpty(),
                 videoId = properties.getProperty("${prefix}videoId").orEmpty(),
                 popularity = properties.getProperty("${prefix}popularity")?.toLongOrNull() ?: 0L,
                 videoWidth = properties.getProperty("${prefix}videoWidth")?.toIntOrNull() ?: 0,
                 videoHeight = properties.getProperty("${prefix}videoHeight")?.toIntOrNull() ?: 0,
-                contentSource = runCatching { com.freevibe.data.model.ContentSource.valueOf(properties.getProperty("${prefix}contentSource", "PIXABAY")) }.getOrDefault(com.freevibe.data.model.ContentSource.PIXABAY),
+                contentSource = contentSource,
                 license = properties.getProperty("${prefix}license").orEmpty(),
                 sourcePageUrl = properties.getProperty("${prefix}sourcePageUrl").orEmpty(),
             )
@@ -304,8 +221,8 @@ internal fun decodePixabayVideoCache(
             urls[id] = streamUrl
         }
         if (items.isEmpty()) return null
-        CachedPixabayVideoMetadata(
-            result = PixabayVideoMetadataResult(items = items, streamUrls = urls),
+        CachedVideoFeed(
+            result = VideoFeedMetadata(items = items, streamUrls = urls),
             cachedAtMs = cachedAtMs,
         )
     }.getOrNull()

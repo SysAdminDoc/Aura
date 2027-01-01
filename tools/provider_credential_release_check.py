@@ -12,8 +12,6 @@ from typing import Any
 
 
 PROVIDER_KEYS = [
-    {"property": "pexels.api.key", "buildConfig": "PEXELS_API_KEY"},
-    {"property": "pixabay.api.key", "buildConfig": "PIXABAY_API_KEY"},
     {"property": "stability.ai.key", "buildConfig": "STABILITY_AI_KEY"},
 ]
 

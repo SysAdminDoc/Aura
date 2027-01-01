@@ -42,8 +42,9 @@ ACTIONS = {
     "BUNDLE",
 }
 LEGACY_ACTIONS = {"VIEW_SAVED", "REMOVE_SAVED", "OPEN_SOURCE"}
-# What a retired source may still allow for an item the user already saved from it.
-SAVED_ITEM_ACTIONS = {"PREVIEW", "FAVORITE", "DOWNLOAD", "APPLY", "SHARE"}
+# What a retired source may still allow for an item the user already saved from it. EDIT stays
+# possible for stock libraries whose licenses allow changes; the editor still checks each item's license.
+SAVED_ITEM_ACTIONS = {"PREVIEW", "FAVORITE", "DOWNLOAD", "APPLY", "EDIT", "SHARE"}
 LEGACY_PRIORITY = 1_000
 RUNTIME_SURFACE_KEYS = (
     "buildChannel",

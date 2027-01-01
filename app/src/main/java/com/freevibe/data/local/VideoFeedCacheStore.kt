@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
  * each write and holds it all in memory, so writes prune the oldest entries to stay inside
  * [MAX_CACHE_ENTRIES] and [MAX_CACHE_CHARS]. All access runs on the IO dispatcher.
  */
-class PixabayVideoCacheStore(context: Context) {
+class VideoFeedCacheStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(
         PREFS_NAME,
         Context.MODE_PRIVATE,
@@ -39,17 +39,10 @@ class PixabayVideoCacheStore(context: Context) {
         editor.apply()
     }
 
-    suspend fun readLong(key: String, defaultValue: Long = 0L): Long = withContext(Dispatchers.IO) {
-        preferences.getLong(key, defaultValue)
-    }
-
-    suspend fun writeLong(key: String, value: Long) = withContext(Dispatchers.IO) {
-        preferences.edit().putLong(key, value).apply()
-    }
-
     internal data class CachedEntry(val key: String, val chars: Int, val writtenAtMs: Long)
 
     internal companion object {
+        /** Named for the first source it held. The name stays so the backup rules and an update find the same file. */
         const val PREFS_NAME = "freevibe_pixabay_video_cache"
         const val MAX_CACHE_ENTRIES = 32
         const val MAX_CACHE_CHARS = 512 * 1024

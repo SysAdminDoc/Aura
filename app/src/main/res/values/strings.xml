@@ -1014,7 +1014,6 @@
     <string name="settings_dialogs_source_local_folder_permission">Local folder (permission needed)</string>
     <string name="settings_dialogs_source_patterns">Patterns made on this phone</string>
     <string name="settings_dialogs_source_wallhaven">Wallhaven</string>
-    <string name="settings_dialogs_source_pixabay">Pixabay</string>
     <string name="settings_dialogs_source_bing">Bing Daily</string>
     <string name="settings_dialogs_battery_title">Battery dashboard</string>
     <string name="settings_dialogs_battery_unknown">Unknown</string>
@@ -1215,7 +1214,7 @@
     <string name="video_wp_technical_dimensions">%1$d × %2$d · %3$s</string>
     <string name="video_wp_youtube_disabled">YouTube features are disabled in Settings</string>
     <string name="video_wp_apply_failed">Failed: %1$s</string>
-    <string name="video_wp_no_sources">No video source can load. Turn on YouTube in Settings, or add a Pixabay API key.</string>
+    <string name="video_wp_no_sources">No video source can load. Turn on YouTube in Settings.</string>
     <string name="video_wp_by_creator">by %1$s</string>
     <string name="video_wp_confirm_presentation">Presentation</string>
     <string name="video_wp_confirm_fit_landscape_letterbox">Fit preserves the full landscape frame and fills the canvas with your selected style. Crop creates a portrait version.</string>
@@ -1449,8 +1448,8 @@
     <string name="settings_wp_bing_off_subtitle">Skips Bing daily-image calls and hides it from rotation pickers</string>
     <string name="settings_wp_categories_title">Browse categories</string>
     <string name="settings_wp_categories_subtitle">Nature, Space, Anime, Dark, Neon + 11 more</string>
-    <string name="settings_wp_categories_unavailable_subtitle">Turn on Wallhaven, or Pexels or Pixabay with a key, to browse categories</string>
-    <string name="settings_wp_categories_unavailable_feedback">Turn on Wallhaven, or Pexels or Pixabay with its key, in Advanced external services first.</string>
+    <string name="settings_wp_categories_unavailable_subtitle">Turn on Wallhaven or Wikimedia Commons to browse categories</string>
+    <string name="settings_wp_categories_unavailable_feedback">Turn on Wallhaven or Wikimedia Commons in Advanced external services first.</string>
     <string name="settings_wp_collections_title">Collections</string>
     <string name="settings_wp_collections_subtitle">Organize wallpapers into folders</string>
     <string name="settings_wp_history_title">Wallpaper history</string>
@@ -1507,7 +1506,6 @@
     <string name="settings_sched_source_favorites">My Favorites</string>
     <string name="settings_sched_source_local">Local folder</string>
     <string name="settings_sched_source_wallhaven">Wallhaven</string>
-    <string name="settings_sched_source_pixabay">Pixabay</string>
     <string name="settings_sched_source_bing">Bing Daily</string>
     <string name="settings_sched_source_collection">A collection…</string>
     <string name="settings_sched_wp_source_title">Wallpaper source</string>
@@ -1787,19 +1785,6 @@
     <string name="settings_services_nsfw_title">Show NSFW wallpapers</string>
     <string name="settings_services_nsfw_no_key_subtitle">Requires a Wallhaven API key to take effect</string>
     <string name="settings_services_nsfw_subtitle">Explicit content from authenticated Wallhaven account</string>
-    <string name="settings_services_pexels_enable_title">Enable Pexels source</string>
-    <string name="settings_services_pexels_on_subtitle">Shows Pexels photos and video wallpapers when a key is available</string>
-    <string name="settings_services_pexels_off_subtitle">Hides Pexels browsing and skips Pexels API calls</string>
-    <string name="settings_services_pexels_key_title">Pexels API Key</string>
-    <string name="settings_services_pexels_key_subtitle">Free key for video wallpapers (pexels.com/api)</string>
-    <string name="settings_services_pexels_dialog_title">Pexels API Key</string>
-    <string name="settings_services_pexels_dialog_desc">Get a free key at pexels.com/api/new</string>
-    <string name="settings_services_pexels_dialog_placeholder">Paste API key here</string>
-    <string name="settings_services_pixabay_enable_title">Enable Pixabay source</string>
-    <string name="settings_services_pixabay_on_subtitle">Shows Pixabay photos, widget shuffles, rotations, and video loops</string>
-    <string name="settings_services_pixabay_off_subtitle">Hides Pixabay browsing and skips Pixabay API calls</string>
-    <string name="settings_services_pixabay_key_title">Pixabay API Key</string>
-    <string name="settings_services_pixabay_key_subtitle">Free key for photos + videos (pixabay.com/api/docs)</string>
     <string name="own_sources_title">Your own sources</string>
     <string name="own_sources_subtitle">Take pictures from your own server or any https address</string>
     <string name="own_sources_description">Add an https address that answers with a picture, a list of pictures or a web server\'s folder page. They show up under Wallpapers and can be a rotation source.</string>
@@ -1830,9 +1815,6 @@
         <item quantity="one">%1$d picture</item>
         <item quantity="other">%1$d pictures</item>
     </plurals>
-    <string name="settings_services_pixabay_dialog_title">Pixabay API Key</string>
-    <string name="settings_services_pixabay_dialog_desc">Get a free key at pixabay.com/api/docs</string>
-    <string name="settings_services_pixabay_dialog_placeholder">Paste API key here</string>
     <string name="settings_storage_downloads_title">Downloads</string>
     <string name="settings_storage_downloads_subtitle">Review wallpapers, sounds, and videos saved by Aura</string>
     <string name="settings_storage_free_up_title">Free up storage</string>
@@ -1954,7 +1936,7 @@
     <string name="settings_perm_wallpaper">Set wallpaper</string>
     <string name="settings_perm_wallpaper_desc">Apply images as home or lock screen wallpaper. No data leaves the device.</string>
     <string name="settings_perm_internet">Internet</string>
-    <string name="settings_perm_internet_desc">Fetch media from Wikimedia, Wallhaven, Bing, NASA, Lemmy, and optional Pexels or Pixabay sources. GitHub builds also offer YouTube. Community features use Firebase.</string>
+    <string name="settings_perm_internet_desc">Fetch media from Wikimedia, Wallhaven, Bing, NASA and Lemmy. GitHub builds also offer YouTube. Community features use Firebase.</string>
     <string name="settings_perm_notifications">Notifications</string>
     <string name="settings_perm_notifications_desc">Daily wallpaper reminders and download completion alerts. Only active when you enable daily wallpaper or download content.</string>
     <string name="settings_perm_location">Approximate location</string>
@@ -2138,12 +2120,10 @@
     <string name="wallpapers_empty_search_title">No results for \"%1$s\"</string>
     <string name="wallpapers_empty_color_title">No wallpapers matched this tone</string>
     <string name="wallpapers_empty_community_title">No community wallpapers yet</string>
-    <string name="wallpapers_empty_pixabay_title">Pixabay needs a key before it can load</string>
     <string name="wallpapers_empty_default_title">Nothing is ready to show here yet</string>
     <string name="wallpapers_empty_search_description">Try a broader term, fewer keywords, or jump back into Discover for curated results.</string>
     <string name="wallpapers_empty_color_description">Try another tone or return to Discover for a wider mix.</string>
     <string name="wallpapers_empty_community_description">Upload a gallery image to seed the community feed.</string>
-    <string name="wallpapers_empty_pixabay_description">Add your Pixabay API key in Settings to unlock this source.</string>
     <string name="wallpapers_source_needs_key">Add a key in Settings</string>
     <string name="wallpapers_empty_default_description">Refresh the feed or switch sources to keep browsing.</string>
     <string name="wallpapers_empty_upload_action">Upload wallpaper</string>
@@ -2218,13 +2198,9 @@
     <string name="wallpapers_subtitle_color_default">Pick a tone to bias results toward a specific visual mood.</string>
     <string name="wallpapers_subtitle_wallhaven">High-signal artwork and photography with stronger filtering controls.</string>
     <string name="wallpapers_subtitle_newest">The latest wallpapers from your enabled sources, freshest first.</string>
-    <string name="wallpapers_subtitle_pexels">Clean photography and motion-friendly imagery from Pexels.</string>
-    <string name="wallpapers_subtitle_pixabay">Free-use imagery with a broad catalog once your source is configured.</string>
     <string name="wallpapers_subtitle_community">User-uploaded phone-ready wallpapers with tags, colors, and community voting.</string>
     <string name="wallpapers_subtitle_own">Pictures from the addresses you added in Settings.</string>
     <string name="wallpapers_tab_discover">Discover</string>
-    <string name="wallpapers_tab_pexels">Pexels</string>
-    <string name="wallpapers_tab_pixabay">Pixabay</string>
     <string name="wallpapers_tab_wallhaven">Wallhaven</string>
     <string name="wallpapers_tab_community">Community</string>
     <string name="wallpapers_tab_color">Color</string>
@@ -2719,7 +2695,6 @@
     <string name="video_wp_err_hls">Couldn\'t save this stream as an MP4</string>
     <string name="video_wp_err_av1">This device can\'t play AV1 video. Try a different clip.</string>
     <string name="video_wp_err_unknown_length">Aura couldn\'t tell how long this video is. Try a different clip.</string>
-    <string name="video_wp_pixabay_fallback_title">Pixabay video</string>
     <string name="video_wp_prepare_failed">Couldn\'t prepare this video</string>
     <string name="video_wp_sources_stale">Video sources are unavailable right now. Showing your last good results.</string>
     <string name="video_wp_sources_unavailable">Video sources are unavailable right now.</string>

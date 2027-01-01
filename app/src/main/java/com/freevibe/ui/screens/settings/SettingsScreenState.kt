@@ -118,8 +118,6 @@ internal data class SettingsScreenState(
     val videoFpsLimit: Int,
     val videoPlaybackSpeed: Float,
     val wallhavenApiKey: String,
-    val pexelsApiKey: String,
-    val pixabayApiKey: String,
     val generatedWallpaperProviderKey: String,
     val providerCredentialStorageUnavailable: Boolean,
     val providerCredentialReentryRequired: Boolean,
@@ -130,8 +128,6 @@ internal data class SettingsScreenState(
     val wikimediaProviderEnabled: Boolean,
     val nasaProviderEnabled: Boolean,
     val bingProviderEnabled: Boolean,
-    val pexelsProviderEnabled: Boolean,
-    val pixabayProviderEnabled: Boolean,
     val providerSetup: ProviderSetup,
     val communityProviderEnabled: Boolean,
     val communityGuidelinesAccepted: Boolean,
@@ -159,9 +155,6 @@ internal data class SettingsScreenState(
     val selectedStyleCount: Int,
     val configuredApiKeys: Int,
 ) {
-    /** Pixabay can be queried right now: in this build, switched on and keyed. */
-    val pixabayUsable: Boolean get() = providerSetup.blockFor(ContentSource.PIXABAY) == null
-
     /** The user added a source of their own and has it switched on. */
     val ownSourcesUsable: Boolean get() = providerSetup.blockFor(ContentSource.SELF_HOSTED) == null
 
@@ -250,8 +243,6 @@ internal fun rememberSettingsScreenState(
     val videoFpsLimit by viewModel.videoFpsLimit.collectAsStateWithLifecycle()
     val videoPlaybackSpeed by viewModel.videoPlaybackSpeed.collectAsStateWithLifecycle()
     val wallhavenApiKey by viewModel.wallhavenApiKey.collectAsStateWithLifecycle()
-    val pexelsApiKey by viewModel.pexelsApiKey.collectAsStateWithLifecycle()
-    val pixabayApiKey by viewModel.pixabayApiKey.collectAsStateWithLifecycle()
     val generatedWallpaperProviderKey by viewModel.generatedWallpaperProviderKey.collectAsStateWithLifecycle()
     val providerCredentialStorageUnavailable by viewModel.providerCredentialStorageUnavailable.collectAsStateWithLifecycle()
     val providerCredentialReentryRequired by viewModel.providerCredentialReentryRequired.collectAsStateWithLifecycle()
@@ -262,8 +253,6 @@ internal fun rememberSettingsScreenState(
     val wikimediaProviderEnabled by viewModel.wikimediaProviderEnabled.collectAsStateWithLifecycle()
     val nasaProviderEnabled by viewModel.nasaProviderEnabled.collectAsStateWithLifecycle()
     val bingProviderEnabled by viewModel.bingProviderEnabled.collectAsStateWithLifecycle()
-    val pexelsProviderEnabled by viewModel.pexelsProviderEnabled.collectAsStateWithLifecycle()
-    val pixabayProviderEnabled by viewModel.pixabayProviderEnabled.collectAsStateWithLifecycle()
     val providerSetup by viewModel.providerSetup.collectAsStateWithLifecycle()
     val communityProviderEnabled by viewModel.communityProviderEnabled.collectAsStateWithLifecycle()
     val communityGuidelinesAccepted by viewModel.communityGuidelinesAccepted.collectAsStateWithLifecycle()
@@ -300,15 +289,7 @@ internal fun rememberSettingsScreenState(
         hasPersistedWritePermission(context, autoBackupFolderUri)
     }
     val selectedStyleCount = remember(userStyles) { countSelectedStyles(userStyles) }
-    val configuredApiKeys = remember(
-        wallhavenApiKey,
-        pexelsApiKey,
-        pixabayApiKey,
-        generatedWallpaperProviderKey,
-    ) {
-        listOf(wallhavenApiKey, pexelsApiKey, pixabayApiKey, generatedWallpaperProviderKey)
-            .count { it.isNotBlank() }
-    }
+    val configuredApiKeys = listOf(wallhavenApiKey, generatedWallpaperProviderKey).count { it.isNotBlank() }
 
     return SettingsScreenState(
         autoWpEnabled = autoWpEnabled,
@@ -379,8 +360,6 @@ internal fun rememberSettingsScreenState(
         videoFpsLimit = videoFpsLimit,
         videoPlaybackSpeed = videoPlaybackSpeed,
         wallhavenApiKey = wallhavenApiKey,
-        pexelsApiKey = pexelsApiKey,
-        pixabayApiKey = pixabayApiKey,
         generatedWallpaperProviderKey = generatedWallpaperProviderKey,
         providerCredentialStorageUnavailable = providerCredentialStorageUnavailable,
         providerCredentialReentryRequired = providerCredentialReentryRequired,
@@ -391,8 +370,6 @@ internal fun rememberSettingsScreenState(
         wikimediaProviderEnabled = wikimediaProviderEnabled,
         nasaProviderEnabled = nasaProviderEnabled,
         bingProviderEnabled = bingProviderEnabled,
-        pexelsProviderEnabled = pexelsProviderEnabled,
-        pixabayProviderEnabled = pixabayProviderEnabled,
         providerSetup = providerSetup,
         communityProviderEnabled = communityProviderEnabled,
         communityGuidelinesAccepted = communityGuidelinesAccepted,

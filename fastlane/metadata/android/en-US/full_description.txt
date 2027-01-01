@@ -1,7 +1,7 @@
 Aura is a free, open-source Android app for wallpapers, video wallpapers, ringtones, notification sounds, and alarm tones.
 
 Features:
-- Featured pictures from Wikimedia Commons and HD and 4K wallpapers from Wallhaven, plus optional Pexels and Pixabay catalogs with your own key
+- Featured pictures from Wikimedia Commons and HD and 4K wallpapers from Wallhaven, with no key or account
 - Daily and community wallpaper picks from Bing, NASA APOD, and Lemmy
 - Twenty-five Aura Original ringtones, notifications, and alarms that work offline
 - Local wallpaper, video, GIF, ringtone, notification, and alarm imports
@@ -21,10 +21,10 @@ Features:
 - Local DataStore preferences. No ads, no tracking, and no subscription
 
 Provider availability:
-- Wallpapers: Wikimedia Commons, Wallhaven, Pexels, Pixabay, Bing Image of the Day, NASA APOD, Lemmy, Aura Community, Local device media, Aura patterns, Your own sources, AI-generated, and Open-Meteo.
-- Videos: Pexels, Pixabay, and Local device media.
+- Wallpapers: Wikimedia Commons, Wallhaven, Bing Image of the Day, NASA APOD, Lemmy, Aura Community, Local device media, Aura patterns, Your own sources, AI-generated, and Open-Meteo.
+- Videos: Local device media.
 - Sounds: Aura Originals, Aura Community, and Local device media.
-- Legacy attribution only: Reddit, Lorem Picsum, Internet Archive, Freesound, Jamendo, Audius, ccMixter, Klipy, and SoundCloud. Aura keeps source details for older saved items and does not fetch new media from these providers.
+- Legacy attribution only: Pexels, Pixabay, Reddit, Lorem Picsum, Internet Archive, Freesound, Jamendo, Audius, ccMixter, Klipy, and SoundCloud. Aura keeps source details for older saved items and does not fetch new media from these providers.
 
 Content licenses vary by source. Aura keeps source, creator, and license details when providers supply them. Optional provider keys stay on the device and aren't bundled into public releases.
 

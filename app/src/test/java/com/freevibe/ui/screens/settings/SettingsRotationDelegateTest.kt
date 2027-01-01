@@ -208,9 +208,9 @@ class SettingsRotationDelegateTest {
 
     @Test
     fun `choosing another scheduler source empties what was saved ahead`(): Unit = runBlocking {
-        delegate.setSchedulerSource("pixabay").join()
+        delegate.setSchedulerSource("bing").join()
 
-        assertEquals("pixabay", prefs.schedulerSource.first())
+        assertEquals("bing", prefs.schedulerSource.first())
         assertNothingSaved()
     }
 

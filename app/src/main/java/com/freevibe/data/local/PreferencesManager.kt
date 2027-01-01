@@ -73,25 +73,32 @@ import javax.inject.Singleton
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = "freevibe_prefs",
-    produceMigrations = { listOf(RetiredRedditSettings) },
+    produceMigrations = { listOf(RetiredSourceSettings) },
 )
 
-/** Drops what Aura kept to read Reddit's feeds, and moves a rotation that drew from Reddit to Popular. */
-internal object RetiredRedditSettings : DataMigration<Preferences> {
-    private const val KEY_PREFIX = "reddit_"
+/**
+ * Drops what Aura kept to read the feeds it no longer asks for, and moves a rotation that drew from one to Popular.
+ * Stored keys are deleted by [PreferencesManager.retireLegacyProviderCredentials], since they aren't all in here.
+ */
+internal object RetiredSourceSettings : DataMigration<Preferences> {
+    private const val REDDIT_PREFIX = "reddit_"
+    private val SWITCHES = setOf("pexels_provider_enabled", "pixabay_provider_enabled")
+    private val SOURCES = setOf("reddit", "pexels", "pixabay")
     private val ROTATION_SOURCES = listOf("auto_wp_source", "scheduler_source", "scheduler_day_source", "scheduler_night_source")
         .map(::stringPreferencesKey)
 
     override suspend fun shouldMigrate(currentData: Preferences): Boolean =
-        currentData.asMap().keys.any { it.name.startsWith(KEY_PREFIX) } ||
-            ROTATION_SOURCES.any { currentData[it] == "reddit" }
+        currentData.asMap().keys.any(::isLeftover) || ROTATION_SOURCES.any { currentData[it] in SOURCES }
 
     override suspend fun migrate(currentData: Preferences): Preferences {
         val kept = currentData.toMutablePreferences()
-        kept.asMap().keys.filter { it.name.startsWith(KEY_PREFIX) }.forEach { kept.remove(it) }
-        ROTATION_SOURCES.filter { kept[it] == "reddit" }.forEach { kept[it] = "discover" }
+        kept.asMap().keys.filter(::isLeftover).forEach { kept.remove(it) }
+        ROTATION_SOURCES.filter { kept[it] in SOURCES }.forEach { kept[it] = "discover" }
         return kept.toPreferences()
     }
+
+    private fun isLeftover(key: Preferences.Key<*>): Boolean =
+        key.name.startsWith(REDDIT_PREFIX) || key.name in SWITCHES
 
     override suspend fun cleanUp() = Unit
 }
@@ -187,18 +194,13 @@ class PreferencesManager @Inject constructor(
 
     val wallhavenApiKey: Flow<String> =
         providerCredential(ProviderCredentialKey.WALLHAVEN, Keys.WALLHAVEN_KEY, "")
-    val pexelsApiKey: Flow<String> =
-        providerCredential(ProviderCredentialKey.PEXELS, Keys.PEXELS_KEY, com.freevibe.BuildConfig.PEXELS_API_KEY)
-    val pixabayApiKey: Flow<String> =
-        providerCredential(ProviderCredentialKey.PIXABAY, Keys.PIXABAY_KEY, com.freevibe.BuildConfig.PIXABAY_API_KEY)
     val generatedWallpaperProviderKey: Flow<String> = generatedWallpaperProviderKeyForFlavor()
     val generatedContentProviderEnabled: Flow<Boolean> = get(
         Keys.GENERATED_CONTENT_PROVIDER_ENABLED,
         DEFAULT_GENERATED_CONTENT_PROVIDER_ENABLED,
     )
     val generatedContentDisclosureAccepted: Flow<Boolean> = get(Keys.GENERATED_CONTENT_DISCLOSURE_ACCEPTED, false)
-    // What's on by default comes from the provider registry. Public release builds don't embed Pexels or
-    // Pixabay keys.
+    // What's on by default comes from the provider registry.
     val wallhavenProviderEnabled: Flow<Boolean> = get(
         Keys.WALLHAVEN_PROVIDER_ENABLED,
         providerCapability(ContentSource.WALLHAVEN).enabledByDefault,
@@ -214,14 +216,6 @@ class PreferencesManager @Inject constructor(
     val nasaProviderEnabled: Flow<Boolean> = get(
         Keys.NASA_PROVIDER_ENABLED,
         providerCapability(ContentSource.NASA).enabledByDefault,
-    )
-    val pexelsProviderEnabled: Flow<Boolean> = get(
-        Keys.PEXELS_PROVIDER_ENABLED,
-        providerCapability(ContentSource.PEXELS).enabledByDefault,
-    )
-    val pixabayProviderEnabled: Flow<Boolean> = get(
-        Keys.PIXABAY_PROVIDER_ENABLED,
-        providerCapability(ContentSource.PIXABAY).enabledByDefault,
     )
     val communityProviderEnabled: Flow<Boolean> =
         if (com.freevibe.BuildConfig.FOSS_BUILD) {
@@ -244,10 +238,6 @@ class PreferencesManager @Inject constructor(
 
     suspend fun setWallhavenKey(key: String) =
         setProviderCredential(ProviderCredentialKey.WALLHAVEN, Keys.WALLHAVEN_KEY, key)
-    suspend fun setPexelsKey(key: String) =
-        setProviderCredential(ProviderCredentialKey.PEXELS, Keys.PEXELS_KEY, key)
-    suspend fun setPixabayKey(key: String) =
-        setProviderCredential(ProviderCredentialKey.PIXABAY, Keys.PIXABAY_KEY, key)
 
     /** Re-runs active encrypted credential reads after a temporary Keystore failure. */
     fun retryProviderCredentials() {
@@ -256,9 +246,12 @@ class PreferencesManager @Inject constructor(
 
     /** Removes credentials for providers that can no longer originate requests. */
     suspend fun retireLegacyProviderCredentials() {
-        providerCredentialStore.clear(ProviderCredentialKey.FREESOUND)
-        recordProviderCredentialSuccess(ProviderCredentialKey.FREESOUND)
-        dataStore.edit { it.remove(Keys.FREESOUND_KEY) }
+        RETIRED_CREDENTIALS.forEach { key ->
+            providerCredentialStore.clear(key)
+            recordProviderCredentialSuccess(key)
+        }
+        // Older versions kept the same keys here in plain text, under the same names.
+        dataStore.edit { stored -> RETIRED_CREDENTIALS.forEach { stored.remove(stringPreferencesKey(it.storageKey)) } }
         providerCredentialRevision.update { it + 1 }
     }
     suspend fun setGeneratedWallpaperProviderKey(key: String) =
@@ -274,8 +267,6 @@ class PreferencesManager @Inject constructor(
     suspend fun setBingProviderEnabled(enabled: Boolean) = set(Keys.BING_PROVIDER_ENABLED, enabled)
     suspend fun setWikimediaProviderEnabled(enabled: Boolean) = set(Keys.WIKIMEDIA_PROVIDER_ENABLED, enabled)
     suspend fun setNasaProviderEnabled(enabled: Boolean) = set(Keys.NASA_PROVIDER_ENABLED, enabled)
-    suspend fun setPexelsProviderEnabled(enabled: Boolean) = set(Keys.PEXELS_PROVIDER_ENABLED, enabled)
-    suspend fun setPixabayProviderEnabled(enabled: Boolean) = set(Keys.PIXABAY_PROVIDER_ENABLED, enabled)
     suspend fun setCommunityProviderEnabled(enabled: Boolean) {
         if (!com.freevibe.BuildConfig.FOSS_BUILD) {
             set(Keys.COMMUNITY_PROVIDER_ENABLED, enabled)
@@ -659,7 +650,7 @@ class PreferencesManager @Inject constructor(
 
     private fun ownSourceCredentialKey(id: String) = ProviderCredentialKey(OWN_SOURCE_CREDENTIAL_PREFIX + id)
 
-    /** Provider switches and saved keys as one value, for the search and source menus. */
+    /** Provider switches as one value, for the search and source menus. */
     val providerSetup: Flow<ProviderSetup> = combine(
         combine(
             wallhavenProviderEnabled,
@@ -676,28 +667,12 @@ class PreferencesManager @Inject constructor(
                 ContentSource.NASA to nasa,
             )
         },
-        combine(
-            wikimediaProviderEnabled,
-            pexelsProviderEnabled,
-            pixabayProviderEnabled,
-            pexelsApiKey,
-            pixabayApiKey,
-        ) { wikimedia, pexels, pixabay, pexelsKey, pixabayKey ->
-            ProviderSetup(
-                enabled = mapOf(
-                    ContentSource.WIKIMEDIA to wikimedia,
-                    ContentSource.PEXELS to pexels,
-                    ContentSource.PIXABAY to pixabay,
-                ),
-                keyed = buildSet {
-                    if (pexelsKey.isNotBlank()) add(ContentSource.PEXELS)
-                    if (pixabayKey.isNotBlank()) add(ContentSource.PIXABAY)
-                },
-            )
-        },
+        wikimediaProviderEnabled,
         ownSourcesEnabled,
-    ) { switches, keyedSources, own ->
-        keyedSources.copy(enabled = switches + keyedSources.enabled + (ContentSource.SELF_HOSTED to own))
+    ) { switches, wikimedia, own ->
+        ProviderSetup(
+            enabled = switches + mapOf(ContentSource.WIKIMEDIA to wikimedia, ContentSource.SELF_HOSTED to own),
+        )
     }.distinctUntilChanged()
 
     suspend fun setYtSoundQueryRingtones(q: String) = set(Keys.YT_SOUND_RINGTONES, q)
@@ -1077,17 +1052,12 @@ class PreferencesManager @Inject constructor(
 
     private object Keys {
         val WALLHAVEN_KEY = stringPreferencesKey("wallhaven_api_key")
-        val PEXELS_KEY = stringPreferencesKey("pexels_api_key")
-        val PIXABAY_KEY = stringPreferencesKey("pixabay_api_key")
-        val FREESOUND_KEY = stringPreferencesKey("freesound_api_key")
         val GENERATED_CONTENT_PROVIDER_ENABLED = booleanPreferencesKey("generated_content_provider_enabled")
         val GENERATED_CONTENT_DISCLOSURE_ACCEPTED = booleanPreferencesKey("generated_content_disclosure_accepted")
         val WALLHAVEN_PROVIDER_ENABLED = booleanPreferencesKey("wallhaven_provider_enabled")
         val BING_PROVIDER_ENABLED = booleanPreferencesKey("bing_provider_enabled")
         val WIKIMEDIA_PROVIDER_ENABLED = booleanPreferencesKey("wikimedia_provider_enabled")
         val NASA_PROVIDER_ENABLED = booleanPreferencesKey("nasa_provider_enabled")
-        val PEXELS_PROVIDER_ENABLED = booleanPreferencesKey("pexels_provider_enabled")
-        val PIXABAY_PROVIDER_ENABLED = booleanPreferencesKey("pixabay_provider_enabled")
         val COMMUNITY_PROVIDER_ENABLED = booleanPreferencesKey("community_provider_enabled")
         val COMMUNITY_GUIDELINES_ACCEPTED_VERSION = intPreferencesKey("community_guidelines_accepted_version")
         val AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")

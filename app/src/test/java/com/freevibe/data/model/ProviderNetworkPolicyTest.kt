@@ -8,6 +8,8 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private val SAVED_MEDIA_SOURCES = setOf(ContentSource.REDDIT, ContentSource.PEXELS, ContentSource.PIXABAY)
+
 class ProviderNetworkPolicyTest {
 
     @Test
@@ -35,17 +37,19 @@ class ProviderNetworkPolicyTest {
     }
 
     @Test
-    fun `pixabay declares twenty four hour cache and retry policy`() {
-        val policy = providerNetworkPoliciesBySource.getValue(ContentSource.PIXABAY)
+    fun `saved Pexels and Pixabay files still load but nothing asks either API`() {
+        val pexels = providerNetworkPoliciesBySource.getValue(ContentSource.PEXELS)
+        assertEquals(setOf("images.pexels.com", "videos.pexels.com"), pexels.savedMediaHostSuffixes)
+        assertTrue(pexels.allowsBatchDownload(30))
+        assertFalse(pexels.allowsBatchDownload(31))
 
-        assertEquals(PROVIDER_CACHE_TTL_PIXABAY_MS, policy.requestCacheTtlMs)
-        assertEquals(PROVIDER_CACHE_TTL_PIXABAY_MS, policy.mediaUrlTtlMs)
-        assertEquals(RetryAfterHandling.DELTA_SECONDS, policy.retryAfterHandling)
-        assertTrue(policy.hostSuffixes.contains("pixabay.com"))
-        assertTrue(policy.allowsAutomaticPrefetch(30))
-        assertFalse(policy.allowsAutomaticPrefetch(31))
-        assertTrue(policy.allowsBatchDownload(30))
-        assertFalse(policy.allowsBatchDownload(31))
+        val pixabay = providerNetworkPoliciesBySource.getValue(ContentSource.PIXABAY)
+        assertEquals(setOf("pixabay.com"), pixabay.savedMediaHostSuffixes)
+
+        listOf(pexels, pixabay).forEach { policy ->
+            assertEquals(null, policy.requestCacheTtlMs)
+            assertFalse("${policy.source} prefetch", policy.allowsAutomaticPrefetch(1))
+        }
     }
 
     @Test
@@ -59,7 +63,7 @@ class ProviderNetworkPolicyTest {
                 assertFalse(policy.allowsAutomaticPrefetch(1))
                 assertTrue(policy.quotaSummary.startsWith("Legacy attribution only."))
                 assertTrue(policy.diagnosticSummary.contains("prefetch blocked"))
-                if (policy.source != ContentSource.REDDIT) {
+                if (policy.source !in SAVED_MEDIA_SOURCES) {
                     assertTrue("${policy.source}", policy.savedMediaHostSuffixes.isEmpty())
                     assertFalse("${policy.source}", policy.allowsBatchDownload(1))
                     assertTrue("${policy.source}", policy.diagnosticSummary.contains("batch blocked"))
@@ -81,7 +85,8 @@ class ProviderNetworkPolicyTest {
     fun `retry host suffixes are policy derived`() {
         val hosts = providerRetryAfterHostSuffixes()
 
-        assertTrue(hosts.contains("pixabay.com"))
+        // Pixabay's search API was the other host that sent Retry-After, and Aura no longer calls it.
+        assertFalse(hosts.contains("pixabay.com"))
         assertTrue(hosts.contains("wikimedia.org"))
         assertFalse(hosts.contains("freesound.org"))
         assertFalse(hosts.contains("openverse.org"))

@@ -8,10 +8,10 @@
     "manifestPath": "docs/providers/provider-manifest.json",
     "buildFlavor": "FULL",
     "releaseChannel": "PLAY",
-    "wallpaper": ["WIKIMEDIA", "WALLHAVEN", "PEXELS", "PIXABAY", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "SELF_HOSTED", "AI_GENERATED", "OPEN_METEO"],
-    "video": ["PEXELS", "PIXABAY", "LOCAL"],
+    "wallpaper": ["WIKIMEDIA", "WALLHAVEN", "BING", "NASA", "LEMMY", "COMMUNITY", "LOCAL", "PROCEDURAL", "SELF_HOSTED", "AI_GENERATED", "OPEN_METEO"],
+    "video": ["LOCAL"],
     "sound": ["BUNDLED", "COMMUNITY", "LOCAL"],
-    "legacyAttributionOnly": ["REDDIT", "PICSUM", "INTERNET_ARCHIVE", "FREESOUND", "JAMENDO", "AUDIUS", "CCMIXTER", "KLIPY", "SOUNDCLOUD"]
+    "legacyAttributionOnly": ["PEXELS", "PIXABAY", "REDDIT", "PICSUM", "INTERNET_ARCHIVE", "FREESOUND", "JAMENDO", "AUDIUS", "CCMIXTER", "KLIPY", "SOUNDCLOUD"]
   },
   "requiredEvidencePaths": [
     "app/build.gradle.kts",

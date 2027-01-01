@@ -11,7 +11,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.ImageSearch
@@ -65,8 +64,6 @@ internal fun ServicesCommunitySettingsSection(
     blockedCommunityCreators: List<CommunityBlockedUser>,
     communityBlockAction: CommunityBlockActionState,
     wallhavenApiKey: String,
-    pexelsApiKey: String,
-    pixabayApiKey: String,
     generatedWallpaperProviderKey: String,
     providerCredentialStorageUnavailable: Boolean,
     providerCredentialReentryRequired: Boolean,
@@ -76,8 +73,6 @@ internal fun ServicesCommunitySettingsSection(
     wallhavenProviderEnabled: Boolean,
     wikimediaProviderEnabled: Boolean,
     nasaProviderEnabled: Boolean,
-    pexelsProviderEnabled: Boolean,
-    pixabayProviderEnabled: Boolean,
     showSketchyContent: Boolean,
     showNsfwContent: Boolean,
     onCreatorProfileClick: () -> Unit,
@@ -89,23 +84,17 @@ internal fun ServicesCommunitySettingsSection(
     var showBlockedCreators by remember { mutableStateOf(false) }
     var showCommunityGuidelines by remember { mutableStateOf(false) }
     var showWallhavenKey by remember { mutableStateOf(false) }
-    var showPexelsKey by remember { mutableStateOf(false) }
-    var showPixabayKey by remember { mutableStateOf(false) }
     var showOwnSources by remember { mutableStateOf(false) }
     val retryProviderKeysMessage = stringResource(R.string.settings_services_provider_key_retrying)
     val openFirstBlankProviderKey = {
         when {
             ProviderCredentialKey.WALLHAVEN.storageKey in providerCredentialReentryKeys -> showWallhavenKey = true
-            ProviderCredentialKey.PEXELS.storageKey in providerCredentialReentryKeys -> showPexelsKey = true
-            ProviderCredentialKey.PIXABAY.storageKey in providerCredentialReentryKeys -> showPixabayKey = true
             generatedWallpaperCredentialNeedsReentryForFlavor(providerCredentialReentryKeys) -> {
                 onGeneratedWallpapersClick()
             }
             providerCredentialReentryKeys.any { it.startsWith(PreferencesManager.OWN_SOURCE_CREDENTIAL_PREFIX) } ->
                 showOwnSources = true
             wallhavenApiKey.isBlank() -> showWallhavenKey = true
-            pexelsApiKey.isBlank() -> showPexelsKey = true
-            pixabayApiKey.isBlank() -> showPixabayKey = true
             else -> onGeneratedWallpapersClick()
         }
     }
@@ -275,40 +264,6 @@ internal fun ServicesCommunitySettingsSection(
             checked = showNsfwContent,
             onCheckedChange = viewModel::setShowNsfw,
         )
-        SettingsToggle(
-            icon = Icons.Default.PhotoLibrary,
-            title = stringResource(R.string.settings_services_pexels_enable_title),
-            subtitle = if (pexelsProviderEnabled) {
-                stringResource(R.string.settings_services_pexels_on_subtitle)
-            } else {
-                stringResource(R.string.settings_services_pexels_off_subtitle)
-            },
-            checked = pexelsProviderEnabled,
-            onCheckedChange = viewModel::setPexelsProviderEnabled,
-        )
-        SettingsItem(
-            icon = Icons.Default.Key,
-            title = stringResource(R.string.settings_services_pexels_key_title),
-            subtitle = stringResource(R.string.settings_services_pexels_key_subtitle),
-            onClick = { showPexelsKey = true },
-        )
-        SettingsToggle(
-            icon = Icons.Default.Collections,
-            title = stringResource(R.string.settings_services_pixabay_enable_title),
-            subtitle = if (pixabayProviderEnabled) {
-                stringResource(R.string.settings_services_pixabay_on_subtitle)
-            } else {
-                stringResource(R.string.settings_services_pixabay_off_subtitle)
-            },
-            checked = pixabayProviderEnabled,
-            onCheckedChange = viewModel::setPixabayProviderEnabled,
-        )
-        SettingsItem(
-            icon = Icons.Default.Key,
-            title = stringResource(R.string.settings_services_pixabay_key_title),
-            subtitle = stringResource(R.string.settings_services_pixabay_key_subtitle),
-            onClick = { showPixabayKey = true },
-        )
         SettingsItem(
             icon = Icons.Default.Dns,
             title = stringResource(R.string.own_sources_title),
@@ -376,26 +331,6 @@ internal fun ServicesCommunitySettingsSection(
             placeholder = stringResource(R.string.settings_services_wallhaven_dialog_placeholder),
             onSave = viewModel::setWallhavenKey,
             onDismiss = { showWallhavenKey = false },
-        )
-    }
-    if (showPexelsKey) {
-        ProviderApiKeyDialog(
-            title = stringResource(R.string.settings_services_pexels_dialog_title),
-            description = stringResource(R.string.settings_services_pexels_dialog_desc),
-            value = pexelsApiKey,
-            placeholder = stringResource(R.string.settings_services_pexels_dialog_placeholder),
-            onSave = viewModel::setPexelsKey,
-            onDismiss = { showPexelsKey = false },
-        )
-    }
-    if (showPixabayKey) {
-        ProviderApiKeyDialog(
-            title = stringResource(R.string.settings_services_pixabay_dialog_title),
-            description = stringResource(R.string.settings_services_pixabay_dialog_desc),
-            value = pixabayApiKey,
-            placeholder = stringResource(R.string.settings_services_pixabay_dialog_placeholder),
-            onSave = viewModel::setPixabayKey,
-            onDismiss = { showPixabayKey = false },
         )
     }
 }

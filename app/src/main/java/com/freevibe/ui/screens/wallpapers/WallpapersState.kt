@@ -35,8 +35,6 @@ enum class WallpaperTab {
     DISCOVER,
     NEWEST,
     WALLHAVEN,
-    PEXELS,
-    PIXABAY,
     COMMUNITY,
     OWN,
     COLOR,

@@ -4,8 +4,6 @@
 sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk
 
 # Optional provider keys. The app also lets users configure keys in Settings.
-pexels.api.key=
-pixabay.api.key=
 stability.ai.key=
 
 # Required only for signed release builds.

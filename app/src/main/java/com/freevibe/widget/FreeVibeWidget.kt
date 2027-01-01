@@ -287,7 +287,7 @@ private fun WidgetContent(
                     modifier = GlanceModifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
                 ) {
-                    QuickActionBtn("Pixabay", GlanceModifier.defaultWeight(), actionRunCallback<ShufflePixabayAction>(), ColorProvider(Color(0xFF00AB6C)))
+                    QuickActionBtn(LocalContext.current.getString(R.string.browse_rail_popular), GlanceModifier.defaultWeight(), actionRunCallback<ShufflePopularAction>(), ColorProvider(Color(0xFF00AB6C)))
                     Spacer(GlanceModifier.width(4.dp))
                     QuickActionBtn("Bing", GlanceModifier.defaultWeight(), actionRunCallback<ShuffleBingAction>(), ColorProvider(Color(0xFF2B7FFF)))
                 }
@@ -409,12 +409,21 @@ class OpenCurrentWallpaperAction : ActionCallback {
     }
 }
 
+class ShufflePopularAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
+        shufflePopular(context)
+}
+
+/** A widget drawn before Pixabay stopped being a source still calls this by name, until it's next drawn. */
 class ShufflePixabayAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        if (applyFromSource(context, "pixabay", WallpaperTarget.BOTH)) {
-            updateWidgetStats(context)
-            FreeVibeWidget().updateAll(context)
-        }
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
+        shufflePopular(context)
+}
+
+private suspend fun shufflePopular(context: Context) {
+    if (applyFromSource(context, "discover", WallpaperTarget.BOTH)) {
+        updateWidgetStats(context)
+        FreeVibeWidget().updateAll(context)
     }
 }
 
@@ -471,7 +480,6 @@ private suspend fun applyFromSource(context: Context, source: String, target: Wa
         try {
             val ep = getEntryPoint(context)
             val items = when (source) {
-                "pixabay" -> ep.wallpaperRepository().getPixabay(page = (1..5).random()).items
                 "bing" -> ep.wallpaperRepository().getBingDaily(page = 1).items
                 else -> ep.wallpaperRepository().getDiscover(page = 1).items
             }
