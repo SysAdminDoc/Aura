@@ -42,6 +42,7 @@ Actionable work only. Historical and completed roadmap material is archived in C
   Touches: `docs/distribution/` (a dependency-risk record), README feature table, `SmartCropDetector.kt`, `DepthPortraitComposer.kt`, `ParallaxWallpaperService.kt`.
   Acceptance: a record names the artifact, its 2023 publish date, the three features that depend on it, and the chosen response if it is withdrawn or crashes; all three features degrade visibly rather than silently when segmentation is unavailable, and tests cover those paths; the README states which features the FOSS build omits.
   Complexity: S
+  Note 2027-01-01: Depth Anything V2's "Depth-Anything-V2-Small model is under the Apache-2.0 license" (https://raw.githubusercontent.com/DepthAnything/Depth-Anything-V2/main/README.md), and it's the smallest of a family that runs "from 25M to 1.3B params" (https://arxiv.org/abs/2406.09414). A depth map can drive parallax, and Rift pairs one with ML Kit for that (https://github.com/dipesht16/Rift/releases/tag/v2.1.9), but smart crop and depth portraits read a subject mask (`SmartCropDetector.kt:35` asks ML Kit for a foreground confidence mask), so `foss` would also need an open segmentation model. Either one means a model download and an inference runtime, so weigh the size first.
 
   Note 2026-08-23: upstream issue googlesamples/mlkit#1017 reports an uncatchable API 36 SIGSEGV in the exact beta1 artifact. Before choosing a fallback, run the full release build through `SmartCropDetector`, `DepthPortraitComposer`, and `ParallaxWallpaperService` on API 36; if reproduced, prevent inference on affected devices until a patched artifact or tested replacement is available. Confidence: Needs live validation in Aura.
   Note 2026-12-22: the artifact is still 16.0.0-beta1 from 2023.
@@ -178,6 +179,7 @@ These sat in `Roadmap_Blocked.md` behind the toolchain upgrade or a missing test
   Acceptance: the contact picker opens, sets a ringtone and clears it; tablet, foldable and landscape screenshots of the main routes show nothing clipped or stretched; logcat and `dumpsys audio` show no AudioHardening refusal while a sound previews and a ringtone applies; every provider loads with no cleartext or local-network denial.
   Complexity: M
   Note 2026-12-22: add a contacts query check, since target 37 enforces strict contacts SQL (https://developer.android.com/about/versions/17/behavior-changes-17).
+  Note 2027-01-01: on the foldable profile, also apply a picture and a video wallpaper, fold and unfold, and check the crop on each screen and that the live wallpaper keeps drawing through the surface change. Aura has no fold-aware code, so this is the first look.
 
 - [ ] P1 — Run the background-work packet on a phone
   Why: `docs/background-work-device-evidence.md` lists the captures for job quota, rotation triggers, Data Saver and battery behavior, and none of them has been run on Android 16.
@@ -244,6 +246,7 @@ These sat in `Roadmap_Blocked.md` behind the toolchain upgrade or a missing test
   Why: carried over from the Next tier. It waited on the toolchain upgrade.
   Complexity: L
   Note 2026-12-27: a dimmed MP4 wallpaper goes through Media3's GL effects now. GIF, parallax and weather wallpapers, and an MP4 with dimming off, still draw their own way.
+  Note 2027-01-01: the weather wallpaper draws its AGSL presets on `holder.lockCanvas()` (`service/WeatherWallpaperService.kt:469`), a software canvas, and "Software rendering doesn't support RuntimeShader" (https://api.stackexchange.com/2.3/questions/77950965?site=stackoverflow&filter=withbody). A preset that throws falls back to its static gradient for good (`service/AgslShaderGallery.kt:200-211`), so on `main` the presets probably never animate. `lockHardwareCanvas()`, there since Android 8.0, fixes that without waiting for the GL pipeline, as long as each surface keeps the one kind of canvas it first handed out and every frame redraws the whole surface. Needs live validation.
 
 - [ ] P2 — Lock screen depth: tuck the clock behind the subject and add lock screen Glance widgets (NX-2)
   Why: carried over from the Next tier. It waited on the toolchain upgrade.
@@ -301,6 +304,7 @@ Sources and measurements are in `RESEARCH.md`.
   Acceptance: the wrapper runs 9.9.4 with its published checksum; the resolved graph shows jackson-core and jackson-databind at 2.18.11 or later and protobufjs at 7.6.6; JitPack is limited to the NewPipe groups with `includeGroup`; neither lock file holds websocket-driver below 0.8.3, and `npm audit --prefix functions` reports no high or critical finding; both flavors build and the touched tests pass.
   Complexity: S
   Note 2026-12-31: Kotlin 2.4.21 is fully supported only up to Gradle 9.7.0 and AGP 9.3.1, and 2.5.0 only to Gradle 9.8.1 and AGP 9.4.1, so Aura already builds outside the tested range and a Gradle warning about it isn't a regression (https://kotlinlang.org/docs/gradle-configure-project.html). GitHub lists nine open websocket-driver alerts, the critical GHSA-v36f-rjg3-3v46 among them, all fixed by 0.8.3. The Firebase chain pins faye-websocket 0.11.4, which accepts `websocket-driver >=0.5.1`, so refreshing the two lock files clears them with no firebase-admin major. The root lock file and the audit check are now in Touches and Acceptance.
+  Note 2027-01-01: firebase-functions 7.4.1 (2026-12-15) says "Callable and task queue functions no longer log the request body when it is missing" (https://github.com/firebase/firebase-functions/releases/tag/v7.4.1). The 7.3.2 that `functions/package.json` pins still passes `req.body` to `logger.warn` (https://raw.githubusercontent.com/firebase/firebase-functions/v7.3.2/src/common/providers/https.ts), so take 7.4.1 with the lock file refresh. The functions have never been deployed, so nothing was logged.
 
 ### P2
 
@@ -312,6 +316,7 @@ Sources and measurements are in `RESEARCH.md`.
   Acceptance: on a phone, a Kustom widget using `$si(wpcolor1)$` is checked against each of Aura's three live wallpapers and the result recorded; with Muzei installed and Aura picked as its source, Muzei's artwork changes within a minute of an Aura apply, and a Kustom widget in Kolorette's setup follows it; nothing is shared while the setting is off.
   Complexity: M
   Note 2026-12-31: Kustom also reads variables that apps send with `org.kustom.action.SEND_VAR` (https://docs.kustom.rocks/docs/developers/send_variables_broadcast/), which "Tell automation apps when Aura changes the wallpaper" would add. KLWP 3.83 (2026-12-29) fixed wallpaper colors reading as transparent on Samsung One UI, so do the `wpcolor1` check on a Samsung with 3.83 or later (https://docs.kustom.rocks/docs/downloads/changelog-klwp/). Kolorette's route only works while Muzei is the active wallpaper, since other apps read Muzei's current artwork through it (https://github.com/muzei/muzei/blob/main/muzei-api/src/main/java/com/google/android/apps/muzei/api/MuzeiContract.kt). A normal Aura apply sets the system wallpaper and would replace Muzei (`WallpaperApplier.kt:900-903`), so with Aura picked as Muzei's source an apply has to go to Muzei instead. Check that on a phone before promising the one-minute update.
+  Note 2027-01-01: Muzei's API "makes it possible for any app to provide wallpapers to Muzei via just a few steps" (https://api.muzei.co/reference/index.html), so the same provider could also offer the user's favorites or one collection.
 
 - [ ] P2 — Make onboarding's style picks and promises true
   Why: styles search Wallhaven now that it's on by default, but the Commons pictures in Popular still ignore them, and onboarding never says which sources are on.
@@ -357,6 +362,7 @@ Sources and measurements are in `RESEARCH.md`.
   Acceptance: the resolved graph shows jsoup 1.23.2 or later; search and a 30 second sound preview work on Android 8 and Android 17; the PO token setting still works for the web client or its removed parts are gone from settings.
   Complexity: M
   Note 2026-12-31: NewPipeExtractor PR #1568, merged 2026-12-31, removes `StreamInfo.getAudioStreams()`, which `resolveNewPipeAudio` calls (`data/repository/YouTubeRepository.kt:477`). Stay on 0.27.x for this item, and move that call to the replacement API before taking the release after 0.27.3 (https://github.com/TeamNewPipe/NewPipeExtractor/pull/1568).
+  Note 2027-01-01: 0.27.3 pins jsoup 1.24.1 (https://raw.githubusercontent.com/TeamNewPipe/NewPipeExtractor/v0.27.3/gradle/libs.versions.toml), which is past the 1.23.2 fix for GHSA-65r4-943x-97jj.
 
 - [ ] P2 — Test the live services against Android 18's memory limits
   Why: Android 18 applies soft memory limits to apps running media or special-use services with nothing on screen, which is how Aura's rotation trigger and sound preview run.
@@ -441,6 +447,7 @@ Sources and measurements are in `RESEARCH.md`.
   Acceptance: Media3 1.11.2, activity 1.13.1, Paging 3.5.3, Coil 3.7.0 and KSP 2.3.16 are in; both flavors build and the touched tests pass. Leave Material 3 1.5, Hilt 2.61, Kotlin 2.5 and Media3 1.12 for their own changes.
   Complexity: S
   Note 2026-12-31: AGP 9.5.3, Lifecycle 2.11.1 and Robolectric 4.18.1 also fit this batch. Compose BOM 2026.12.00 maps Material 3 1.5.0, so it goes with the Material 3 change. DataStore 1.3.0 is a minor release and Roborazzi 1.85.0 is well past the 1.77.0 in use and may move screenshot baselines, so give each its own change.
+  Note 2027-01-01: zxing 3.6.0 fixes a "QR decode failure for small/native-size images" (https://github.com/zxing/zxing/releases/tag/zxing-3.6.0), which matters for collection import (`service/CollectionExporter.kt:460-464`). kotlinx.serialization 1.13.0 is based on Kotlin 2.4.10 and reverts a breaking change from 1.12.0 (https://github.com/Kotlin/kotlinx.serialization/releases/tag/v1.13.0). core-ktx 1.20.0 (2026-12-16, https://developer.android.com/jetpack/androidx/releases/core) and MockK 1.14.13 (https://repo1.maven.org/maven2/io/mockk/mockk/maven-metadata.xml) fit the batch too. Aura pins 3.5.4, 1.12.0, 1.19.1 and 1.14.11.
 
 ## Drain Leftovers — 2026-12-27
 
@@ -563,6 +570,7 @@ From the research pass of 2026-12-31.
   Touches: `WallpaperHistoryScreen.kt`, `WallpaperHistoryManager.kt`, `WallpaperApplier.kt` (to store Android's wallpaper ID per screen after each apply), `FreeVibeWidget.kt` (its Shuffle applies without going through history), strings in `values/` and `values-zh/`, tests.
   Acceptance: the entry `showing()` picks for home and for lock carries "On home now" and "On lock now" (or one "On both now"); a later apply, rotation and widget Shuffle included, moves the label; when another app has set that screen since (its wallpaper ID moved), no label shows; card dates follow the phone's 12 or 24 hour setting (line 154 uses a fixed `MMM d, h:mm a`).
   Complexity: M
+  Note 2027-01-01: Paperize 5.0.0 (2027-01-01) added "Tap the current Home or Lock wallpaper to see the full photo and copy its filename." (https://github.com/Anthonyy232/Paperize/releases/tag/v5.0.0).
 
 - [ ] P3 — Tell automation apps when Aura changes the wallpaper
   Why: Tasker, MacroDroid and Kustom can tell Aura to rotate, but Aura never says what it applied, so a widget can't show the artist and a task can't react to a change. Kustom reads variables other apps send with `org.kustom.action.SEND_VAR`, and Tasker's plugin library has event conditions for this.
@@ -584,6 +592,7 @@ From the research pass of 2026-12-31.
   Touches: `ParallaxWallpaperService.kt`, tests.
   Acceptance: with Remove animations on, the parallax wallpaper shows its picture with no tilt or drift; turning the setting off brings the tilt back without reapplying; video wallpapers keep playing as chosen.
   Complexity: S
+  Note 2027-01-01: doodle-android makes the same call, "Permanent animations (when tilting the device) are optional" (https://raw.githubusercontent.com/patzly/doodle-android/main/README.md).
 
 - [ ] P3 — Take the larger library updates one change each
   Why: the routine batch leaves several updates "for their own changes", and none of them has an item, so they never get done.
@@ -591,3 +600,127 @@ From the research pass of 2026-12-31.
   Touches: `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `docs/legal/dependency-notices.lock.json`, the screenshot baselines for Material 3 and Roborazzi.
   Acceptance: each update lands as its own commit with both flavors building and the touched tests passing; the Material 3 and Roborazzi changes re-record only baselines a person has looked at; Kotlin 2.5 goes with a matching KSP, and a Gradle warning about the tested AGP range is noted, not treated as a failure.
   Complexity: M
+  Note 2027-01-01: Firebase BoM 35.3.0 is still the newest (https://dl.google.com/android/maven2/com/google/firebase/firebase-bom/maven-metadata.xml), and `Roadmap_Blocked.md` already asks for it before uploads go live, so this is that change. The pin is `app/build.gradle.kts:419` (34.17.0), outside this item's Touches. In the 35 line, App Check 20.1.1 "Fixed App Check token requests that never completed when the AppCheckProvider didn't return a token" and Storage 23.0.1 "Fixed truncated uploads that were reported as successful." The only library the 35.0.0 major release dropped is the ML model downloader, which "was removed from the BoM" and which Aura doesn't use (https://firebase.google.com/support/release-notes/android). Give it its own change, with the resolved Storage and `foss` graph checks the blocked note asks for.
+
+## Research-Driven Additions — 2027-01-01
+
+From the 2027-01-01 research pass. Evidence and reasoning are in RESEARCH.md.
+
+### P1
+
+- [ ] P1 — Retire the Stability AI wallpaper generator, whose API stopped answering on 2026-12-10
+  Why: Stability AI retired every `/v2beta/stable-image` endpoint on 2026-12-10, so every request the full build's generator sends fails, while the README and Settings still offer it.
+  Evidence: https://docs.stability.ai/release-notes ("Requests to these endpoints no longer succeed."); `app/src/full/java/com/freevibe/data/remote/stability/StabilityAiApi.kt:19` posts to `v2beta/stable-image/generate/core`; README line 51 and the "AI-generated" row of the provider table.
+  Touches: `app/src/full/java/com/freevibe/data/remote/stability/`, `data/repository/StabilityGeneratedWallpaperBackend.kt`, `di/GeneratedWallpaperModule.kt`, `ui/GeneratedWallpaperRoute.kt`, `ui/screens/aigenerate/`, `ui/screens/settings/GeneratedWallpaperProviderSettings.kt` and `data/local/GeneratedWallpaperCredentialBinding.kt` (all under `app/src/full/java/com/freevibe/`), the FOSS stand-ins in `app/src/foss/`, `data/repository/AiWallpaperRepository.kt` (its constructor takes the generation backend, `:34`), `ui/screens/favorites/FavoritesViewModel.kt`, `ui/FreeVibeRoot.kt:562` (`generatedWallpaperRoute`), `tools/provider_credential_storage_check.py` (it requires a Stability row, `:491`), `app/build.gradle.kts`, `app/src/full/res/values*/strings.xml`, `data/legal/ProviderCapability.kt`, `data/legal/ProviderDisclosure.kt`, `data/model/ProviderNetworkPolicy.kt`, `data/local/ProviderCredentialStore.kt`, `docs/security/network-endpoints.json`, README, the privacy policy, tests.
+  Acceptance: both flavors compile and `tools/provider_credential_storage_check.py` passes without a Stability row; `AiWallpaperRepository` manages saved generated wallpapers with no generation backend behind it; the full build no longer shows the generator, its Settings row or its key field; `stability_ai_key` is in `RETIRED_CREDENTIALS` (`data/local/ProviderCredentialStore.kt:29`), so an upgraded phone drops the stored key at startup the way Pexels' and Pixabay's were dropped; wallpapers made before still open, apply and rotate and keep their AI label; `api.stability.ai` is gone from `docs/security/network-endpoints.json`; no source file mentions `v2beta/stable-image`; README and CHANGELOG say the generator was retired and why.
+  Complexity: M
+  Recommend: retire it, because Stability's API now only makes audio, AI art was the top complaint in the 2026 wallpaper app threads, and the generator was off by default and in the full build only. The risk is full-build users who used it losing it. If the owner wants to keep it, keep the backend interface and write one backend for a provider whose terms allow wallpaper use, after a terms review.
+
+### P2
+
+- [ ] P2 — Show the license texts for the yt-dlp, Python and QuickJS payload Aura ships
+  Why: the bundled yt-dlp contains ISC code from meriyah and MIT code from astring, and the same payload carries Python 3.12 with its libraries and QuickJS, but Settings > About > Open source licenses lists yt-dlp as Unlicense only and shows nothing for the rest. The two notices do sit inside the file (`yt_dlp_ejs/yt/solver/lib.min.js`, lines 12 and 40), where no user will find them. The two GPL-3.0 libraries on the same path, youtubedl-android and NewPipeExtractor, also need their license text and a link to the exact source.
+  Evidence: https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.12/README.md (license section); `docs/security/ytdlp-cve-policy.json` `bundledPayloadSha256` equals the `yt-dlp` line in https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/SHA2-256SUMS; `ui/screens/licenses/LicensesScreen.kt:61-62`; `docs/legal/native-compliance.md` ("need version/source disclosure"); `app/build.gradle.kts:436` builds against JunkFood02's fork while the screen links yausername's repo.
+  Touches: `ui/screens/licenses/LicensesScreen.kt`, a raw resource with the notice texts, `docs/legal/native-compliance.md`, the notice tools in `tools/` (`tools/native_compliance_inventory.py:86` still points at yt-dlp 2025.11.12), tests.
+  Acceptance: the licenses screen shows yt-dlp with meriyah (ISC) and astring (MIT), Python 3.12 (PSF-2.0) and the libraries its payload lists, and QuickJS, each with its full notice text copied from upstream; youtubedl-android and NewPipeExtractor show the GPL-3.0 text (from the generated notices or a hand-written entry) and link the exact source Aura builds, JunkFood02's fork (https://github.com/JunkFood02/youtubedl-android) for youtubedl-android, on the screen and in `docs/legal/native-compliance.md`; the yt-dlp entry says an in-app yt-dlp update can change these parts and links the license section of the version in use; a unit test fails when `bundledPayloadSha256` changes while the notice file still records the old hash, and the native inventory check fails when the youtubedl-android version moves, since a new Python or QuickJS never changes that hash; the notice texts are read from the bundled file, not retyped.
+  Complexity: M
+
+### P3
+
+- [ ] P3 — Show Ultra HDR pictures in HDR on the detail and preview screens
+  Why: Aura keeps gain maps through apply, crop and the clock overlay, but its own screens draw in SDR, so the one place a user judges a picture before applying it hides the HDR.
+  Evidence: https://developer.android.com/media/grow/ultra-hdr/display ("To display Ultra HDR images with the full dynamic range, set the window's color mode to"); no `COLOR_MODE_HDR` or `colorMode` anywhere in `app/src`; `service/WallpaperGainmap.kt`.
+  Touches: `MainActivity.kt` or the window of `ui/screens/wallpapers/WallpaperDetailScreen.kt` and `WallpaperPreviewScreen.kt`, tests.
+  Acceptance: on an HDR phone with Android 14 or later, an Ultra HDR picture shows brighter highlights on the detail and preview screens than on the grid, and the window goes back to its default color mode when the user leaves them; an SDR picture looks the same as before.
+  Complexity: S
+
+- [ ] P3 — Keep gain maps out of community wallpaper uploads, on the phone and on the server
+  Why: a JPEG's gain map can hold a second picture that only shows in HDR. A 2026-11-18 paper hides content this way and gets past all six commercial moderation services it tested. Aura's feed cards and reporters see the SDR base, while the applied wallpaper shows the HDR rendition.
+  Evidence: https://arxiv.org/abs/2611.25469 ("DRJanus evades detection by all six tested commercial moderation services and nine vision-language models"); `data/repository/WallpaperUploadRepository.kt:434-450` skips the crop when the picture already has the target shape, and `:614` writes it with `Bitmap.compress(JPEG)`, which is how Aura hands the system Ultra HDR wallpapers (`service/WallpaperApplier.kt:400-402`); `functions/src/` has a report handler and no automated check.
+  Touches: `data/repository/WallpaperUploadRepository.kt`, `service/WallpaperGainmap.kt`, `functions/src/storageAttestation.ts` (it already reads the JPEG head in `readJpegDimensions`), tests.
+  Acceptance: an instrumented test on Android 14 or later runs an Ultra HDR picture with the target shape through the upload encoder and records whether the bytes carry a gain map, and if they do, the encoder clears it first; the server refuses a JPEG whose head carries gain map metadata (`hdrgm` XMP or an ISO 21496-1 block), since a modified client can skip the phone's step; pictures applied from the phone's own gallery keep their HDR. Uploads aren't live yet (the project has no Storage bucket), so this lands before they are.
+  Complexity: S
+
+- [ ] P3 — Let the live wallpapers start before the first unlock, as an option
+  Why: after a restart, Aura's video, weather and parallax wallpapers stay blank until the phone is unlocked, because none of them can run in direct boot.
+  Evidence: `app/src/main/AndroidManifest.xml:138-171` declares the three services without `android:directBootAware`, and nothing in `app/src/main/java` uses device-protected storage; doodle-android lists "Direct boot support (immediately active after device restart)" (https://raw.githubusercontent.com/patzly/doodle-android/main/README.md).
+  Touches: `AndroidManifest.xml`, the live wallpaper services, `FreeVibeApp.kt` and the singletons it injects (they start before unlock too, whatever the setting says), a device-protected copy of the current media and settings, a setting that's off by default, `docs/`, tests.
+  Acceptance: a phone with a PIN restarts without a crash before the first unlock, with the setting on and with it off, because nothing that starts with the app reads credential-protected storage until `UserManager.isUserUnlocked()`; with the setting on, the live wallpaper shows on the lock screen before the first unlock; with it off, nothing is copied to device-protected storage; the setting says the current wallpaper can be read before unlock; turning it off deletes the copy.
+  Complexity: L
+
+- [ ] P3 — Keep a publisher's names, authors and collections when an own source lists them in JSON
+  Why: Frames and CandyBar wallpaper publishers already host a JSON file with each picture's name, author and collections, but Aura's own source reader keeps only the picture and thumbnail addresses, so those feeds arrive unnamed and uncredited.
+  Evidence: `data/repository/OwnSourceListing.kt:9` (`OwnSourcePicture(val url: HttpUrl, val thumbnail: HttpUrl? = null)`); the publisher template documents "The collections it belongs to, separated by commas" and "you can add wallpapers without publishing an app update" (https://raw.githubusercontent.com/jahirfiquitiva/dashboards-wikis/main/templates/Add-Wallpapers.md).
+  Touches: `data/repository/OwnSourceListing.kt`, the own source repository and its `Wallpaper` mapping, tests.
+  Acceptance: a Frames-style JSON file shows each picture with its name and author credit, and its collections as categories; a list without those fields reads the same as today; a unit test parses the template's example.
+  Complexity: S
+
+- [ ] P3 — Time wallpaper packs by the sun
+  Why: pack dayparts start at fixed hours, so "Evening" begins at 5 PM in June and in December. Aura already works out sunrise and sunset for the weather wallpaper.
+  Evidence: `service/WallpaperPackManager.kt:53-57` (`MORNING(6, 12, …)` through `NIGHT(21, 6, …)`); `service/SolarCalculator.kt` is used by `WeatherWallpaperService.kt` only; WinDynamicDesktop times its themes "from when the sun is 6 degrees below to 6 degrees above the horizon" (https://github.com/t1m0thyj/WinDynamicDesktop/wiki/Creating-custom-themes).
+  Touches: `service/WallpaperPackManager.kt`, `service/SolarCalculator.kt`, the pack settings screen, the location Aura already keeps for weather, tests.
+  Acceptance: a pack set to follow the sun applies the right daypart on the first worker run after civil dawn, sunrise, sunset and civil dusk for the saved location (the worker runs every 15 minutes at best, `service/WallpaperPackManager.kt:335-336`); `SolarCalculator` gains civil twilight, the sun 6 degrees below the horizon, next to its sunrise and sunset (`:56`); on a day the sun doesn't cross, and without a location, the pack keeps the fixed hours and says so; unit tests cover a summer, a winter and a polar day.
+  Complexity: M
+
+- [ ] P3 — Add an Immich album as a source
+  Why: people who keep their photos on a home Immich server can't point Aura at an album. An own source can sign in with a user name and password (`data/remote/OwnSourceAuthInterceptor.kt:32`), but Immich wants an API key and its own album and asset calls. An album Aura reads with the user's key could feed rotation and stay private.
+  Evidence: immich-photo-frame "lets you pick which album(s) to display, and remembers your choice" (https://raw.githubusercontent.com/dave-palt/immich-photo-frame/main/README.md); AerialViews reads "Samba, WebDAV or custom feeds" (https://raw.githubusercontent.com/theothernt/AerialViews/master/README.md); Immich checks `Permission.AlbumRead` for albums (https://raw.githubusercontent.com/immich-app/immich/v2.0.0/server/src/controllers/album.controller.ts) and `Permission.AssetView` and `Permission.AssetDownload` for thumbnails and originals (https://raw.githubusercontent.com/immich-app/immich/v2.0.0/server/src/controllers/asset-media.controller.ts); no Immich or WebDAV code in `app/src`.
+  Touches: a new repository beside the own source one, `data/remote/OwnSourceAuthInterceptor.kt` or a sibling for the key header, `service/AutoWallpaperWorker.kt` (rotation reads own sources at `:713`), `data/local/ProviderCredentialStore.kt` for the API key, `data/legal/ProviderCapability.kt`, the sources settings, `docs/security/network-endpoints.json` (a user-entered host), tests.
+  Acceptance: with a server address and a key holding `album.read`, `asset.view` and `asset.download` and nothing else, the user picks an album and its pictures appear as a source that rotation can use offline once saved; a wrong key or an unreachable server shows a clear error; the key never leaves the phone except to that server, and a redirect to another host drops it.
+  Complexity: M
+
+- [ ] P3 — Cap short-term loudness and true peak in "Even out loudness"
+  Why: normalizing to -14 LUFS with a -1 dBFS sample-peak ceiling lets a ringtone's loudest three seconds jump well above its average, and sample peaks miss the overs a phone's converter makes between samples.
+  Evidence: `service/AudioLevels.kt:26` (`LOUDNESS_TARGET_LUFS = -14f`) and `:75` (the ceiling reads `stepPeak`); EBU R 128 s1 adds Maximum Short-term Loudness to "avoid overly dynamic short-form programmes" (https://tech.ebu.ch/files/live/sites/tech/files/shared/r/r128s1.pdf); libebur128 "Implements M, S and I modes" and true-peak scanning (https://raw.githubusercontent.com/jiixyj/libebur128/master/README.md).
+  Touches: `service/AudioLevels.kt`, `service/AudioTrimmer.kt`, the editor's loudness text, tests.
+  Acceptance: a clip whose short-term maximum would pass the cap after gain gets less gain, and the editor says why; the ceiling uses a 4x oversampled true peak; unit tests match libebur128's reference values on its test files.
+  Complexity: M
+
+- [ ] P3 — Keep trimmed ringtones clean on a phone speaker
+  Why: a cut that lands mid-waveform clicks, and heavy bass distorts small speakers. Pixel owners hear pops in the stock tones themselves.
+  Evidence: https://hn.algolia.com/api/v1/items/43090182 ("the low frequencies are too much for the tiny pixel speakers", "every tone, except 103, has a pop noise early on in the playback"); `service/AudioTrimmer.kt:110-114` cuts without re-encoding when both fades are zero, and the only filters in `service/AudioLevels.kt` are for measuring.
+  Touches: `service/AudioTrimmer.kt`, the sound editor, tests.
+  Acceptance: an optional low-cut at about 120 Hz and a 5 ms de-click fade at each end apply on export, both off by default; turning either on moves a fade-free trim from the lossless cut to a re-encode, and the editor says so; a unit test checks the PCM handed to the encoder starts and ends at zero gain on both channels.
+  Complexity: S
+
+- [ ] P3 — Suggest an end point that loops cleanly for a looping ringtone
+  Why: Aura writes `ANDROID_LOOP=true` so a ringtone repeats, but the user picks the end by ear, and most hand-picked ends jump when the tone starts over.
+  Evidence: `service/AudioTrimmer.kt:78` (`ANDROID_LOOP=true`); `ui/screens/editor/SoundEditorViewModel.kt:839` (`shouldLoopTrimPreview`) only previews the loop; PyMusicLooper can "Automatically find seamless loop points within any audio file." (https://raw.githubusercontent.com/arkrow/PyMusicLooper/master/README.md).
+  Touches: `service/AudioLevels.kt` or a new loop finder beside it, `ui/screens/editor/SoundEditorViewModel.kt`, the editor screen, tests.
+  Acceptance: a "Find a loop end" action proposes an end near the current one whose last beat matches the first, and the loop preview plays it; the user can take it or keep their own; a unit test finds the period of a synthetic looped signal.
+  Complexity: M
+
+- [ ] P3 — Suggest where to cut a video wallpaper so the loop doesn't jump
+  Why: the video editor has a loop window, but nothing helps the user find an end frame that matches the start, so most loops show a visible jump.
+  Evidence: `service/Media3VideoExport.kt:75-77` (`videoClipWindow(loopStartMs, loopEndMs)`); `service/WallpaperContentFingerprints.kt:61` already computes a picture fingerprint; wallpaper-engine-baker's "Generation checks loop seams, image quality, composition and hardware decoding." (https://raw.githubusercontent.com/isshiki-works/wallpaper-engine-baker/main/README.md).
+  Touches: `service/Media3VideoExport.kt`, the video crop or trim screen, `service/WallpaperContentFingerprints.kt`, tests.
+  Acceptance: "Find a loop end" samples frames near the chosen end, scores each against the start frame on the visible crop with a color comparison, and moves the end to the best one; the existing fingerprint reads luma only (`service/WallpaperContentFingerprints.kt:62`), so it can only narrow the candidates; an optional short crossfade on export hides what's left; a unit test picks the right frame from a synthetic clip that includes a frame matching the start in luma but not in color.
+  Complexity: M
+
+- [ ] P3 — A slideshow live wallpaper that changes pictures without re-theming the phone
+  Why: every static change goes through `WallpaperManager`, which makes the system rebuild its colors and can recreate open activities. A live engine that draws the rotation itself can crossfade, pan slowly, change on a double tap or when the screen turns off, and leave the theme alone.
+  Evidence: Paperize offers "a crossfade between wallpapers, **Double-Tap to Change**, **Change on Screen Off**" (https://raw.githubusercontent.com/Anthonyy232/Paperize/main/README.md); immich-photo-frame's "Ken Burns: zoom in/out, pan left/right/up/down, or random" (https://raw.githubusercontent.com/dave-palt/immich-photo-frame/main/README.md); "When setting the wallpaper, it will automatically destroy and reload the current activity." (https://api.stackexchange.com/2.3/questions/71414373?site=stackoverflow&filter=withbody); none of Aura's three engines handles `COMMAND_TAP`.
+  Touches: a new `WallpaperService` in `service/`, `AndroidManifest.xml`, `service/AutoWallpaperWorker.kt` (hand the next picture to the engine when it's active), `service/LiveWallpaperColors.kt`, the rotation settings, tests.
+  Acceptance: with the slideshow engine set, rotation crossfades to the next picture on its schedule, on a double tap, or on screen off as chosen; the engine publishes colors only when the user asks for re-theming; battery use over a night with the screen off matches a static wallpaper's.
+  Complexity: L
+
+- [ ] P3 — Pick the Material You preview colors the way the phone does
+  Why: the detail screen shows "Material You" colors picked by androidx.palette and Aura's own gray filter, while the phone picks its seed with Material Color Utilities, so the preview can promise a theme the phone won't use.
+  Evidence: `service/ColorExtractor.kt:88` (`Palette.from(bitmap).maximumColorCount(16)`), `service/ColorAccentSelector.kt`, `ui/screens/wallpapers/WallpaperDetailScreen.kt:571`; Material Color Utilities can "Rank colors for suitability for theming" (https://raw.githubusercontent.com/material-foundation/material-color-utilities/main/README.md), under Apache 2.0.
+  Touches: `service/ColorExtractor.kt`, `service/ColorAccentSelector.kt`, `ui/screens/wallpapers/WallpaperDetailScreen.kt`, `gradle/libs.versions.toml`, the licenses screen, tests.
+  Acceptance: the preview's seed comes from MCU's quantize and score steps; for a handful of test pictures it matches the seed a Pixel picks after applying them, recorded in the test notes; the Fit canvas swatch keeps its own sampler.
+  Complexity: M
+
+- [ ] P3 — Tell dual-SIM users that a SIM with its own ringtone keeps it
+  Why: Aura sets the default ringtone (`service/SystemSoundOriginals.kt:98`). A phone that gives each SIM its own ringtone keeps that one, so on a dual-SIM phone "Set as ringtone" can look like it reached only one SIM, and nothing says why. Android 17 reads those per-SIM ringtones with `getRingtoneUriForPhoneAccountHandle` and has no public setter for them.
+  Evidence: "I am using setActualDefaultRingtone but it is only setting ringtone to sim one." (https://api.stackexchange.com/2.3/questions/70924295?site=stackoverflow&filter=withbody); https://developer.android.com/reference/android/media/RingtoneManager (`getRingtoneUriForPhoneAccountHandle`, added in API 37); `service/SoundApplier.kt` and `service/SystemSoundOriginals.kt` have no SIM handling.
+  Touches: `service/SoundApplier.kt`, `service/SystemSoundOriginals.kt`, the apply confirmation in `ui/screens/sounds/`, strings, tests. No new permission: `READ_PHONE_STATE` stays out.
+  Acceptance: on Android 11 and later, when `TelephonyManager.getActiveModemCount()` is above 1 (it needs no permission, and it's a sign of a dual-SIM phone rather than proof of two active SIMs), the confirmation after setting a ringtone adds one line saying a SIM with its own ringtone keeps it, with a button that opens the sound settings; on a single-modem phone nothing changes.
+  Complexity: S
+
+- [ ] P3 — Give Xiaomi phones their own wallpaper advice: "Set both" for live wallpapers, and HyperOS 3's fixed, darkened wallpapers
+  Why: Xiaomi's system picker ignores "Lock screen" alone for a live wallpaper, so a user who picks it gets nothing. HyperOS 3 also turns off scrolling for ordinary wallpapers and darkens them, so a wide crop from Aura lands cut off and dim.
+  Evidence: Rift 2.1.10 tells Xiaomi users to pick "Set both" for that reason (https://github.com/dipesht16/Rift/releases/tag/v2.1.10); "HyperOS 3 removed scrolling wallpapers from the official wallpaper-setting UI and forcibly disables scrolling for normal wallpapers at the software level." (https://raw.githubusercontent.com/BlizzardAn225/HyperOS3ScrollSetter/main/README.md); awesome-shizuku lists a tool that "Restores scrolling wallpapers and disables forced darkening on HyperOS 3/4" (https://raw.githubusercontent.com/timschneeb/awesome-shizuku/master/README.md); `service/OemBatteryGuidance.kt` already detects Xiaomi for battery advice.
+  Touches: `service/OemBatteryGuidance.kt` or a sibling for wallpaper advice, `ui/LiveWallpaperLauncher.kt`, `service/WallpaperApplier.kt`, the crop screen, strings, tests.
+  Acceptance: on a Xiaomi phone, Aura says to pick "Set both" before it opens the system live wallpaper picker; on HyperOS 3, the crop screen starts on a single-screen crop and a one-line note explains the darkening and where the system setting is; other phones see no change. This needs a check on a Xiaomi phone, which the test pool doesn't have.
+  Complexity: S
